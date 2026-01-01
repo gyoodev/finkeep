@@ -91,6 +91,21 @@ service cloud.firestore {
     }
 
     /**
+     * @description Controls access to a user's transaction records.
+     * @path /users/{userId}/userProfiles/{userProfileId}/transactions/{transactionId}
+     * @allow A signed-in user (auth.uid='user123') can (create) a new transaction record in their own subcollection.
+     * @deny An anonymous user cannot (get) any transaction records.
+     * @principle Enforces document ownership via path.
+     */
+    match /users/{userId}/userProfiles/{userProfileId}/transactions/{transactionId} {
+      allow get: if isOwner(userId) && userId == userProfileId;
+      allow list: if isOwner(userId) && userId == userProfileId;
+      allow create: if isOwner(userId) && userId == userProfileId;
+      allow update: if isExistingOwner(userId) && userId == userProfileId;
+      allow delete: if isExistingOwner(userId) && userId == userProfileId;
+    }
+    
+    /**
      * @description Controls access to a user's income records.
      * @path /users/{userId}/userProfiles/{userProfileId}/incomes/{incomeId}
      * @allow A signed-in user (auth.uid='user123') can (list) their own income records.
