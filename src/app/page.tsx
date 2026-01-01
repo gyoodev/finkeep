@@ -95,7 +95,17 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer className="flex items-center justify-center p-6 border-t">
-        <p className="text-sm text-muted-foreground">&copy; 2024 FinKeep. All rights reserved.</p>
+        <p className="text-sm text-muted-foreground">
+          &copy; {new Date().getFullYear()} FinKeep. All rights reserved. Developed by{' '}
+          <a
+            href="https://gkdev.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            GKDEV
+          </a>
+        </p>
       </footer>
     </div>
   );
