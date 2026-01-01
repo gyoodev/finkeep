@@ -1,0 +1,34 @@
+export type User = {
+  name: string;
+  email: string;
+  imageUrl: string;
+  currency: string;
+  monthlySalary: number;
+  financialGoals: string;
+  riskTolerance: 'Low' | 'Medium' | 'High';
+};
+
+export type Transaction = {
+  id: string;
+  date: string;
+  description: string;
+  amount: number;
+  type: 'Income' | 'Expense';
+  category: string;
+  paymentMethod: 'Credit Card' | 'Bank Transfer' | 'Cash';
+};
+
+export type Budget = {
+  id: string;
+  category: string;
+  allocated: number;
+  spent: number;
+  icon: React.ComponentType<{ className?: string }>;
+};
+
+export type NavItem = {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  active?: boolean;
+};
