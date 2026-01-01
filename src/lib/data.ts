@@ -50,3 +50,13 @@ export const categoryIcons = {
 export const getCategoryIcon = (category: string) => {
   return categoryIcons[category as keyof typeof categoryIcons] || categoryIcons.Default;
 }
+
+export const MOCK_USER: User = {
+  name: 'Sofia Davis',
+  email: 'sofia.davis@example.com',
+  imageUrl: 'https://picsum.photos/seed/1/100/100',
+  currency: 'USD',
+  monthlySalary: 5000,
+  financialGoals: 'Save for a down payment on a house and build an emergency fund.',
+  riskTolerance: 'Medium',
+};

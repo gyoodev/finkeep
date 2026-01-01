@@ -1,3 +1,4 @@
+'use client';
 import { MainNav } from '@/components/main-nav';
 import { UserNav } from '@/components/user-nav';
 import { Logo } from '@/components/logo';
@@ -10,14 +11,19 @@ import {
   SidebarTrigger,
   SidebarInset,
 } from '@/components/ui/sidebar';
-import { user } from '@/lib/data';
+import { MOCK_USER } from '@/lib/data';
 import { Separator } from '@/components/ui/separator';
+import { useUser } from '@/firebase';
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const { user } = useUser();
+  const displayName = user?.displayName || MOCK_USER.name;
+  const displayEmail = user?.email || MOCK_USER.email;
+
   return (
     <SidebarProvider>
       <Sidebar variant="inset" collapsible="icon">
@@ -39,8 +45,8 @@ export default function DashboardLayout({
             <div className="flex items-center gap-3">
                 <UserNav />
                 <div className="flex flex-col group-data-[collapsible=icon]:hidden">
-                    <p className="text-sm font-medium leading-none">{user.name}</p>
-                    <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
+                    <p className="text-sm font-medium leading-none">{displayName}</p>
+                    <p className="text-xs leading-none text-muted-foreground">{displayEmail}</p>
                 </div>
             </div>
         </SidebarFooter>
