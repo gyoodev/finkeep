@@ -1,0 +1,331 @@
+{
+  "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user's profile, including their financial goals and preferences.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserProfile entity."
+        },
+        "currency": {
+          "type": "string",
+          "description": "The user's preferred currency (e.g., USD, EUR)."
+        },
+        "monthlySalary": {
+          "type": "number",
+          "description": "The user's monthly salary."
+        },
+        "financialGoals": {
+          "type": "string",
+          "description": "Description of the user's financial goals."
+        },
+        "riskTolerance": {
+          "type": "string",
+          "description": "The user's risk tolerance level (e.g., low, medium, high)."
+        }
+      },
+      "required": [
+        "id",
+        "currency",
+        "monthlySalary",
+        "financialGoals",
+        "riskTolerance"
+      ]
+    },
+    "Income": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Income",
+      "type": "object",
+      "description": "Represents a source of income for the user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Income entity."
+        },
+        "userProfileId": {
+          "type": "string",
+          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N Income)"
+        },
+        "source": {
+          "type": "string",
+          "description": "The source of the income (e.g., salary, investment)."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount of income received."
+        },
+        "date": {
+          "type": "string",
+          "description": "The date the income was received.",
+          "format": "date-time"
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of the income (e.g., salary, bonus)."
+        }
+      },
+      "required": [
+        "id",
+        "userProfileId",
+        "source",
+        "amount",
+        "date",
+        "category"
+      ]
+    },
+    "Expense": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Expense",
+      "type": "object",
+      "description": "Represents an expense incurred by the user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Expense entity."
+        },
+        "userProfileId": {
+          "type": "string",
+          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N Expense)"
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount of the expense."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of the expense (e.g., food, rent)."
+        },
+        "date": {
+          "type": "string",
+          "description": "The date the expense was incurred.",
+          "format": "date-time"
+        },
+        "paymentType": {
+          "type": "string",
+          "description": "The method of payment used (e.g., credit card, cash)."
+        },
+        "isRecurring": {
+          "type": "boolean",
+          "description": "Indicates whether the expense is recurring."
+        }
+      },
+      "required": [
+        "id",
+        "userProfileId",
+        "amount",
+        "category",
+        "date",
+        "paymentType",
+        "isRecurring"
+      ]
+    },
+    "Budget": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Budget",
+      "type": "object",
+      "description": "Represents a user's budget for a specific category.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Budget entity."
+        },
+        "userProfileId": {
+          "type": "string",
+          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N Budget)"
+        },
+        "category": {
+          "type": "string",
+          "description": "The category for the budget (e.g., food, rent)."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The budgeted amount for the category."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "The start date of the budget.",
+          "format": "date-time"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "The end date of the budget.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userProfileId",
+        "category",
+        "amount",
+        "startDate",
+        "endDate"
+      ]
+    },
+    "FinKeepBotInteraction": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FinKeepBotInteraction",
+      "type": "object",
+      "description": "Represents a single interaction with the FinKeepBot, storing the user's prompt and the bot's response.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the FinKeepBotInteraction entity."
+        },
+        "userProfileId": {
+          "type": "string",
+          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N FinKeepBotInteraction)"
+        },
+        "prompt": {
+          "type": "string",
+          "description": "The user's input/prompt to the FinKeepBot."
+        },
+        "response": {
+          "type": "string",
+          "description": "The FinKeepBot's response to the user's prompt."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The timestamp of the interaction.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userProfileId",
+        "prompt",
+        "response",
+        "timestamp"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}/userProfiles/{userProfileId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profile information.  Owned by the user identified by {userId}.  {userProfileId} will always equal {userId}.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user. This matches the Firebase Auth UID."
+            },
+            {
+              "name": "userProfileId",
+              "description": "The unique ID of the user profile. This matches the Firebase Auth UID and the userId param."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/userProfiles/{userProfileId}/incomes/{incomeId}",
+        "definition": {
+          "entityName": "Income",
+          "schema": {
+            "$ref": "#/backend/entities/Income"
+          },
+          "description": "Stores income records for a specific user profile. Includes denormalized 'userProfileId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user. This matches the Firebase Auth UID."
+            },
+            {
+              "name": "userProfileId",
+              "description": "The unique ID of the user profile. This matches the Firebase Auth UID and the userId param."
+            },
+            {
+              "name": "incomeId",
+              "description": "The unique ID of the income record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/userProfiles/{userProfileId}/expenses/{expenseId}",
+        "definition": {
+          "entityName": "Expense",
+          "schema": {
+            "$ref": "#/backend/entities/Expense"
+          },
+          "description": "Stores expense records for a specific user profile. Includes denormalized 'userProfileId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user. This matches the Firebase Auth UID."
+            },
+            {
+              "name": "userProfileId",
+              "description": "The unique ID of the user profile. This matches the Firebase Auth UID and the userId param."
+            },
+            {
+              "name": "expenseId",
+              "description": "The unique ID of the expense record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/userProfiles/{userProfileId}/budgets/{budgetId}",
+        "definition": {
+          "entityName": "Budget",
+          "schema": {
+            "$ref": "#/backend/entities/Budget"
+          },
+          "description": "Stores budget records for a specific user profile. Includes denormalized 'userProfileId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user. This matches the Firebase Auth UID."
+            },
+            {
+              "name": "userProfileId",
+              "description": "The unique ID of the user profile. This matches the Firebase Auth UID and the userId param."
+            },
+            {
+              "name": "budgetId",
+              "description": "The unique ID of the budget record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/userProfiles/{userProfileId}/finKeepBotInteractions/{finKeepBotInteractionId}",
+        "definition": {
+          "entityName": "FinKeepBotInteraction",
+          "schema": {
+            "$ref": "#/backend/entities/FinKeepBotInteraction"
+          },
+          "description": "Stores FinKeepBot interaction records for a specific user profile. Includes denormalized 'userProfileId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user. This matches the Firebase Auth UID."
+            },
+            {
+              "name": "userProfileId",
+              "description": "The unique ID of the user profile. This matches the Firebase Auth UID and the userId param."
+            },
+            {
+              "name": "finKeepBotInteractionId",
+              "description": "The unique ID of the FinKeepBot interaction record."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to ensure security, scalability, and ease of debugging, adhering to the core design principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). It leverages denormalization and structural segregation to optimize rule complexity.\n\n**Authorization Independence:** Each data entity (Income, Expense, Budget, FinKeepBotInteraction) is stored as a subcollection of the UserProfile. This denormalizes the user's ID into each subcollection document, enabling rules to validate ownership without expensive `get()` calls, thus ensuring atomic operations (transactions/batches) are not broken.\n\n**Clarity of Intent (Debuggability):** The structure uses straightforward path-based ownership, making the authorization intent explicit. Rules can easily check `request.auth.uid == resource.data.userProfileId`.\n\n**DBAC (No Custom Claims):**  Authorization relies solely on `request.auth.uid`, with no custom claims involved. Roles are not explicitly managed in this structure, as the primary access control mechanism is ownership.\n\n**QAPs (Rules are not Filters):**  Structural segregation is used to avoid filtering on `list` operations.  Each user's data is stored under their specific user ID path, ensuring that listing documents only returns data accessible to that user.  No collection-group queries are needed, simplifying rules and preventing the need for complex filtering logic in the rules.\n\n**Invariants:** The structure supports integrity of ownership by ensuring that `userProfileId` is consistently set and immutable upon creation. Timestamps, though not explicitly present in all schemas, can be added and secured via rules to enforce immutability after creation.\n\nThe structure also facilitates efficient querying for a specific user's data, as all relevant information is located under their `userProfileId`."
+  }
+}
