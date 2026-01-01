@@ -1,9 +1,9 @@
 export const firebaseConfig = {
-  apiKey: "AIzaSyANd2gAUnST7OleIXcx18MYzI3NSeM0anw",
-  authDomain: "finkeep-gkdev.firebaseapp.com",
-  projectId: "finkeep-gkdev",
-  storageBucket: "finkeep-gkdev.firebasestorage.app",
-  messagingSenderId: "742991675772",
-  appId: "1:742991675772:web:7e556ea2994e77f0cd24f9",
-  measurementId: "G-4CMN7MM5CX"
+  apiKey: process.env.NEXT_PUBLIC_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_APP_ID,
+  measurementId: process.env.NEXT_PUBLIC_MEASUREMENT_ID
 };
