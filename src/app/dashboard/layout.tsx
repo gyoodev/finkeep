@@ -14,6 +14,7 @@ import {
 import { MOCK_USER } from '@/lib/data';
 import { Separator } from '@/components/ui/separator';
 import { useUser } from '@/firebase';
+import { AssistantWidget } from '@/components/assistant-widget';
 
 export default function DashboardLayout({
   children,
@@ -57,6 +58,7 @@ export default function DashboardLayout({
           {/* We can add breadcrumbs or page title here later */}
         </header>
         <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <AssistantWidget />
       </SidebarInset>
     </SidebarProvider>
   );

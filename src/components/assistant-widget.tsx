@@ -1,0 +1,198 @@
+'use client';
+
+import { Bot, Loader2, Send, User, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardFooter,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { useState, useRef, useEffect } from 'react';
+import { useUser } from '@/firebase';
+import { finkeepBot } from '@/ai/flows/finkeep-bot-flow';
+import { cn } from '@/lib/utils';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
+import { MOCK_USER } from '@/lib/data';
+import { ScrollArea } from './ui/scroll-area';
+
+interface Message {
+  id: string;
+  text: string;
+  sender: 'user' | 'bot';
+}
+
+export function AssistantWidget() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const { user } = useUser();
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+    const { user: authUser } = useUser();
+
+  const displayName = authUser?.displayName || MOCK_USER.name;
+  const displayImageUrl = authUser?.photoURL || MOCK_USER.imageUrl;
+
+  useEffect(() => {
+    if (scrollAreaRef.current) {
+        // A slight delay to allow the new message to render
+        setTimeout(() => {
+            if (scrollAreaRef.current) {
+                const viewport = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
+                if (viewport) {
+                    viewport.scrollTop = viewport.scrollHeight;
+                }
+            }
+        }, 100);
+    }
+}, [messages]);
+
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!input.trim() || !user) return;
+
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      text: input,
+      sender: 'user',
+    };
+    setMessages((prev) => [...prev, userMessage]);
+    setInput('');
+    setIsLoading(true);
+
+    try {
+      const result = await finkeepBot({ message: input, userId: user.uid });
+      const botMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        text: result.response,
+        sender: 'bot',
+      };
+      setMessages((prev) => [...prev, botMessage]);
+    } catch (error) {
+      console.error('Error calling finkeepBot:', error);
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        text: 'Sorry, I encountered an error. Please try again.',
+        sender: 'bot',
+      };
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <div
+        className={cn(
+          'fixed bottom-4 right-4 z-50 transition-transform duration-300 ease-in-out',
+          isOpen ? 'translate-x-[500px]' : 'translate-x-0'
+        )}
+      >
+        <Button
+          size="icon"
+          className="rounded-full w-14 h-14 shadow-lg"
+          onClick={() => setIsOpen(true)}
+        >
+          <Bot className="w-6 h-6" />
+        </Button>
+      </div>
+
+      <div
+        className={cn(
+          'fixed bottom-4 right-4 z-50 w-full max-w-sm transition-all duration-300 ease-in-out',
+          isOpen
+            ? 'opacity-100 translate-x-0'
+            : 'opacity-0 translate-x-full pointer-events-none'
+        )}
+      >
+        <Card className="flex flex-col h-[600px]">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Bot className="w-6 h-6" />
+              <CardTitle className="text-lg">FinKeepBot Assistant</CardTitle>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsOpen(false)}
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </CardHeader>
+          <CardContent className="flex-1 overflow-hidden p-0">
+            <ScrollArea className="h-full" ref={scrollAreaRef}>
+              <div className="p-6 space-y-4">
+                {messages.map((message) => (
+                  <div
+                    key={message.id}
+                    className={cn(
+                      'flex items-start gap-3',
+                      message.sender === 'user' && 'justify-end'
+                    )}
+                  >
+                    {message.sender === 'bot' && (
+                      <Avatar className="w-8 h-8">
+                        <AvatarFallback>
+                          <Bot className="w-5 h-5" />
+                        </AvatarFallback>
+                      </Avatar>
+                    )}
+                    <div
+                      className={cn(
+                        'p-3 rounded-lg max-w-[80%] whitespace-pre-wrap',
+                        message.sender === 'user'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted'
+                      )}
+                    >
+                      <p className="text-sm">{message.text}</p>
+                    </div>
+                    {message.sender === 'user' && (
+                       <Avatar className="w-8 h-8">
+                            <AvatarImage src={displayImageUrl} alt={displayName} />
+                            <AvatarFallback>{displayName.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                    )}
+                  </div>
+                ))}
+                {isLoading && (
+                   <div className="flex items-start gap-3">
+                        <Avatar className="w-8 h-8">
+                            <AvatarFallback>
+                                <Bot className="w-5 h-5" />
+                            </AvatarFallback>
+                        </Avatar>
+                        <div className="p-3 rounded-lg bg-muted">
+                            <Loader2 className="w-5 h-5 animate-spin" />
+                        </div>
+                    </div>
+                )}
+              </div>
+            </ScrollArea>
+          </CardContent>
+          <CardFooter>
+            <form
+              onSubmit={handleSendMessage}
+              className="flex items-center w-full gap-2"
+            >
+              <Input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Ask FinKeepBot..."
+                disabled={isLoading}
+              />
+              <Button type="submit" size="icon" disabled={isLoading}>
+                <Send className="w-4 h-4" />
+              </Button>
+            </form>
+          </CardFooter>
+        </Card>
+      </div>
+    </>
+  );
+}
