@@ -18,8 +18,10 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { user } from "@/lib/data"
 import { useToast } from "@/hooks/use-toast"
+import { useDoc, useFirebase, useMemoFirebase, setDocumentNonBlocking, useUser } from "@/firebase"
+import { doc } from "firebase/firestore"
+import { useEffect } from "react"
 
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -34,17 +36,46 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>
 
 export function ProfileForm() {
   const { toast } = useToast()
+  const { firestore } = useFirebase();
+  const { user } = useUser();
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return doc(firestore, `users/${user.uid}/userProfiles/${user.uid}`);
+  }, [firestore, user]);
+
+  const { data: userProfile, isLoading } = useDoc<ProfileFormValues>(userProfileRef);
+
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
-    defaultValues: user,
+    defaultValues: {
+      name: '',
+      email: '',
+      currency: 'USD',
+      monthlySalary: 0,
+      financialGoals: '',
+      riskTolerance: 'Medium',
+    },
     mode: "onChange",
   })
 
+  useEffect(() => {
+    if (userProfile) {
+      form.reset(userProfile);
+    }
+  }, [userProfile, form]);
+
   function onSubmit(data: ProfileFormValues) {
+    if (!userProfileRef) return;
+    setDocumentNonBlocking(userProfileRef, data, { merge: true });
     toast({
       title: "Profile Updated",
       description: "Your financial profile has been saved successfully.",
     })
+  }
+
+  if (isLoading) {
+    return <p>Loading profile...</p>;
   }
 
   return (
@@ -76,7 +107,7 @@ export function ProfileForm() {
                     <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
-                        <Input type="email" placeholder="your.email@example.com" {...field} />
+                        <Input type="email" placeholder="your.email@example.com" {...field} readOnly />
                     </FormControl>
                     <FormMessage />
                     </FormItem>

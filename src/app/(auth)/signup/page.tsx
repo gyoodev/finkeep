@@ -11,11 +11,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/logo';
-import { useAuth } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { GoogleAuthProvider, signInWithPopup, updateProfile } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { initiateEmailSignUp } from '@/firebase/non-blocking-login';
+import { initiateEmailSignUp, setDocumentNonBlocking } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
     return (
@@ -48,6 +49,7 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
 
 export default function SignupPage() {
   const auth = useAuth();
+  const firestore = useFirestore();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -56,7 +58,18 @@ export default function SignupPage() {
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+      const userProfileRef = doc(firestore, `users/${user.uid}/userProfiles/${user.uid}`);
+      setDocumentNonBlocking(userProfileRef, {
+        id: user.uid,
+        name: user.displayName,
+        email: user.email,
+        currency: 'USD',
+        monthlySalary: 0,
+        financialGoals: '',
+        riskTolerance: 'Medium',
+      }, { merge: true });
       router.push('/dashboard');
     } catch (error) {
       console.error("Error signing in with Google", error);
@@ -68,6 +81,16 @@ export default function SignupPage() {
     initiateEmailSignUp(auth, email, password);
     if(auth.currentUser) {
         await updateProfile(auth.currentUser, { displayName: fullName });
+        const userProfileRef = doc(firestore, `users/${auth.currentUser.uid}/userProfiles/${auth.currentUser.uid}`);
+        setDocumentNonBlocking(userProfile_ref, {
+          id: auth.currentUser.uid,
+          name: fullName,
+          email: email,
+          currency: 'USD',
+          monthlySalary: 0,
+          financialGoals: '',
+          riskTolerance: 'Medium',
+        }, { merge: true });
     }
     router.push('/dashboard');
   };
