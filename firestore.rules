@@ -88,82 +88,61 @@ service cloud.firestore {
       allow create: if isOwner(userId) && userId == userProfileId;
       allow update: if isExistingOwner(userId) && userId == userProfileId && request.resource.data.isAdmin == resource.data.isAdmin;
       allow delete: if isExistingOwner(userId) && userId == userProfileId;
-    }
-
-    /**
-     * @description Controls access to a user's transaction records.
-     * @path /users/{userId}/userProfiles/{userProfileId}/transactions/{transactionId}
-     * @allow A signed-in user (auth.uid='user123') can (create) a new transaction record in their own subcollection.
-     * @deny An anonymous user cannot (get) any transaction records.
-     * @principle Enforces document ownership via path.
-     */
-    match /users/{userId}/userProfiles/{userProfileId}/transactions/{transactionId} {
-      allow get: if isOwner(userId) && userId == userProfileId;
-      allow list: if isOwner(userId) && userId == userProfileId;
-      allow create: if isOwner(userId) && userId == userProfileId;
-      allow update: if isExistingOwner(userId) && userId == userProfileId;
-      allow delete: if isExistingOwner(userId) && userId == userProfileId;
-    }
+      
+      /**
+       * @description Controls access to a user's transaction records.
+       * @path /users/{userId}/userProfiles/{userProfileId}/transactions
+       * @allow A signed-in user (auth.uid='user123') can (create) a new transaction record in their own subcollection.
+       * @deny An anonymous user cannot (get) any transaction records.
+       * @principle Enforces document ownership via path.
+       */
+      match /transactions/{transactionId} {
+        allow read, write: if isOwner(userId) && userId == userProfileId;
+      }
     
-    /**
-     * @description Controls access to a user's income records.
-     * @path /users/{userId}/userProfiles/{userProfileId}/incomes/{incomeId}
-     * @allow A signed-in user (auth.uid='user123') can (list) their own income records.
-     * @deny A signed-in user (auth.uid='user123') cannot (delete) an income record for user 'user456'.
-     * @principle Enforces document ownership via path and validates denormalized ownership fields for authorization independence.
-     */
-    match /users/{userId}/userProfiles/{userProfileId}/incomes/{incomeId} {
-      allow get: if isOwner(userId) && userId == userProfileId;
-      allow list: if isOwner(userId) && userId == userProfileId;
-      allow create: if isOwner(userId) && userId == userProfileId;
-      allow update: if isExistingOwner(userId) && userId == userProfileId;
-      allow delete: if isExistingOwner(userId) && userId == userProfileId;
-    }
+      /**
+       * @description Controls access to a user's income records.
+       * @path /users/{userId}/userProfiles/{userProfileId}/incomes/{incomeId}
+       * @allow A signed-in user (auth.uid='user123') can (list) their own income records.
+       * @deny A signed-in user (auth.uid='user123') cannot (delete) an income record for user 'user456'.
+       * @principle Enforces document ownership via path and validates denormalized ownership fields for authorization independence.
+       */
+      match /incomes/{incomeId} {
+        allow read, write: if isOwner(userId) && userId == userProfileId;
+      }
 
-    /**
-     * @description Controls access to a user's expense records.
-     * @path /users/{userId}/userProfiles/{userProfileId}/expenses/{expenseId}
-     * @allow A signed-in user (auth.uid='user123') can (create) a new expense record in their own subcollection.
-     * @deny An anonymous user cannot (get) any expense records.
-     * @principle Enforces document ownership via path and validates denormalized ownership fields for authorization independence.
-     */
-    match /users/{userId}/userProfiles/{userProfileId}/expenses/{expenseId} {
-      allow get: if isOwner(userId) && userId == userProfileId;
-      allow list: if isOwner(userId) && userId == userProfileId;
-      allow create: if isOwner(userId) && userId == userProfileId;
-      allow update: if isExistingOwner(userId) && userId == userProfileId;
-      allow delete: if isExistingOwner(userId) && userId == userProfileId;
-    }
+      /**
+       * @description Controls access to a user's expense records.
+       * @path /users/{userId}/userProfiles/{userProfileId}/expenses/{expenseId}
+       * @allow A signed-in user (auth.uid='user123') can (create) a new expense record in their own subcollection.
+       * @deny An anonymous user cannot (get) any expense records.
+       * @principle Enforces document ownership via path and validates denormalized ownership fields for authorization independence.
+       */
+      match /expenses/{expenseId} {
+        allow read, write: if isOwner(userId) && userId == userProfileId;
+      }
 
-    /**
-     * @description Controls access to a user's budget records.
-     * @path /users/{userId}/userProfiles/{userProfileId}/budgets/{budgetId}
-     * @allow A signed-in user (auth.uid='user123') can (update) an existing budget in their own subcollection.
-     * @deny A signed-in user (auth.uid='user123') cannot (create) a budget with a mismatched `userProfileId` field.
-     * @principle Enforces document ownership via path and validates denormalized ownership fields for authorization independence.
-     */
-    match /users/{userId}/userProfiles/{userProfileId}/budgets/{budgetId} {
-      allow get: if isOwner(userId) && userId == userProfileId;
-      allow list: if isOwner(userId) && userId == userProfileId;
-      allow create: if isOwner(userId) && userId == userProfileId;
-      allow update: if isExistingOwner(userId) && userId == userProfileId;
-      allow delete: if isExistingOwner(userId) && userId == userProfileId;
-    }
+      /**
+       * @description Controls access to a user's budget records.
+       * @path /users/{userId}/userProfiles/{userProfileId}/budgets/{budgetId}
+       * @allow A signed-in user (auth.uid='user123') can (update) an existing budget in their own subcollection.
+       * @deny A signed-in user (auth.uid='user123') cannot (create) a budget with a mismatched `userProfileId` field.
+       * @principle Enforces document ownership via path and validates denormalized ownership fields for authorization independence.
+       */
+      match /budgets/{budgetId} {
+        allow read, write: if isOwner(userId) && userId == userProfileId;
+      }
 
-    /**
-     * @description Controls access to a user's bot interaction history.
-     * @path /users/{userId}/userProfiles/{userProfileId}/finKeepBotInteractions/{finKeepBotInteractionId}
-     * @allow A signed-in user (auth.uid='user123') can (get) a specific bot interaction from their history.
-     * @deny A signed-in user (auth.uid='user123') cannot (list) the bot interactions of user 'user456'.
-     * @principle Enforces document ownership via path and validates denormalized ownership fields for authorization independence.
-     */
-    match /users/{userId}/userProfiles/{userProfileId}/finKeepBotInteractions/{finKeepBotInteractionId} {
-      allow get: if isOwner(userId) && userId == userProfileId;
-      allow list: if isOwner(userId) && userId == userProfileId;
-      allow create: if isOwner(userId) && userId == userProfileId;
-      allow update: if isExistingOwner(userId) && userId == userProfileId;
-      allow delete: if isExistingOwner(userId) && userId == userProfileId;
+      /**
+       * @description Controls access to a user's bot interaction history.
+       * @path /users/{userId}/userProfiles/{userProfileId}/finKeepBotInteractions/{finKeepBotInteractionId}
+       * @allow A signed-in user (auth.uid='user123') can (get) a specific bot interaction from their history.
+       * @deny A signed-in user (auth.uid='user123') cannot (list) the bot interactions of user 'user456'.
+       * @principle Enforces document ownership via path and validates denormalized ownership fields for authorization independence.
+       */
+      match /finKeepBotInteractions/{finKeepBotInteractionId} {
+        allow read, write: if isOwner(userId) && userId == userProfileId;
+      }
     }
-
   }
 }
