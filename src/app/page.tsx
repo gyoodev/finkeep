@@ -56,19 +56,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Image Section */}
-        <section className="w-full pb-12 md:pb-24 lg:pb-32">
-            <div className="container px-4 md:px-6">
-                <Image
-                    src="/img/landing/all_data.svg"
-                    width={1200}
-                    height={800}
-                    alt="All your data in one place"
-                    className="mx-auto rounded-2xl shadow-2xl shadow-primary/20"
-                />
-            </div>
-        </section>
-
         {/* Features Section */}
         <section className="w-full py-12 md:py-24 lg:py-32 bg-secondary/50">
             <div className="container px-4 md:px-6">

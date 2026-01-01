@@ -1,0 +1,23 @@
+diff --git a/node_modules/zod-to-json-schema/dist/cjs/parsers/array.js b/node_modules/zod-to-json-schema/dist/cjs/parsers/array.js
+index f1d3a43..1287a94 100644
+--- a/node_modules/zod-to-json-schema/dist/cjs/parsers/array.js
++++ b/node_modules/zod-to-json-schema/dist/cjs/parsers/array.js
+@@ -1,5 +1,5 @@
+ "use strict";
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.parseArrayDef = void 0;
+-const v3_1 = require("zod/v3");
++const v3_1 = require("zod");
+ const errorMessages_js_1 = require("../errorMessages.js");
+ const parseDef_js_1 = require("../parseDef.js");
+ function parseArrayDef(def, refs) {
+diff --git a/node_modules/zod-to-json-schema/dist/esm/parsers/array.js b/node_modules/zod-to-json-schema/dist/esm/parsers/array.js
+index 546a36a..68260b0 100644
+--- a/node_modules/zod-to-jsonSchema/dist/esm/parsers/array.js
++++ b/node_modules/zod-to-json-schema/dist/esm/parsers/array.js
+@@ -1,5 +1,5 @@
+-import { ZodArrayDef, ZodFirstPartyTypeKind } from 'zod/v3';
++import { ZodArrayDef, ZodFirstPartyTypeKind } from 'zod';
+ import { errorMessages } from '../errorMessages.js';
+ import { parseDef } from '../parseDef.js';
+ export function parseArrayDef(def, refs) {
