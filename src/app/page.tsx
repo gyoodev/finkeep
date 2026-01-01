@@ -16,11 +16,6 @@ export default function LandingPage() {
             <Logo />
             <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
           </div>
-          <nav className="hidden md:flex items-center gap-4">
-            <Button variant="ghost">Features</Button>
-            <Button variant="ghost">Pricing</Button>
-            <Button variant="ghost">About</Button>
-          </nav>
           <div className="flex items-center gap-2">
             <Button variant="ghost" asChild>
               <Link href="/login">Login</Link>
