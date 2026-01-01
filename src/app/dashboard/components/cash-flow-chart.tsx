@@ -31,12 +31,12 @@ const chartConfig = {
 
 export function CashFlowChart() {
   const { user } = useUser();
-  const { firestore } = useFirestore();
+  const firestore = useFirestore();
   
   const sixMonthsAgo = useMemo(() => subMonths(new Date(), 5), []);
 
   const transactionsQuery = useMemoFirebase(() => {
-    if (!user) return null;
+    if (!user || !firestore) return null;
     return query(
       collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`),
       where("date", ">=", startOfMonth(sixMonthsAgo).toISOString()),
