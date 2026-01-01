@@ -104,6 +104,10 @@ service cloud.firestore {
       match /budgets/{budgetId} {
         allow read, write: if isOwner(userId);
       }
+      
+      match /budgets {
+        allow list: if isOwner(userId);
+      }
 
       /**
        * @description Controls access to a user's bot interaction history.
