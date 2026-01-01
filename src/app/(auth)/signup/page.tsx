@@ -12,11 +12,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/logo';
-import { useAuth, useFirestore } from '@/firebase';
+import { useAuth, useFirestore, setDocumentNonBlocking } from '@/firebase';
 import { GoogleAuthProvider, signInWithPopup, updateProfile, createUserWithEmailAndPassword } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { setDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
@@ -65,10 +64,11 @@ export default function SignupPage() {
       setError(null);
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
+      
       const userProfileRef = doc(firestore, `users/${user.uid}/userProfiles/${user.uid}`);
       setDocumentNonBlocking(userProfileRef, {
         id: user.uid,
-        name: user.displayName,
+        name: user.displayName || 'New User',
         email: user.email,
         currency: 'USD',
         monthlySalary: 0,
@@ -76,6 +76,7 @@ export default function SignupPage() {
         riskTolerance: 'Medium',
         isAdmin: false,
       }, { merge: true });
+      
       router.push('/dashboard');
     } catch (error: any) {
       console.error("Error signing in with Google", error);
