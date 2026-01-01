@@ -1,3 +1,4 @@
+
 'use client';
 import { OverviewCards } from './components/overview-cards';
 import { CashFlowChart } from './components/cash-flow-chart';
@@ -13,7 +14,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-        Welcome Back, {displayName.split(' ')[0]}!
+        Welcome Back, {displayName ? displayName.split(' ')[0] : 'User'}!
       </h1>
 
       <OverviewCards />

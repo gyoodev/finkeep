@@ -1,9 +1,25 @@
+
+'use client';
 import { Button } from "@/components/ui/button";
-import { budgetItems } from "@/lib/data";
 import { PlusCircle } from "lucide-react";
 import { BudgetCard } from "./components/budget-card";
+import { useCollection, useUser, useMemoFirebase, useFirestore } from "@/firebase";
+import { collection, query } from "firebase/firestore";
+import type { Budget } from "@/lib/types";
 
 export default function BudgetsPage() {
+  const { user } = useUser();
+  const { firestore } = useFirestore();
+
+  const budgetsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(
+      collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/budgets`)
+    );
+  }, [firestore, user]);
+
+  const { data: budgetItems, isLoading } = useCollection<Budget>(budgetsQuery);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -20,9 +36,13 @@ export default function BudgetsPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {budgetItems.map((item) => (
+        {isLoading && Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-48 bg-muted rounded-lg animate-pulse" />)}
+        {!isLoading && budgetItems?.map((item) => (
             <BudgetCard key={item.id} budget={item} />
         ))}
+         {!isLoading && (!budgetItems || budgetItems.length === 0) && (
+            <p className="text-muted-foreground col-span-full text-center">No budgets found.</p>
+         )}
       </div>
     </div>
   );

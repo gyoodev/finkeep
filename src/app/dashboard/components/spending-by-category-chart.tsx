@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -12,81 +13,110 @@ import {
 } from '@/components/ui/card';
 import {
   ChartContainer,
-  ChartTooltip,
   ChartTooltipContent,
   ChartLegend,
   ChartLegendContent,
 } from '@/components/ui/chart';
-
-const chartData = [
-  { category: 'Food', amount: 230, fill: 'var(--color-food)' },
-  { category: 'Transport', amount: 45, fill: 'var(--color-transport)' },
-  { category: 'Housing', amount: 1200, fill: 'var(--color-housing)' },
-  { category: 'Entertainment', amount: 46, fill: 'var(--color-entertainment)' },
-  { category: 'Shopping', amount: 25, fill: 'var(--color-shopping)' },
-];
+import { useCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
+import type { Transaction } from '@/lib/types';
+import { collection, query, where } from 'firebase/firestore';
+import { useMemo } from 'react';
 
 const chartConfig = {
   amount: {
     label: 'Amount (USD)',
   },
-  food: {
-    label: 'Food',
-    color: 'hsl(var(--chart-1))',
-  },
-  transport: {
-    label: 'Transport',
-    color: 'hsl(var(--chart-2))',
-  },
-  housing: {
-    label: 'Housing',
-    color: 'hsl(var(--chart-3))',
-  },
-  entertainment: {
-    label: 'Entertainment',
-    color: 'hsl(var(--chart-4))',
-  },
-  shopping: {
-    label: 'Shopping',
-    color: 'hsl(var(--chart-5))',
-  },
+  Food: { label: 'Food', color: 'hsl(var(--chart-1))' },
+  Transport: { label: 'Transport', color: 'hsl(var(--chart-2))' },
+  Housing: { label: 'Housing', color: 'hsl(var(--chart-3))' },
+  Entertainment: { label: 'Entertainment', color: 'hsl(var(--chart-4))' },
+  Shopping: { label: 'Shopping', color: 'hsl(var(--chart-5))' },
+  Other: { label: 'Other', color: 'hsl(var(--chart-1))' },
 };
 
 export function SpendingByCategoryChart() {
+  const { user } = useUser();
+  const { firestore } = useFirestore();
+
+  const startOfMonth = React.useMemo(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  }, []);
+
+  const transactionsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(
+      collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`),
+      where("type", "==", "Expense"),
+      where("date", ">=", startOfMonth)
+    );
+  }, [firestore, user, startOfMonth]);
+
+  const { data: transactions, isLoading } = useCollection<Transaction>(transactionsQuery);
+
+  const chartData = useMemo(() => {
+    if (!transactions) return [];
+
+    const categoryTotals = transactions.reduce((acc, transaction) => {
+      const { category, amount } = transaction;
+      if (!acc[category]) {
+        acc[category] = 0;
+      }
+      acc[category] += amount;
+      return acc;
+    }, {} as Record<string, number>);
+
+    return Object.entries(categoryTotals).map(([category, amount]) => ({
+      category,
+      amount,
+      fill: chartConfig[category as keyof typeof chartConfig]?.color || 'hsl(var(--chart-1))',
+    }));
+  }, [transactions]);
+
+
   const totalAmount = React.useMemo(() => {
     return chartData.reduce((acc, curr) => acc + curr.amount, 0);
-  }, []);
+  }, [chartData]);
+  
+  const currentMonthLabel = new Date().toLocaleString('default', { month: 'long', year: 'numeric' });
 
   return (
     <Card className="flex flex-col">
       <CardHeader>
         <CardTitle>Spending by Category</CardTitle>
-        <CardDescription>July 2024</CardDescription>
+        <CardDescription>{currentMonthLabel}</CardDescription>
       </CardHeader>
       <CardContent className="flex-1 pb-0">
-        <ChartContainer
-          config={chartConfig}
-          className="mx-auto aspect-square max-h-[300px]"
-        >
-          <PieChart>
-            <ChartTooltip content={<ChartTooltipContent nameKey="category" hideLabel />} />
-            <Pie
-              data={chartData}
-              dataKey="amount"
-              nameKey="category"
-              innerRadius={60}
-              strokeWidth={5}
-            >
-               {chartData.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.fill} />
-              ))}
-            </Pie>
-            <ChartLegend
-              content={<ChartLegendContent nameKey="category" />}
-              className="-translate-y-2 flex-wrap gap-2 [&>*]:basis-1/4 [&>*]:justify-center"
-            />
-          </PieChart>
-        </ChartContainer>
+        {isLoading ? <div className="flex justify-center items-center h-full"><p>Loading...</p></div> : 
+        chartData.length > 0 ? (
+          <ChartContainer
+            config={chartConfig}
+            className="mx-auto aspect-square max-h-[300px]"
+          >
+            <PieChart>
+              <ChartTooltipContent nameKey="category" hideLabel />
+              <Pie
+                data={chartData}
+                dataKey="amount"
+                nameKey="category"
+                innerRadius={60}
+                strokeWidth={5}
+              >
+                 {chartData.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={entry.fill} />
+                ))}
+              </Pie>
+              <ChartLegend
+                content={<ChartLegendContent nameKey="category" />}
+                className="-translate-y-2 flex-wrap gap-2 [&>*]:basis-1/4 [&>*]:justify-center"
+              />
+            </PieChart>
+          </ChartContainer>
+        ) : (
+          <div className="flex items-center justify-center h-full">
+            <p className="text-muted-foreground">No spending data for this month.</p>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

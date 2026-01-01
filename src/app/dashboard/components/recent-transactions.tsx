@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -9,16 +10,30 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
-import { transactions } from '@/lib/data';
 import { Badge } from '@/components/ui/badge';
 import { getCategoryIcon } from '@/lib/data';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowUpRight } from 'lucide-react';
+import { useCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
+import type { Transaction } from '@/lib/types';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 
 export function RecentTransactions() {
-  const recentTransactions = transactions.slice(0, 5);
-  
+  const { user } = useUser();
+  const { firestore } = useFirestore();
+
+  const transactionsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(
+      collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`),
+      orderBy("date", "desc"),
+      limit(5)
+    );
+  }, [firestore, user]);
+
+  const { data: recentTransactions, isLoading } = useCollection<Transaction>(transactionsQuery);
+
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -31,7 +46,7 @@ export function RecentTransactions() {
       <CardHeader className="flex flex-row items-center">
         <div className="grid gap-2">
             <CardTitle>Recent Transactions</CardTitle>
-            <CardDescription>You have made {transactions.length} transactions this month.</CardDescription>
+            <CardDescription>Your 5 most recent transactions.</CardDescription>
         </div>
         <Button asChild size="sm" className="ml-auto gap-1">
             <Link href="/dashboard/transactions">
@@ -51,7 +66,8 @@ export function RecentTransactions() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {recentTransactions.map((transaction) => {
+            {isLoading && <TableRow><TableCell colSpan={4} className='text-center'>Loading...</TableCell></TableRow>}
+            {!isLoading && recentTransactions?.map((transaction) => {
               const Icon = getCategoryIcon(transaction.category);
               return (
               <TableRow key={transaction.id}>
@@ -79,6 +95,13 @@ export function RecentTransactions() {
                 </TableCell>
               </TableRow>
             )})}
+             {!isLoading && (!recentTransactions || recentTransactions.length === 0) && (
+              <TableRow>
+                <TableCell colSpan={4} className="text-center h-24">
+                  No transactions found.
+                </TableCell>
+              </TableRow>
+            )}
           </TableBody>
         </Table>
       </CardContent>

@@ -1,5 +1,6 @@
-'use client';
 
+'use client';
+import React, { useMemo } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts';
 import {
   Card,
@@ -12,15 +13,10 @@ import {
   ChartContainer,
   ChartTooltipContent,
 } from '@/components/ui/chart';
-
-const chartData = [
-  { month: 'January', income: 186, expense: 80 },
-  { month: 'February', income: 305, expense: 200 },
-  { month: 'March', income: 237, expense: 120 },
-  { month: 'April', income: 73, expense: 190 },
-  { month: 'May', income: 209, expense: 130 },
-  { month: 'June', income: 214, expense: 140 },
-];
+import { useCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
+import type { Transaction } from '@/lib/types';
+import { collection, query, where, orderBy } from 'firebase/firestore';
+import { format, subMonths, startOfMonth, endOfMonth } from 'date-fns';
 
 const chartConfig = {
   income: {
@@ -34,13 +30,63 @@ const chartConfig = {
 };
 
 export function CashFlowChart() {
+  const { user } = useUser();
+  const { firestore } = useFirestore();
+  
+  const sixMonthsAgo = useMemo(() => subMonths(new Date(), 5), []);
+
+  const transactionsQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(
+      collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`),
+      where("date", ">=", startOfMonth(sixMonthsAgo).toISOString()),
+      orderBy("date", "asc")
+    );
+  }, [firestore, user, sixMonthsAgo]);
+
+  const { data: transactions, isLoading } = useCollection<Transaction>(transactionsQuery);
+  
+  const chartData = useMemo(() => {
+    const months = Array.from({ length: 6 }, (_, i) => {
+      const d = subMonths(new Date(), 5 - i);
+      return {
+        month: format(d, 'MMMM'),
+        monthShort: format(d, 'MMM'),
+        year: d.getFullYear(),
+        income: 0,
+        expense: 0,
+      };
+    });
+
+    if (transactions) {
+      transactions.forEach(t => {
+        const transactionDate = new Date(t.date);
+        const monthName = format(transactionDate, 'MMMM');
+        const monthData = months.find(m => m.month === monthName && m.year === transactionDate.getFullYear());
+        
+        if (monthData) {
+          if (t.type === 'Income') {
+            monthData.income += t.amount;
+          } else {
+            monthData.expense += t.amount;
+          }
+        }
+      });
+    }
+
+    return months.map(m => ({month: m.monthShort, income: m.income, expense: m.expense}));
+  }, [transactions]);
+  
+  const dateRange = `${format(sixMonthsAgo, 'MMMM')} - ${format(new Date(), 'MMMM yyyy')}`;
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Cash Flow</CardTitle>
-        <CardDescription>January - June 2024</CardDescription>
+        <CardDescription>{dateRange}</CardDescription>
       </CardHeader>
       <CardContent>
+        {isLoading ? <p>Loading chart data...</p> : 
         <ChartContainer config={chartConfig}>
           <BarChart accessibilityLayer data={chartData}>
             <CartesianGrid vertical={false} />
@@ -49,7 +95,6 @@ export function CashFlowChart() {
               tickLine={false}
               tickMargin={10}
               axisLine={false}
-              tickFormatter={(value) => value.slice(0, 3)}
             />
             <YAxis />
             <Tooltip content={<ChartTooltipContent />} />
@@ -65,6 +110,7 @@ export function CashFlowChart() {
             />
           </BarChart>
         </ChartContainer>
+        }
       </CardContent>
     </Card>
   );
