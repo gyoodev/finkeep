@@ -67,15 +67,21 @@ export default function LandingPage() {
         {/* Image Section */}
         <section className="w-full pb-12 md:pb-24 lg:pb-32">
             <div className="container px-4 md:px-6">
-                <div className="flex justify-center">
-                {heroImage && <Image
-                    src={heroImage.imageUrl}
-                    width={1200}
-                    height={800}
-                    alt="FinKeep Dashboard"
-                    className="rounded-2xl shadow-2xl shadow-primary/20"
-                    data-ai-hint={heroImage.imageHint}
-                />}
+                <div className="grid md:grid-cols-2 gap-8 items-center">
+                  <Image
+                      src="/img/landing/all_data.svg"
+                      width={600}
+                      height={400}
+                      alt="All your data in one place"
+                      className="rounded-2xl shadow-2xl shadow-primary/20"
+                  />
+                  <Image
+                      src="/img/landing/savings.svg"
+                      width={600}
+                      height={400}
+                      alt="Savings illustration"
+                      className="rounded-2xl shadow-2xl shadow-primary/20"
+                  />
                 </div>
             </div>
         </section>
