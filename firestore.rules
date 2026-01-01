@@ -97,7 +97,11 @@ service cloud.firestore {
        * @principle Enforces document ownership via path.
        */
       match /transactions/{transactionId} {
-        allow read, write: if isOwner(userId) && userId == userProfileId;
+        allow get, write: if isOwner(userId) && userId == userProfileId;
+      }
+
+      match /transactions {
+          allow list: if isOwner(userId) && userId == userProfileId;
       }
     
       /**
