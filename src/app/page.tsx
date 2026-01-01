@@ -1,11 +1,15 @@
 
+
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ShieldCheck, Zap, Bot } from 'lucide-react';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 export default function LandingPage() {
+  const heroImage = PlaceHolderImages.find(p => p.id === 'finkeephero');
+
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground">
       {/* Header */}
@@ -64,14 +68,14 @@ export default function LandingPage() {
         <section className="w-full pb-12 md:pb-24 lg:pb-32">
             <div className="container px-4 md:px-6">
                 <div className="flex justify-center">
-                <Image
-                    src="https://picsum.photos/seed/finkeephero/1200/800"
+                {heroImage && <Image
+                    src={heroImage.imageUrl}
                     width={1200}
                     height={800}
                     alt="FinKeep Dashboard"
                     className="rounded-2xl shadow-2xl shadow-primary/20"
-                    data-ai-hint="fintech app dashboard"
-                />
+                    data-ai-hint={heroImage.imageHint}
+                />}
                 </div>
             </div>
         </section>
