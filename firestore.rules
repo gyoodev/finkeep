@@ -1,120 +1,43 @@
 
-/**
- * Core Philosophy: This ruleset enforces a strict, user-centric ownership model.
- * All user-generated data, including profiles, income, expenses, budgets, and
- * bot interactions, is considered private and can only be accessed by the user
- * who created it. There is no concept of public data or shared access in this model.
- *
- * Data Structure: All data is nested under a user-specific path:
- * /users/{userId}/... where {userId} must be the same as the authenticated user's UID. 
- * This structural segregation ensures that queries are inherently secure and performant, 
- * as a user can only query within their own data tree.
- *
- * Key Security Decisions:
- * - Default Deny: All paths are closed by default. Access is only granted explicitly.
- * - Strict Ownership: A user can only read or write data within their own
- *   /users/{userId} document tree.
- * - No User Listing (except for Admins): It is not possible for non-admin users to list all users.
- * - Path and Data Consistency: Rules enforce that the {userId} wildcard in the path must 
- *   match the authenticated user's UID.
- *
- * Denormalization for Authorization: To ensure fast and simple authorization checks,
- * all subcollection documents (Income, Expense, etc.) must contain a `userId`
- * field that matches the parent user's ID. This avoids costly `get()` calls to parent
- * documents and allows rules to make decisions based solely on the document being
- * accessed.
- */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    //============================================================
     // Helper Functions
-    //============================================================
-
-    /**
-     * Checks if a user is authenticated.
-     */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /**
-     * Checks if the currently signed-in user's UID matches the provided userId.
-     * This is the primary function for verifying document ownership.
-     */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
-    
-    /**
-     * Checks if the user has an 'isAdmin' flag set to true in their profile.
-     */
+
     function isAdmin() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+      // Check if the user is an admin by looking at their own profile document
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
-
-    //============================================================
-    // User Data Collections
-    //============================================================
-    
-    /**
-     * @description Controls access to the users collection.
-     * @path /users/{userId}
-     */
+    // User Profile Rules
     match /users/{userId} {
+      // An owner can do anything to their own profile
+      // Admins can list users, but not read/write arbitrary user profiles for now to keep it simple.
       allow get, create, delete: if isOwner(userId);
-      allow update: if isOwner(userId) && request.resource.data.isAdmin == resource.data.isAdmin; // Prevent users from making themselves admin
+      // Prevent users from making themselves admin
+      allow update: if isOwner(userId) && request.resource.data.isAdmin == resource.data.isAdmin;
       allow list: if isAdmin();
-
-      /**
-       * @description Controls access to a user's transaction records.
-       * @path /users/{userId}/transactions
-       */
-      match /transactions/{transactionId} {
+      
+      // Subcollection Rules
+      // These rules apply to all subcollections under a user's document
+      match /{allSubcollections}/{docId} {
         allow read, write: if isOwner(userId);
       }
       
       match /transactions {
-        allow list: if isOwner(userId);
-      }
-
-      /**
-       * @description Controls access to a user's income records.
-       * @path /users/{userId}/incomes/{incomeId}
-       */
-      match /incomes/{incomeId} {
-        allow read, write: if isOwner(userId);
-      }
-
-      /**
-       * @description Controls access to a user's expense records.
-       * @path /users/{userId}/expenses/{expenseId}
-       */
-      match /expenses/{expenseId} {
-        allow read, write: if isOwner(userId);
-      }
-
-      /**
-       * @description Controls access to a user's budget records.
-       * @path /users/{userId}/budgets/{budgetId}
-       */
-      match /budgets/{budgetId} {
-        allow read, write: if isOwner(userId);
+          allow list: if isOwner(userId);
       }
       
       match /budgets {
-        allow list: if isOwner(userId);
-      }
-
-      /**
-       * @description Controls access to a user's bot interaction history.
-       * @path /users/{userId}/finKeepBotInteractions/{finKeepBotInteractionId}
-       */
-      match /finKeepBotInteractions/{finKeepBotInteractionId} {
-        allow read, write: if isOwner(userId);
+          allow list: if isOwner(userId);
       }
     }
   }
