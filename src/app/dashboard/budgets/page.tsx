@@ -1,7 +1,7 @@
 
 'use client';
 import { Button } from "@/components/ui/button";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, DatabaseZap } from "lucide-react";
 import { BudgetCard } from "./components/budget-card";
 import { useCollection, useUser, useMemoFirebase, useFirestore } from "@/firebase";
 import { collection, query } from "firebase/firestore";
@@ -35,15 +35,22 @@ export default function BudgetsPage() {
         </Button>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {isLoading && Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-48 bg-muted rounded-lg animate-pulse" />)}
-        {!isLoading && budgetItems?.map((item) => (
-            <BudgetCard key={item.id} budget={item} />
-        ))}
-         {!isLoading && (!budgetItems || budgetItems.length === 0) && (
-            <p className="text-muted-foreground col-span-full text-center">No budgets found.</p>
-         )}
-      </div>
+        {isLoading ? (
+             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-48 bg-muted rounded-lg animate-pulse" />)}
+            </div>
+        ) : !budgetItems || budgetItems.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-48 gap-2 text-center border-2 border-dashed rounded-lg">
+                <DatabaseZap className="h-8 w-8 text-muted-foreground" />
+                <span className="text-muted-foreground">Nothing found in the database.</span>
+            </div>
+        ) : (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {budgetItems?.map((item) => (
+                    <BudgetCard key={item.id} budget={item} />
+                ))}
+            </div>
+        )}
     </div>
   );
 }

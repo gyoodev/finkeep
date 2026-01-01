@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { AddTransactionSheet } from "./add-transaction-sheet"
 import { Skeleton } from "@/components/ui/skeleton"
+import { DatabaseZap } from "lucide-react"
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
@@ -150,9 +151,12 @@ export function DataTable<TData, TValue>({
                 ))
             ) : (
                 <TableRow>
-                <TableCell colSpan={columns.length} className="h-24 text-center">
-                    No results.
-                </TableCell>
+                    <TableCell colSpan={columns.length} className="h-48 text-center">
+                        <div className="flex flex-col items-center justify-center gap-2">
+                            <DatabaseZap className="h-8 w-8 text-muted-foreground" />
+                            <span className="text-muted-foreground">Nothing found in the database.</span>
+                        </div>
+                    </TableCell>
                 </TableRow>
             )}
             </TableBody>

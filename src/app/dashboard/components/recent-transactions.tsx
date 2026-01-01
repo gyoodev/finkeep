@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { getCategoryIcon } from '@/lib/data';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, DatabaseZap } from 'lucide-react';
 import { useCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
 import type { Transaction } from '@/lib/types';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
@@ -56,54 +56,57 @@ export function RecentTransactions() {
         </Button>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Description</TableHead>
-              <TableHead className="hidden sm:table-cell">Type</TableHead>
-              <TableHead className="hidden sm:table-cell">Category</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading && <TableRow><TableCell colSpan={4} className='text-center'>Loading...</TableCell></TableRow>}
-            {!isLoading && recentTransactions?.map((transaction) => {
-              const Icon = getCategoryIcon(transaction.category);
-              return (
-              <TableRow key={transaction.id}>
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <span className="p-2 bg-muted rounded-md hidden sm:block">
-                      <Icon className="h-4 w-4 text-muted-foreground" />
-                    </span>
-                    <div className="font-medium">{transaction.description}</div>
-                  </div>
-                </TableCell>
-                <TableCell className="hidden sm:table-cell">
-                  <Badge variant={transaction.type === 'Income' ? 'default' : 'secondary'} className={transaction.type === 'Income' ? 'bg-green-100 text-green-800' : ''}>
-                    {transaction.type}
-                  </Badge>
-                </TableCell>
-                <TableCell className="hidden sm:table-cell">{transaction.category}</TableCell>
-                <TableCell
-                  className={`text-right font-medium ${
-                    transaction.type === 'Income' ? 'text-green-600' : ''
-                  }`}
-                >
-                  {transaction.type === 'Income' ? '+' : '-'}
-                  {formatCurrency(transaction.amount)}
-                </TableCell>
-              </TableRow>
-            )})}
-             {!isLoading && (!recentTransactions || recentTransactions.length === 0) && (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center h-24">
-                  No transactions found.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+        {isLoading ? (
+            <div className="flex justify-center items-center h-24">
+                <p>Loading...</p>
+            </div>
+        ) : !recentTransactions || recentTransactions.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-24 gap-2 text-center">
+                <DatabaseZap className="h-8 w-8 text-muted-foreground" />
+                <span className="text-muted-foreground">Nothing found in the database.</span>
+            </div>
+        ) : (
+            <Table>
+            <TableHeader>
+                <TableRow>
+                <TableHead>Description</TableHead>
+                <TableHead className="hidden sm:table-cell">Type</TableHead>
+                <TableHead className="hidden sm:table-cell">Category</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {recentTransactions?.map((transaction) => {
+                const Icon = getCategoryIcon(transaction.category);
+                return (
+                <TableRow key={transaction.id}>
+                    <TableCell>
+                    <div className="flex items-center gap-3">
+                        <span className="p-2 bg-muted rounded-md hidden sm:block">
+                        <Icon className="h-4 w-4 text-muted-foreground" />
+                        </span>
+                        <div className="font-medium">{transaction.description}</div>
+                    </div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                    <Badge variant={transaction.type === 'Income' ? 'default' : 'secondary'} className={transaction.type === 'Income' ? 'bg-green-100 text-green-800' : ''}>
+                        {transaction.type}
+                    </Badge>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">{transaction.category}</TableCell>
+                    <TableCell
+                    className={`text-right font-medium ${
+                        transaction.type === 'Income' ? 'text-green-600' : ''
+                    }`}
+                    >
+                    {transaction.type === 'Income' ? '+' : '-'}
+                    {formatCurrency(transaction.amount)}
+                    </TableCell>
+                </TableRow>
+                )})}
+            </TableBody>
+            </Table>
+        )}
       </CardContent>
     </Card>
   );

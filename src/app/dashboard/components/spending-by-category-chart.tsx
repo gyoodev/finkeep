@@ -21,6 +21,7 @@ import { useCollection, useUser, useMemoFirebase, useFirestore } from '@/firebas
 import type { Transaction } from '@/lib/types';
 import { collection, query, where } from 'firebase/firestore';
 import { useMemo } from 'react';
+import { DatabaseZap } from 'lucide-react';
 
 const chartConfig = {
   amount: {
@@ -113,8 +114,9 @@ export function SpendingByCategoryChart() {
             </PieChart>
           </ChartContainer>
         ) : (
-          <div className="flex items-center justify-center h-full">
-            <p className="text-muted-foreground">No spending data for this month.</p>
+          <div className="flex flex-col items-center justify-center h-[300px] gap-2">
+            <DatabaseZap className="h-8 w-8 text-muted-foreground" />
+            <p className="text-muted-foreground">Nothing found in the database.</p>
           </div>
         )}
       </CardContent>
