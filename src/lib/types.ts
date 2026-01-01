@@ -28,6 +28,7 @@ export type Transaction = {
   type: 'Income' | 'Expense';
   category: string;
   paymentMethod: 'Credit Card' | 'Bank Transfer' | 'Cash';
+  userId: string;
 };
 
 export type Budget = {
@@ -36,6 +37,7 @@ export type Budget = {
   allocated: number;
   spent: number;
   icon: React.ComponentType<{ className?: string }>;
+  userId: string;
 };
 
 export type NavItem = {

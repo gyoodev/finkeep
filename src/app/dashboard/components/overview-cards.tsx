@@ -20,7 +20,7 @@ export function OverviewCards() {
   const transactionsQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
     return query(
-      collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`),
+      collection(firestore, `users/${user.uid}/transactions`),
       where("date", ">=", startOfMonth)
     );
   }, [firestore, user, startOfMonth]);

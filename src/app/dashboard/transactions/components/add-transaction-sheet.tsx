@@ -57,11 +57,11 @@ export function AddTransactionSheet() {
         const transactionData = {
             ...data,
             date: data.date.toISOString(),
-            userProfileId: user.uid
+            userId: user.uid
         };
 
         try {
-            const transactionsRef = collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`);
+            const transactionsRef = collection(firestore, `users/${user.uid}/transactions`);
             await addDoc(transactionsRef, transactionData);
 
             toast({

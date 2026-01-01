@@ -38,7 +38,7 @@ export function CashFlowChart() {
   const transactionsQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
     return query(
-      collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`),
+      collection(firestore, `users/${user.uid}/transactions`),
       where("date", ">=", startOfMonth(sixMonthsAgo).toISOString()),
       orderBy("date", "asc")
     );

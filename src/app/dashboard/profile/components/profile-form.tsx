@@ -1,3 +1,4 @@
+
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -42,7 +43,7 @@ export function ProfileForm() {
 
   const userProfileRef = useMemoFirebase(() => {
     if (!user) return null;
-    return doc(firestore, `users/${user.uid}/userProfiles/${user.uid}`);
+    return doc(firestore, `users/${user.uid}`);
   }, [firestore, user]);
 
   const { data: userProfile, isLoading } = useDoc<ProfileFormValues>(userProfileRef);

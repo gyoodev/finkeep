@@ -13,7 +13,7 @@ export default function TransactionsPage() {
   const transactionsQuery = useMemoFirebase(() => {
     if (!user) return null;
     return query(
-      collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`),
+      collection(firestore, `users/${user.uid}/transactions`),
       orderBy("date", "desc")
     );
   }, [firestore, user]);

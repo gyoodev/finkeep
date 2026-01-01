@@ -5,30 +5,24 @@
  * bot interactions, is considered private and can only be accessed by the user
  * who created it. There is no concept of public data or shared access in this model.
  *
- * Data Structure: All data is hierarchically nested under a user-specific path:
- * /users/{userId}/userProfiles/{userProfileId}/... where {userId} and {userProfileId}
- * must be the same as the authenticated user's UID. This structural segregation
- * ensures that queries are inherently secure and performant, as a user can only
- * query within their own data tree.
+ * Data Structure: All data is nested under a user-specific path:
+ * /users/{userId}/... where {userId} must be the same as the authenticated user's UID. 
+ * This structural segregation ensures that queries are inherently secure and performant, 
+ * as a user can only query within their own data tree.
  *
  * Key Security Decisions:
  * - Default Deny: All paths are closed by default. Access is only granted explicitly.
  * - Strict Ownership: A user can only read or write data within their own
  *   /users/{userId} document tree.
- * - No User Listing: It is not possible to list all users or user profiles.
- * - Path and Data Consistency: Rules enforce that the {userId} and {userProfileId}
- *   wildcards in the path must match each other and also match the ownership fields
- *   within the documents themselves, ensuring relational integrity.
+ * - No User Listing (except for Admins): It is not possible for non-admin users to list all users.
+ * - Path and Data Consistency: Rules enforce that the {userId} wildcard in the path must 
+ *   match the authenticated user's UID.
  *
  * Denormalization for Authorization: To ensure fast and simple authorization checks,
- * all subcollection documents (Income, Expense, etc.) must contain a `userProfileId`
+ * all subcollection documents (Income, Expense, etc.) must contain a `userId`
  * field that matches the parent user's ID. This avoids costly `get()` calls to parent
  * documents and allows rules to make decisions based solely on the document being
  * accessed.
- *
- * Structural Segregation: The entire data model is built on structural segregation.
- * Each user's private data is stored in its own unique path, which is the most
- * secure and performant pattern for preventing data leakage in list operations.
  */
 rules_version = '2';
 service cloud.firestore {
@@ -52,18 +46,13 @@ service cloud.firestore {
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
-
-    /**
-     * Combines an ownership check with a document existence check.
-     * Crucial for preventing modification or deletion of non-existent documents.
-     */
-    function isExistingOwner(userId) {
-      return isOwner(userId) && exists(resource.data);
-    }
     
+    /**
+     * Checks if the user has an 'isAdmin' flag set to true in their profile.
+     */
     function isAdmin() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid)/userProfiles/$(request.auth.uid)) && 
-             get(/databases/$(database)/documents/users/$(request.auth.uid)/userProfiles/$(request.auth.uid)).data.isAdmin == true;
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
 
@@ -71,81 +60,57 @@ service cloud.firestore {
     // User Data Collections
     //============================================================
     
-    match /users/{userId} {
-      allow list: if isAdmin();
-    }
-
     /**
-     * @description Controls access to a user's own profile document.
-     * @path /users/{userId}/userProfiles/{userProfileId}
-     * @allow A signed-in user (auth.uid='user123') can (create) their own profile at /users/user123/userProfiles/user123.
-     * @deny A signed-in user (auth.uid='user123') cannot (get) a profile at /users/user456/userProfiles/user456.
-     * @principle Restricts access to a user's own data tree and enforces consistency between path and document data.
+     * @description Controls access to the users collection.
+     * @path /users/{userId}
      */
-    match /users/{userId}/userProfiles/{userProfileId} {
-      allow get: if isOwner(userId) && userId == userProfileId;
-      allow list: if isOwner(userId) && userId == userProfileId;
-      allow create: if isOwner(userId) && userId == userProfileId;
-      allow update: if isExistingOwner(userId) && userId == userProfileId && request.resource.data.isAdmin == resource.data.isAdmin;
-      allow delete: if isExistingOwner(userId) && userId == userProfileId;
-      
+    match /users/{userId} {
+      allow get, create, delete: if isOwner(userId);
+      allow update: if isOwner(userId) && request.resource.data.isAdmin == resource.data.isAdmin; // Prevent users from making themselves admin
+      allow list: if isAdmin();
+
       /**
        * @description Controls access to a user's transaction records.
-       * @path /users/{userId}/userProfiles/{userProfileId}/transactions
-       * @allow A signed-in user (auth.uid='user123') can (create) a new transaction record in their own subcollection.
-       * @deny An anonymous user cannot (get) any transaction records.
-       * @principle Enforces document ownership via path.
+       * @path /users/{userId}/transactions
        */
       match /transactions/{transactionId} {
-        allow get, write: if isOwner(userId) && userId == userProfileId;
+        allow read, write: if isOwner(userId);
+      }
+      
+      match /transactions {
+        allow list: if isOwner(userId);
       }
 
-      match /transactions {
-          allow list: if isOwner(userId) && userId == userProfileId;
-      }
-    
       /**
        * @description Controls access to a user's income records.
-       * @path /users/{userId}/userProfiles/{userProfileId}/incomes/{incomeId}
-       * @allow A signed-in user (auth.uid='user123') can (list) their own income records.
-       * @deny A signed-in user (auth.uid='user123') cannot (delete) an income record for user 'user456'.
-       * @principle Enforces document ownership via path and validates denormalized ownership fields for authorization independence.
+       * @path /users/{userId}/incomes/{incomeId}
        */
       match /incomes/{incomeId} {
-        allow read, write: if isOwner(userId) && userId == userProfileId;
+        allow read, write: if isOwner(userId);
       }
 
       /**
        * @description Controls access to a user's expense records.
-       * @path /users/{userId}/userProfiles/{userProfileId}/expenses/{expenseId}
-       * @allow A signed-in user (auth.uid='user123') can (create) a new expense record in their own subcollection.
-       * @deny An anonymous user cannot (get) any expense records.
-       * @principle Enforces document ownership via path and validates denormalized ownership fields for authorization independence.
+       * @path /users/{userId}/expenses/{expenseId}
        */
       match /expenses/{expenseId} {
-        allow read, write: if isOwner(userId) && userId == userProfileId;
+        allow read, write: if isOwner(userId);
       }
 
       /**
        * @description Controls access to a user's budget records.
-       * @path /users/{userId}/userProfiles/{userProfileId}/budgets/{budgetId}
-       * @allow A signed-in user (auth.uid='user123') can (update) an existing budget in their own subcollection.
-       * @deny A signed-in user (auth.uid='user123') cannot (create) a budget with a mismatched `userProfileId` field.
-       * @principle Enforces document ownership via path and validates denormalized ownership fields for authorization independence.
+       * @path /users/{userId}/budgets/{budgetId}
        */
       match /budgets/{budgetId} {
-        allow read, write: if isOwner(userId) && userId == userProfileId;
+        allow read, write: if isOwner(userId);
       }
 
       /**
        * @description Controls access to a user's bot interaction history.
-       * @path /users/{userId}/userProfiles/{userProfileId}/finKeepBotInteractions/{finKeepBotInteractionId}
-       * @allow A signed-in user (auth.uid='user123') can (get) a specific bot interaction from their history.
-       * @deny A signed-in user (auth.uid='user123') cannot (list) the bot interactions of user 'user456'.
-       * @principle Enforces document ownership via path and validates denormalized ownership fields for authorization independence.
+       * @path /users/{userId}/finKeepBotInteractions/{finKeepBotInteractionId}
        */
       match /finKeepBotInteractions/{finKeepBotInteractionId} {
-        allow read, write: if isOwner(userId) && userId == userProfileId;
+        allow read, write: if isOwner(userId);
       }
     }
   }

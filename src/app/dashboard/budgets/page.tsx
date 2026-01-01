@@ -14,7 +14,7 @@ export default function BudgetsPage() {
   const budgetsQuery = useMemoFirebase(() => {
     if (!user) return null;
     return query(
-      collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/budgets`)
+      collection(firestore, `users/${user.uid}/budgets`)
     );
   }, [firestore, user]);
 

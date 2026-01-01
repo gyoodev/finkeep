@@ -9,7 +9,16 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the UserProfile entity."
+          "description": "Unique identifier for the UserProfile entity, matches Firebase Auth UID."
+        },
+        "name": {
+            "type": "string",
+            "description": "The user's full name."
+        },
+        "email": {
+            "type": "string",
+            "format": "email",
+            "description": "The user's email address."
         },
         "currency": {
           "type": "string",
@@ -34,6 +43,8 @@
       },
       "required": [
         "id",
+        "name",
+        "email",
         "currency",
         "monthlySalary",
         "financialGoals",
@@ -50,9 +61,9 @@
           "type": "string",
           "description": "Unique identifier for the Income entity."
         },
-        "userProfileId": {
+        "userId": {
           "type": "string",
-          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N Income)"
+          "description": "Reference to UserProfile ID. (Relationship: UserProfile 1:N Income)"
         },
         "source": {
           "type": "string",
@@ -74,7 +85,7 @@
       },
       "required": [
         "id",
-        "userProfileId",
+        "userId",
         "source",
         "amount",
         "date",
@@ -91,9 +102,9 @@
           "type": "string",
           "description": "Unique identifier for the Expense entity."
         },
-        "userProfileId": {
+        "userId": {
           "type": "string",
-          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N Expense)"
+          "description": "Reference to UserProfile ID. (Relationship: UserProfile 1:N Expense)"
         },
         "amount": {
           "type": "number",
@@ -119,7 +130,7 @@
       },
       "required": [
         "id",
-        "userProfileId",
+        "userId",
         "amount",
         "category",
         "date",
@@ -137,9 +148,9 @@
           "type": "string",
           "description": "Unique identifier for the Budget entity."
         },
-        "userProfileId": {
+        "userId": {
           "type": "string",
-          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N Budget)"
+          "description": "Reference to UserProfile ID. (Relationship: UserProfile 1:N Budget)"
         },
         "category": {
           "type": "string",
@@ -162,7 +173,7 @@
       },
       "required": [
         "id",
-        "userProfileId",
+        "userId",
         "category",
         "amount",
         "startDate",
@@ -179,9 +190,9 @@
           "type": "string",
           "description": "Unique identifier for the FinKeepBotInteraction entity."
         },
-        "userProfileId": {
+        "userId": {
           "type": "string",
-          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N FinKeepBotInteraction)"
+          "description": "Reference to UserProfile ID. (Relationship: UserProfile 1:N FinKeepBotInteraction)"
         },
         "prompt": {
           "type": "string",
@@ -199,7 +210,7 @@
       },
       "required": [
         "id",
-        "userProfileId",
+        "userId",
         "prompt",
         "response",
         "timestamp"
@@ -215,41 +226,33 @@
   "firestore": {
     "structure": [
       {
-        "path": "/users/{userId}/userProfiles/{userProfileId}",
+        "path": "/users/{userId}",
         "definition": {
           "entityName": "UserProfile",
           "schema": {
             "$ref": "#/backend/entities/UserProfile"
           },
-          "description": "Stores user profile information. Owned by the user identified by {userId}. {userProfileId} will always equal {userId}.",
+          "description": "Stores user profile information. Owned by the user identified by {userId}.",
           "params": [
             {
               "name": "userId",
               "description": "The unique ID of the user. This matches the Firebase Auth UID."
-            },
-            {
-              "name": "userProfileId",
-              "description": "The unique ID of the user profile. This matches the Firebase Auth UID and the userId param."
             }
           ]
         }
       },
       {
-        "path": "/users/{userId}/userProfiles/{userProfileId}/incomes/{incomeId}",
+        "path": "/users/{userId}/incomes/{incomeId}",
         "definition": {
           "entityName": "Income",
           "schema": {
             "$ref": "#/backend/entities/Income"
           },
-          "description": "Stores income records for a specific user profile. Includes denormalized 'userProfileId' for authorization independence.",
+          "description": "Stores income records for a specific user profile.",
           "params": [
             {
               "name": "userId",
               "description": "The unique ID of the user. This matches the Firebase Auth UID."
-            },
-            {
-              "name": "userProfileId",
-              "description": "The unique ID of the user profile. This matches the Firebase Auth UID and the userId param."
             },
             {
               "name": "incomeId",
@@ -259,21 +262,17 @@
         }
       },
       {
-        "path": "/users/{userId}/userProfiles/{userProfileId}/expenses/{expenseId}",
+        "path": "/users/{userId}/expenses/{expenseId}",
         "definition": {
           "entityName": "Expense",
           "schema": {
             "$ref": "#/backend/entities/Expense"
           },
-          "description": "Stores expense records for a specific user profile. Includes denormalized 'userProfileId' for authorization independence.",
+          "description": "Stores expense records for a specific user profile.",
           "params": [
             {
               "name": "userId",
               "description": "The unique ID of the user. This matches the Firebase Auth UID."
-            },
-            {
-              "name": "userProfileId",
-              "description": "The unique ID of the user profile. This matches the Firebase Auth UID and the userId param."
             },
             {
               "name": "expenseId",
@@ -283,21 +282,17 @@
         }
       },
       {
-        "path": "/users/{userId}/userProfiles/{userProfileId}/budgets/{budgetId}",
+        "path": "/users/{userId}/budgets/{budgetId}",
         "definition": {
           "entityName": "Budget",
           "schema": {
             "$ref": "#/backend/entities/Budget"
           },
-          "description": "Stores budget records for a specific user profile. Includes denormalized 'userProfileId' for authorization independence.",
+          "description": "Stores budget records for a specific user profile.",
           "params": [
             {
               "name": "userId",
               "description": "The unique ID of the user. This matches the Firebase Auth UID."
-            },
-            {
-              "name": "userProfileId",
-              "description": "The unique ID of the user profile. This matches the Firebase Auth UID and the userId param."
             },
             {
               "name": "budgetId",
@@ -307,21 +302,17 @@
         }
       },
       {
-        "path": "/users/{userId}/userProfiles/{userProfileId}/finKeepBotInteractions/{finKeepBotInteractionId}",
+        "path": "/users/{userId}/finKeepBotInteractions/{finKeepBotInteractionId}",
         "definition": {
           "entityName": "FinKeepBotInteraction",
           "schema": {
             "$ref": "#/backend/entities/FinKeepBotInteraction"
           },
-          "description": "Stores FinKeepBot interaction records for a specific user profile. Includes denormalized 'userProfileId' for authorization independence.",
+          "description": "Stores FinKeepBot interaction records for a specific user profile.",
           "params": [
             {
               "name": "userId",
               "description": "The unique ID of the user. This matches the Firebase Auth UID."
-            },
-            {
-              "name": "userProfileId",
-              "description": "The unique ID of the user profile. This matches the Firebase Auth UID and the userId param."
             },
             {
               "name": "finKeepBotInteractionId",
@@ -331,6 +322,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to ensure security, scalability, and ease of debugging, adhering to the core design principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). It leverages denormalization and structural segregation to optimize rule complexity.\n\n**Authorization Independence:** Each data entity (Income, Expense, Budget, FinKeepBotInteraction) is stored as a subcollection of the UserProfile. This denormalizes the user's ID into each subcollection document, enabling rules to validate ownership without expensive `get()` calls, thus ensuring atomic operations (transactions/batches) are not broken.\n\n**Clarity of Intent (Debuggability):** The structure uses straightforward path-based ownership, making the authorization intent explicit. Rules can easily check `request.auth.uid == resource.data.userProfileId`.\n\n**DBAC (No Custom Claims):** Authorization relies solely on `request.auth.uid`, with no custom claims involved. Roles are not explicitly managed in this structure, as the primary access control mechanism is ownership.\n\n**QAPs (Rules are not Filters):** Structural segregation is used to avoid filtering on `list` operations. Each user's data is stored under their specific user ID path, ensuring that listing documents only returns data accessible to that user. No collection-group queries are needed, simplifying rules and preventing the need for complex filtering logic in the rules.\n\n**Invariants:** The structure supports integrity of ownership by ensuring that `userProfileId` is consistently set and immutable upon creation. Timestamps, though not explicitly present in all schemas, can be added and secured via rules to enforce immutability after creation.\n\nThe structure also facilitates efficient querying for a specific user's data, as all relevant information is located under their `userProfileId`."
+    "reasoning": "The Firestore data structure is designed to be user-centric and secure. A top-level 'users' collection holds all user-specific data. Each user has a single document, identified by their Firebase Auth UID, which contains their profile information. Subcollections for incomes, expenses, budgets, and bot interactions are nested under this user document. This structure ensures that all of a user's data is located under a single root path, simplifying security rules and queries. Authorization is based on document ownership, where users can only access their own data tree. The `isAdmin` flag in the UserProfile entity allows for role-based access control for administrative functions."
   }
 }
