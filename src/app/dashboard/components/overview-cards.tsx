@@ -10,7 +10,7 @@ import { useMemo } from 'react';
 
 export function OverviewCards() {
   const { user } = useUser();
-  const { firestore } = useFirestore();
+  const firestore = useFirestore();
 
   const startOfMonth = useMemo(() => {
     const now = new Date();
@@ -18,7 +18,7 @@ export function OverviewCards() {
   }, []);
 
   const transactionsQuery = useMemoFirebase(() => {
-    if (!user) return null;
+    if (!user || !firestore) return null;
     return query(
       collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`),
       where("date", ">=", startOfMonth)
