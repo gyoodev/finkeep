@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "UserProfile": {
@@ -25,6 +26,10 @@
         "riskTolerance": {
           "type": "string",
           "description": "The user's risk tolerance level (e.g., low, medium, high)."
+        },
+        "isAdmin": {
+          "type": "boolean",
+          "description": "Indicates whether the user has administrative privileges."
         }
       },
       "required": [
@@ -216,7 +221,7 @@
           "schema": {
             "$ref": "#/backend/entities/UserProfile"
           },
-          "description": "Stores user profile information.  Owned by the user identified by {userId}.  {userProfileId} will always equal {userId}.",
+          "description": "Stores user profile information. Owned by the user identified by {userId}. {userProfileId} will always equal {userId}.",
           "params": [
             {
               "name": "userId",
@@ -326,6 +331,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to ensure security, scalability, and ease of debugging, adhering to the core design principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). It leverages denormalization and structural segregation to optimize rule complexity.\n\n**Authorization Independence:** Each data entity (Income, Expense, Budget, FinKeepBotInteraction) is stored as a subcollection of the UserProfile. This denormalizes the user's ID into each subcollection document, enabling rules to validate ownership without expensive `get()` calls, thus ensuring atomic operations (transactions/batches) are not broken.\n\n**Clarity of Intent (Debuggability):** The structure uses straightforward path-based ownership, making the authorization intent explicit. Rules can easily check `request.auth.uid == resource.data.userProfileId`.\n\n**DBAC (No Custom Claims):**  Authorization relies solely on `request.auth.uid`, with no custom claims involved. Roles are not explicitly managed in this structure, as the primary access control mechanism is ownership.\n\n**QAPs (Rules are not Filters):**  Structural segregation is used to avoid filtering on `list` operations.  Each user's data is stored under their specific user ID path, ensuring that listing documents only returns data accessible to that user.  No collection-group queries are needed, simplifying rules and preventing the need for complex filtering logic in the rules.\n\n**Invariants:** The structure supports integrity of ownership by ensuring that `userProfileId` is consistently set and immutable upon creation. Timestamps, though not explicitly present in all schemas, can be added and secured via rules to enforce immutability after creation.\n\nThe structure also facilitates efficient querying for a specific user's data, as all relevant information is located under their `userProfileId`."
+    "reasoning": "The Firestore data structure is designed to ensure security, scalability, and ease of debugging, adhering to the core design principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). It leverages denormalization and structural segregation to optimize rule complexity.\n\n**Authorization Independence:** Each data entity (Income, Expense, Budget, FinKeepBotInteraction) is stored as a subcollection of the UserProfile. This denormalizes the user's ID into each subcollection document, enabling rules to validate ownership without expensive `get()` calls, thus ensuring atomic operations (transactions/batches) are not broken.\n\n**Clarity of Intent (Debuggability):** The structure uses straightforward path-based ownership, making the authorization intent explicit. Rules can easily check `request.auth.uid == resource.data.userProfileId`.\n\n**DBAC (No Custom Claims):** Authorization relies solely on `request.auth.uid`, with no custom claims involved. Roles are not explicitly managed in this structure, as the primary access control mechanism is ownership.\n\n**QAPs (Rules are not Filters):** Structural segregation is used to avoid filtering on `list` operations. Each user's data is stored under their specific user ID path, ensuring that listing documents only returns data accessible to that user. No collection-group queries are needed, simplifying rules and preventing the need for complex filtering logic in the rules.\n\n**Invariants:** The structure supports integrity of ownership by ensuring that `userProfileId` is consistently set and immutable upon creation. Timestamps, though not explicitly present in all schemas, can be added and secured via rules to enforce immutability after creation.\n\nThe structure also facilitates efficient querying for a specific user's data, as all relevant information is located under their `userProfileId`."
   }
 }

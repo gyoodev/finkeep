@@ -1,3 +1,4 @@
+
 export type User = {
   name: string;
   email: string;
@@ -7,6 +8,17 @@ export type User = {
   financialGoals: string;
   riskTolerance: 'Low' | 'Medium' | 'High';
 };
+
+export type UserProfile = {
+    id: string;
+    name: string;
+    email: string;
+    currency: string;
+    monthlySalary: number;
+    financialGoals: string;
+    riskTolerance: 'Low' | 'Medium' | 'High';
+    isAdmin?: boolean;
+}
 
 export type Transaction = {
   id: string;
@@ -31,4 +43,5 @@ export type NavItem = {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   active?: boolean;
+  adminOnly?: boolean;
 };

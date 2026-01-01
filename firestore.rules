@@ -1,3 +1,4 @@
+
 /**
  * Core Philosophy: This ruleset enforces a strict, user-centric ownership model.
  * All user-generated data, including profiles, income, expenses, budgets, and
@@ -59,11 +60,20 @@ service cloud.firestore {
     function isExistingOwner(userId) {
       return isOwner(userId) && exists(resource.data);
     }
+    
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)/userProfiles/$(request.auth.uid)) && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)/userProfiles/$(request.auth.uid)).data.isAdmin == true;
+    }
 
 
     //============================================================
     // User Data Collections
     //============================================================
+    
+    match /users/{userId} {
+      allow list: if isAdmin();
+    }
 
     /**
      * @description Controls access to a user's own profile document.
@@ -76,7 +86,7 @@ service cloud.firestore {
       allow get: if isOwner(userId) && userId == userProfileId;
       allow list: if isOwner(userId) && userId == userProfileId;
       allow create: if isOwner(userId) && userId == userProfileId;
-      allow update: if isExistingOwner(userId) && userId == userProfileId;
+      allow update: if isExistingOwner(userId) && userId == userProfileId && request.resource.data.isAdmin == resource.data.isAdmin;
       allow delete: if isExistingOwner(userId) && userId == userProfileId;
     }
 

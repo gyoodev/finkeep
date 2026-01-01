@@ -1,3 +1,4 @@
+
 'use client';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -69,6 +70,7 @@ export default function SignupPage() {
         monthlySalary: 0,
         financialGoals: '',
         riskTolerance: 'Medium',
+        isAdmin: false,
       }, { merge: true });
       router.push('/dashboard');
     } catch (error) {
@@ -82,7 +84,7 @@ export default function SignupPage() {
     if(auth.currentUser) {
         await updateProfile(auth.currentUser, { displayName: fullName });
         const userProfileRef = doc(firestore, `users/${auth.currentUser.uid}/userProfiles/${auth.currentUser.uid}`);
-        setDocumentNonBlocking(userProfile_ref, {
+        setDocumentNonBlocking(userProfileRef, {
           id: auth.currentUser.uid,
           name: fullName,
           email: email,
@@ -90,6 +92,7 @@ export default function SignupPage() {
           monthlySalary: 0,
           financialGoals: '',
           riskTolerance: 'Medium',
+          isAdmin: false,
         }, { merge: true });
     }
     router.push('/dashboard');
