@@ -21,10 +21,10 @@ import { collection, query, orderBy, limit } from 'firebase/firestore';
 
 export function RecentTransactions() {
   const { user } = useUser();
-  const { firestore } = useFirestore();
+  const firestore = useFirestore();
 
   const transactionsQuery = useMemoFirebase(() => {
-    if (!user) return null;
+    if (!user || !firestore) return null;
     return query(
       collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`),
       orderBy("date", "desc"),
