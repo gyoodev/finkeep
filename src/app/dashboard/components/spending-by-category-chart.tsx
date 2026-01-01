@@ -36,7 +36,7 @@ const chartConfig = {
 
 export function SpendingByCategoryChart() {
   const { user } = useUser();
-  const { firestore } = useFirestore();
+  const firestore = useFirestore();
 
   const startOfMonth = React.useMemo(() => {
     const now = new Date();
@@ -44,7 +44,7 @@ export function SpendingByCategoryChart() {
   }, []);
 
   const transactionsQuery = useMemoFirebase(() => {
-    if (!user) return null;
+    if (!user || !firestore) return null;
     return query(
       collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`),
       where("type", "==", "Expense"),
