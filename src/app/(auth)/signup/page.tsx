@@ -13,11 +13,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/logo';
 import { useAuth, useFirestore } from '@/firebase';
-import { GoogleAuthProvider, signInWithPopup, updateProfile } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithPopup, updateProfile, createUserWithEmailAndPassword } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { initiateEmailSignUp, setDocumentNonBlocking } from '@/firebase';
+import { setDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { AlertCircle } from 'lucide-react';
 
 function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
     return (
@@ -55,10 +57,12 @@ export default function SignupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
     try {
+      setError(null);
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
       const userProfileRef = doc(firestore, `users/${user.uid}/userProfiles/${user.uid}`);
@@ -73,19 +77,23 @@ export default function SignupPage() {
         isAdmin: false,
       }, { merge: true });
       router.push('/dashboard');
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error signing in with Google", error);
+      setError(error.message);
     }
   };
 
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    initiateEmailSignUp(auth, email, password);
-    if(auth.currentUser) {
-        await updateProfile(auth.currentUser, { displayName: fullName });
-        const userProfileRef = doc(firestore, `users/${auth.currentUser.uid}/userProfiles/${auth.currentUser.uid}`);
+    setError(null);
+    try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const user = userCredential.user;
+        await updateProfile(user, { displayName: fullName });
+
+        const userProfileRef = doc(firestore, `users/${user.uid}/userProfiles/${user.uid}`);
         setDocumentNonBlocking(userProfileRef, {
-          id: auth.currentUser.uid,
+          id: user.uid,
           name: fullName,
           email: email,
           currency: 'USD',
@@ -94,8 +102,26 @@ export default function SignupPage() {
           riskTolerance: 'Medium',
           isAdmin: false,
         }, { merge: true });
+        
+        router.push('/dashboard');
+    } catch (error: any) {
+        let errorMessage = "An unknown error occurred.";
+        switch (error.code) {
+            case 'auth/email-already-in-use':
+                errorMessage = 'This email is already in use. Please try another one.';
+                break;
+            case 'auth/weak-password':
+                errorMessage = 'The password is too weak. It should be at least 6 characters long.';
+                break;
+            case 'auth/invalid-email':
+                errorMessage = 'Please enter a valid email address.';
+                break;
+            default:
+                errorMessage = 'Failed to create an account. Please try again later.';
+                break;
+        }
+        setError(errorMessage);
     }
-    router.push('/dashboard');
   };
 
   return (
@@ -110,6 +136,13 @@ export default function SignupPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {error && (
+            <Alert variant="destructive" className="mb-4">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Signup Failed</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+            </Alert>
+        )}
         <form onSubmit={handleEmailSignUp}>
         <div className="grid gap-4">
           <div className="grid gap-2">
@@ -129,7 +162,7 @@ export default function SignupPage() {
           </div>
           <div className="grid gap-2">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
           <Button type="submit" className="w-full">
             Create an account

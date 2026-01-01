@@ -22,6 +22,7 @@ import { useToast } from "@/hooks/use-toast"
 import { useDoc, useFirebase, useMemoFirebase, setDocumentNonBlocking, useUser } from "@/firebase"
 import { doc } from "firebase/firestore"
 import { useEffect } from "react"
+import { setDoc } from 'firebase/firestore';
 
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -65,13 +66,21 @@ export function ProfileForm() {
     }
   }, [userProfile, form]);
 
-  function onSubmit(data: ProfileFormValues) {
+  async function onSubmit(data: ProfileFormValues) {
     if (!userProfileRef) return;
-    setDocumentNonBlocking(userProfileRef, data, { merge: true });
-    toast({
-      title: "Profile Updated",
-      description: "Your financial profile has been saved successfully.",
-    })
+    try {
+        await setDoc(userProfileRef, data, { merge: true });
+        toast({
+          title: "Profile Updated",
+          description: "Your financial profile has been saved successfully.",
+        })
+    } catch (error) {
+        toast({
+            title: "Update Failed",
+            description: "Could not save your profile. Please try again.",
+            variant: "destructive",
+        })
+    }
   }
 
   if (isLoading) {

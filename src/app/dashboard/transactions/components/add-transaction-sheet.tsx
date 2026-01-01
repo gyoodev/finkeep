@@ -16,7 +16,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useFirebase, useUser, addDocumentNonBlocking } from "@/firebase";
-import { collection } from "firebase/firestore";
+import { collection, addDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 
 const transactionFormSchema = z.object({
@@ -48,7 +48,7 @@ export function AddTransactionSheet() {
         },
     });
 
-    function onSubmit(data: TransactionFormValues) {
+    async function onSubmit(data: TransactionFormValues) {
         if (!user) {
             toast({ title: "Error", description: "You must be logged in to add a transaction.", variant: "destructive" });
             return;
@@ -60,15 +60,23 @@ export function AddTransactionSheet() {
             userProfileId: user.uid
         };
 
-        const transactionsRef = collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`);
-        addDocumentNonBlocking(transactionsRef, transactionData);
+        try {
+            const transactionsRef = collection(firestore, `users/${user.uid}/userProfiles/${user.uid}/transactions`);
+            await addDoc(transactionsRef, transactionData);
 
-        toast({
-            title: "Transaction Added",
-            description: "Your new transaction has been saved successfully.",
-        });
-        form.reset();
-        setIsOpen(false);
+            toast({
+                title: "Transaction Added",
+                description: "Your new transaction has been saved successfully.",
+            });
+            form.reset();
+            setIsOpen(false);
+        } catch (error) {
+            toast({
+                title: "Failed to Add Transaction",
+                description: "There was an error saving your transaction. Please try again.",
+                variant: "destructive"
+            });
+        }
     }
 
     return (
@@ -145,7 +153,7 @@ export function AddTransactionSheet() {
                                         <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select a category" />
-                                            </SelectTrigger>
+                                            </Trigger>
                                         </FormControl>
                                         <SelectContent>
                                             <SelectItem value="Food">Food</SelectItem>
