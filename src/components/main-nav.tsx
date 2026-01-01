@@ -14,43 +14,91 @@ import {
   PiggyBank,
   User,
   Shield,
+  Users,
 } from 'lucide-react';
 import type { NavItem } from '@/lib/types';
 import { useAdmin } from '@/hooks/use-admin';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from './ui/accordion';
+import { cn } from '@/lib/utils';
 
 const navItems: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
   { href: '/dashboard/transactions', label: 'Transactions', icon: ArrowRightLeft },
   { href: '/dashboard/budgets', label: 'Budgets', icon: PiggyBank },
   { href: '/dashboard/profile', label: 'Profile', icon: User },
-  { href: '/dashboard/admin', label: 'Admin', icon: Shield, adminOnly: true },
 ];
+
+const adminNavItems: NavItem[] = [
+    { href: '/dashboard/admin/users', label: 'Users', icon: Users },
+]
 
 export function MainNav() {
   const pathname = usePathname();
   const { isAdmin } = useAdmin();
 
+  const isRouteActive = (href: string) => {
+    if (href === '/dashboard') {
+        return pathname === href;
+    }
+    return pathname.startsWith(href);
+  }
+
   return (
     <SidebarMenu>
-      {navItems.map((item) => {
-        if (item.adminOnly && !isAdmin) {
-          return null;
-        }
-        return (
-          <SidebarMenuItem key={item.href}>
-            <SidebarMenuButton
-              asChild
-              isActive={pathname === item.href}
-              tooltip={item.label}
-            >
-              <Link href={item.href}>
-                <item.icon />
-                <span>{item.label}</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        );
-      })}
+      {navItems.map((item) => (
+        <SidebarMenuItem key={item.href}>
+          <SidebarMenuButton
+            asChild
+            isActive={isRouteActive(item.href)}
+            tooltip={item.label}
+          >
+            <Link href={item.href}>
+              <item.icon />
+              <span>{item.label}</span>
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ))}
+      {isAdmin && (
+        <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
+            <AccordionItem value="item-1" className="border-none">
+                <AccordionTrigger className={cn(
+                    "flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-none ring-sidebar-ring transition-[width,height,padding] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50",
+                    "group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50",
+                    pathname.startsWith('/dashboard/admin') && "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
+                    "group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0"
+                )}>
+                     <div className="flex items-center gap-2">
+                        <Shield />
+                        <span className="group-data-[collapsible=icon]:hidden">Admin</span>
+                    </div>
+                </AccordionTrigger>
+                <AccordionContent className="p-0 pl-6 group-data-[collapsible=icon]:hidden">
+                     <SidebarMenu className="mt-2">
+                        {adminNavItems.map((item) => (
+                            <SidebarMenuItem key={item.href}>
+                                <SidebarMenuButton
+                                asChild
+                                isActive={isRouteActive(item.href)}
+                                tooltip={item.label}
+                                >
+                                <Link href={item.href}>
+                                    <item.icon />
+                                    <span>{item.label}</span>
+                                </Link>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                        ))}
+                    </SidebarMenu>
+                </AccordionContent>
+            </AccordionItem>
+        </Accordion>
+      )}
     </SidebarMenu>
   );
 }
