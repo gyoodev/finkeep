@@ -12,8 +12,13 @@ import {z} from 'genkit';
 import { generateBudgetPlan } from './generate-budget-plan';
 import { getInvestmentSuggestions } from './get-investment-suggestions';
 import { summarizeSpendingHabits } from './summarize-spending-habits';
-import {doc, getDoc} from 'firebase/firestore';
-import {db} from '@/firebase/firebase';
+import * as admin from 'firebase-admin';
+
+// Initialize Firebase Admin SDK if not already initialized
+if (admin.apps.length === 0) {
+  admin.initializeApp();
+}
+const db = admin.firestore();
 
 
 const FinkeepBotInputSchema = z.object({
@@ -95,9 +100,9 @@ const getUserProfileTool = ai.defineTool(
         outputSchema: z.any(),
     },
     async (input) => {
-        const userProfileRef = doc(db, 'users', input.userId, 'userProfiles', input.userId);
-        const userProfileSnap = await getDoc(userProfileRef);
-        if (userProfileSnap.exists()) {
+        const userProfileRef = db.collection('users').doc(input.userId).collection('userProfiles').doc(input.userId);
+        const userProfileSnap = await userProfileRef.get();
+        if (userProfileSnap.exists) {
             return userProfileSnap.data();
         } else {
             return { error: 'User profile not found.' };
