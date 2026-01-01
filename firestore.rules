@@ -19,25 +19,33 @@ service cloud.firestore {
 
     // User Profile Rules
     match /users/{userId} {
-      // An owner can do anything to their own profile
-      // Admins can list users, but not read/write arbitrary user profiles for now to keep it simple.
+      // An owner can read, create, update, and delete their own profile.
       allow get, create, delete: if isOwner(userId);
-      // Prevent users from making themselves admin
+      // Prevent users from making themselves admin.
       allow update: if isOwner(userId) && request.resource.data.isAdmin == resource.data.isAdmin;
+      // Admins can list all user documents.
       allow list: if isAdmin();
       
-      // Subcollection Rules
-      // These rules apply to all subcollections under a user's document
-      match /{allSubcollections}/{docId} {
+      // Subcollection Rules: Transactions
+      match /transactions/{transactionId} {
+        // The owner of the user document can read and write to their own transactions.
         allow read, write: if isOwner(userId);
       }
       
       match /transactions {
+          // The owner of the user document can list their own transactions.
           allow list: if isOwner(userId);
       }
       
+      // Subcollection Rules: Budgets
+      match /budgets/{budgetId} {
+        // The owner of the user document can read and write to their own budgets.
+        allow read, write: if isOwner(userId);
+      }
+      
       match /budgets {
-          allow list: if isOwner(userId);
+        // The owner of the user document can list their own budgets.
+        allow list: if isOwner(userId);
       }
     }
   }
