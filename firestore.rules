@@ -1,51 +1,37 @@
-
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper Functions
+    // Helper function to check if a user is signed in
     function isSignedIn() {
       return request.auth != null;
     }
 
+    // Helper function to check if the user is the owner of the document
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return request.auth.uid == userId;
     }
-
+    
+    // Helper function to check if the user has an admin role
     function isAdmin() {
-      // Check if the user is an admin by looking at their own profile document
       return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
-    // User Profile Rules
+    // Rules for the 'users' collection
     match /users/{userId} {
-      // An owner can read, create, update, and delete their own profile.
-      allow get, create, delete: if isOwner(userId);
-      // Prevent users from making themselves admin.
-      allow update: if isOwner(userId) && request.resource.data.isAdmin == resource.data.isAdmin;
-      // Admins can list all user documents.
+      // Admins can see all user profiles
       allow list: if isAdmin();
       
-      // Subcollection Rules: Transactions
-      match /transactions/{transactionId} {
-        // The owner of the user document can read and write to their own transactions.
+      // A user can read, create, update, and delete their own profile
+      // We also prevent a user from making themselves an admin
+      allow get, create, delete: if isOwner(userId);
+      allow update: if isOwner(userId) && request.resource.data.isAdmin == resource.data.isAdmin;
+
+      // Rules for all subcollections under a user document (e.g., transactions, budgets)
+      match /{allSubcollections}/{docId} {
+        // The owner of the parent user document has full access to all subcollection documents
         allow read, write: if isOwner(userId);
-      }
-      
-      match /transactions {
-          // The owner of the user document can list their own transactions.
-          allow list: if isOwner(userId);
-      }
-      
-      // Subcollection Rules: Budgets
-      match /budgets/{budgetId} {
-        // The owner of the user document can read and write to their own budgets.
-        allow read, write: if isOwner(userId);
-      }
-      
-      match /budgets {
-        // The owner of the user document can list their own budgets.
-        allow list: if isOwner(userId);
       }
     }
   }
