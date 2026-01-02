@@ -41,7 +41,7 @@ export function BudgetCard({ budget }: BudgetCardProps) {
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                        <DropdownMenuItem>Include or Add money</DropdownMenuItem>
+                        <DropdownMenuItem>Add money</DropdownMenuItem>
                         <DropdownMenuItem>Edit</DropdownMenuItem>
                         <DropdownMenuItem>Mark as completed</DropdownMenuItem>
                         <DropdownMenuSeparator />
