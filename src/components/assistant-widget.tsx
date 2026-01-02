@@ -22,16 +22,29 @@ interface Message {
   id: string;
   text: string;
   sender: 'user' | 'bot';
+  options?: string[];
 }
+
+const initialMessage: Message = {
+    id: 'initial-1',
+    text: "Welcome to FinKeepBot! I'm here to help you with your finances. What would you like to do?",
+    sender: 'bot',
+    options: [
+      'Summarize my spending',
+      'Suggest some investments',
+      'Help me create a budget',
+    ],
+};
+
 
 export function AssistantWidget() {
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>([initialMessage]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { user } = useUser();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
-    const { user: authUser } = useUser();
+  const { user: authUser } = useUser();
 
   const displayName = authUser?.displayName || MOCK_USER.name;
   const displayImageUrl = authUser?.photoURL || MOCK_USER.imageUrl;
@@ -50,14 +63,14 @@ export function AssistantWidget() {
     }
 }, [messages]);
 
-
-  const handleSendMessage = async (e: React.FormEvent) => {
+  const handleSendMessage = async (e: React.FormEvent, messageText?: string) => {
     e.preventDefault();
-    if (!input.trim() || !user) return;
+    const currentInput = messageText || input;
+    if (!currentInput.trim() || !user) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
-      text: input,
+      text: currentInput,
       sender: 'user',
     };
     setMessages((prev) => [...prev, userMessage]);
@@ -65,7 +78,7 @@ export function AssistantWidget() {
     setIsLoading(true);
 
     try {
-      const result = await finkeepBot({ message: input, userId: user.uid });
+      const result = await finkeepBot({ message: currentInput, userId: user.uid });
       const botMessage: Message = {
         id: (Date.now() + 1).toString(),
         text: result.response,
@@ -84,6 +97,13 @@ export function AssistantWidget() {
       setIsLoading(false);
     }
   };
+  
+  const handleOptionClick = (option: string) => {
+    // We can fake a form event to reuse the handleSendMessage function
+    const fakeEvent = { preventDefault: () => {} } as React.FormEvent;
+    handleSendMessage(fakeEvent, option);
+  };
+
 
   return (
     <>
@@ -96,7 +116,12 @@ export function AssistantWidget() {
         <Button
           size="icon"
           className="rounded-full w-14 h-14 shadow-lg"
-          onClick={() => setIsOpen(true)}
+          onClick={() => {
+            setIsOpen(true);
+            if (messages.length === 0) {
+              setMessages([initialMessage]);
+            }
+          }}
         >
           <Bot className="w-6 h-6" />
         </Button>
@@ -131,32 +156,43 @@ export function AssistantWidget() {
                   <div
                     key={message.id}
                     className={cn(
-                      'flex items-start gap-3',
-                      message.sender === 'user' && 'justify-end'
+                      'flex flex-col gap-2',
+                       message.sender === 'user' ? 'items-end' : 'items-start'
                     )}
                   >
-                    {message.sender === 'bot' && (
-                      <Avatar className="w-8 h-8">
-                        <AvatarFallback>
-                          <Bot className="w-5 h-5" />
-                        </AvatarFallback>
-                      </Avatar>
-                    )}
-                    <div
-                      className={cn(
-                        'p-3 rounded-lg max-w-[80%] whitespace-pre-wrap',
-                        message.sender === 'user'
-                          ? 'bg-primary text-primary-foreground'
-                          : 'bg-muted'
-                      )}
-                    >
-                      <p className="text-sm">{message.text}</p>
-                    </div>
-                    {message.sender === 'user' && (
-                       <Avatar className="w-8 h-8">
-                            <AvatarImage src={displayImageUrl} alt={displayName} />
-                            <AvatarFallback>{displayName.charAt(0)}</AvatarFallback>
+                    <div className={cn('flex items-start gap-3', message.sender === 'user' && 'justify-end')}>
+                        {message.sender === 'bot' && (
+                        <Avatar className="w-8 h-8">
+                            <AvatarFallback>
+                            <Bot className="w-5 h-5" />
+                            </AvatarFallback>
                         </Avatar>
+                        )}
+                        <div
+                        className={cn(
+                            'p-3 rounded-lg max-w-[85%] whitespace-pre-wrap',
+                            message.sender === 'user'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-muted'
+                        )}
+                        >
+                        <p className="text-sm">{message.text}</p>
+                        </div>
+                        {message.sender === 'user' && (
+                        <Avatar className="w-8 h-8">
+                                <AvatarImage src={displayImageUrl} alt={displayName} />
+                                <AvatarFallback>{displayName.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                        )}
+                    </div>
+                    {message.options && (
+                        <div className="flex flex-wrap gap-2 ml-12">
+                            {message.options.map((option, index) => (
+                                <Button key={index} variant="outline" size="sm" onClick={() => handleOptionClick(option)}>
+                                    {option}
+                                </Button>
+                            ))}
+                        </div>
                     )}
                   </div>
                 ))}
@@ -186,7 +222,7 @@ export function AssistantWidget() {
                 placeholder="Ask FinKeepBot..."
                 disabled={isLoading}
               />
-              <Button type="submit" size="icon" disabled={isLoading}>
+              <Button type="submit" size="icon" disabled={isLoading || !input.trim()}>
                 <Send className="w-4 h-4" />
               </Button>
             </form>
