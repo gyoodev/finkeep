@@ -8,8 +8,8 @@ import { useMemo } from 'react';
 export function OverviewCards() {
   const { userData, isLoading } = useData();
 
-  const { totalIncome, totalExpenses, balance } = useMemo(() => {
-    if (!userData.transactions) return { totalIncome: 0, totalExpenses: 0, balance: 0 };
+  const { totalIncome, totalExpenses, balance, currency } = useMemo(() => {
+    if (!userData.transactions || !userData.userProfile) return { totalIncome: 0, totalExpenses: 0, balance: 0, currency: 'USD' };
     
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -24,8 +24,13 @@ export function OverviewCards() {
       .filter((t) => t.type === 'Expense')
       .reduce((acc, t) => acc + t.amount, 0);
 
-    return { totalIncome: income, totalExpenses: expenses, balance: income - expenses };
-  }, [userData.transactions]);
+    return { 
+        totalIncome: income, 
+        totalExpenses: expenses, 
+        balance: income - expenses,
+        currency: userData.userProfile.currency || 'USD'
+    };
+  }, [userData.transactions, userData.userProfile]);
 
 
   // Placeholder for savings, can be fetched from another collection later
@@ -34,7 +39,7 @@ export function OverviewCards() {
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency: currency,
     }).format(amount);
   };
   

@@ -6,10 +6,10 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { user } from '@/lib/data';
 import { AssistantCard } from './assistant-card';
 import { Lightbulb, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { useData } from '@/context/data-context';
 
 const initialState = {
   message: null,
@@ -28,6 +28,10 @@ function SubmitButton() {
 
 export function InvestmentSuggester() {
   const [state, formAction] = useFormState(handleGetInvestmentSuggestions, initialState);
+  const { userData } = useData();
+  const user = userData.userProfile;
+
+  if (!user) return null;
 
   return (
     <AssistantCard

@@ -7,13 +7,27 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { MoreHorizontal } from "lucide-react"
+import { useData } from "@/context/data-context"
 
-const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(amount);
-  };
+const CurrencyCell: React.FC<{ row: any }> = ({ row }) => {
+    const { userData } = useData();
+    const currency = userData.userProfile?.currency || 'USD';
+
+    const formatCurrency = (amount: number) => {
+        return new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: currency,
+        }).format(amount);
+    };
+    
+    const amount = parseFloat(row.getValue("amount"));
+    const type: "Income" | "Expense" = row.getValue("type");
+    const formatted = formatCurrency(amount);
+
+    return <div className={`text-right font-medium ${type === 'Income' ? 'text-green-600' : 'text-foreground'}`}>
+        {type === "Income" ? `+${formatted}` : `-${formatted}`}
+    </div>
+}
   
 
 export const columns: ColumnDef<Transaction>[] = [
@@ -66,15 +80,7 @@ export const columns: ColumnDef<Transaction>[] = [
   {
     accessorKey: "amount",
     header: () => <div className="text-right">Amount</div>,
-    cell: ({ row }) => {
-      const amount = parseFloat(row.getValue("amount"))
-      const type: "Income" | "Expense" = row.getValue("type")
-      const formatted = formatCurrency(amount)
- 
-      return <div className={`text-right font-medium ${type === 'Income' ? 'text-green-600' : 'text-foreground'}`}>
-        {type === "Income" ? `+${formatted}` : `-${formatted}`}
-        </div>
-    },
+    cell: CurrencyCell
   },
   {
     id: "actions",

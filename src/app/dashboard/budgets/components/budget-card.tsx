@@ -6,19 +6,21 @@ import type { Budget } from "@/lib/types";
 import { MoreVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { useData } from "@/context/data-context";
 
 interface BudgetCardProps {
     budget: Budget;
 }
 
 export function BudgetCard({ budget }: BudgetCardProps) {
-
+    const { userData } = useData();
+    const currency = userData.userProfile?.currency || 'USD';
     const progress = (budget.spent / budget.allocated) * 100;
     
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat('en-US', {
             style: 'currency',
-            currency: 'USD',
+            currency: currency,
         }).format(amount);
     };
 
