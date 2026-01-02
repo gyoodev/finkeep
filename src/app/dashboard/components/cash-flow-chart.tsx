@@ -1,4 +1,3 @@
-
 'use client';
 import React, { useMemo, useState, useEffect } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts';
@@ -13,7 +12,7 @@ import {
   ChartContainer,
   ChartTooltipContent,
 } from '@/components/ui/chart';
-import { useCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
+import { useLiveCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
 import type { Transaction } from '@/lib/types';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { format, subMonths, startOfMonth, endOfMonth } from 'date-fns';
@@ -53,7 +52,7 @@ export function CashFlowChart() {
     );
   }, [firestore, user, sixMonthsAgo]);
 
-  const { data: transactions, isLoading } = useCollection<Transaction>(transactionsQuery);
+  const { data: transactions, isLoading } = useLiveCollection<Transaction>(transactionsQuery);
 
   const chartData = useMemo(() => {
     if (!isClient || !sixMonthsAgo) return [];

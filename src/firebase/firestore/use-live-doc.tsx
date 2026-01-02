@@ -5,7 +5,7 @@ import {
   DocumentReference,
   DocumentData,
   FirestoreError,
-  getDoc,
+  onSnapshot,
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -14,36 +14,35 @@ import { FirestorePermissionError } from '@/firebase/errors';
 type WithId<T> = T & { id: string };
 
 /**
- * Interface for the return value of the useDoc hook.
+ * Interface for the return value of the useLiveDoc hook.
  * @template T Type of the document data.
  */
-export interface UseDocResult<T> {
+export interface UseLiveDocResult<T> {
   data: WithId<T> | null; // Document data with ID, or null.
   isLoading: boolean;       // True if loading.
   error: FirestoreError | Error | null; // Error object, or null.
 }
 
 /**
- * React hook to fetch a single Firestore document once.
+ * React hook to fetch a single Firestore document in real-time.
  * Handles nullable references.
  * 
  * IMPORTANT! YOU MUST MEMOIZE the inputted memoizedTargetRefOrQuery or BAD THINGS WILL HAPPEN
- * use useMemo to memoize it per React guidence.  Also make sure that it's dependencies are stable
+ * use useMemoFirebase to memoize it per React guidence.  Also make sure that it's dependencies are stable
  * references
- *
  *
  * @template T Optional type for document data. Defaults to any.
  * @param {DocumentReference<DocumentData> | null | undefined} docRef -
  * The Firestore DocumentReference. Waits if null/undefined.
- * @returns {UseDocResult<T>} Object with data, isLoading, error.
+ * @returns {UseLiveDocResult<T>} Object with data, isLoading, error.
  */
-export function useDoc<T = any>(
-  memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
-): UseDocResult<T> {
+export function useLiveDoc<T = any>(
+  memoizedDocRef: (DocumentReference<DocumentData> & {__memo?: boolean}) | null | undefined,
+): UseLiveDocResult<T> {
   type StateDataType = WithId<T> | null;
 
   const [data, setData] = useState<StateDataType>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true); // Start as true
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
@@ -53,35 +52,41 @@ export function useDoc<T = any>(
       setError(null);
       return;
     }
+    
+    setIsLoading(true);
 
-    const fetchData = async () => {
-        setIsLoading(true);
-        setError(null);
-
-        try {
-            const snapshot = await getDoc(memoizedDocRef);
+    const unsubscribe = onSnapshot(
+        memoizedDocRef,
+        (snapshot) => {
             if (snapshot.exists()) {
                 setData({ ...(snapshot.data() as T), id: snapshot.id });
             } else {
-                setData(null);
+                setData(null); // Document does not exist
             }
-        } catch (err: any) {
+            setIsLoading(false);
+            setError(null);
+        },
+        (err: any) => {
             const contextualError = new FirestorePermissionError({
                 operation: 'get',
                 path: memoizedDocRef.path,
             });
 
+            console.error("Permission error in useLiveDoc:", contextualError.message);
             setError(contextualError);
             setData(null);
-            errorEmitter.emit('permission-error', contextualError);
-        } finally {
             setIsLoading(false);
+            errorEmitter.emit('permission-error', contextualError);
         }
-    };
+    );
 
-    fetchData();
+    return () => unsubscribe();
     
-  }, [memoizedDocRef]); // Re-run if the memoizedDocRef changes.
+  }, [memoizedDocRef]);
+
+  if(memoizedDocRef && !memoizedDocRef.__memo) {
+    throw new Error('useLiveDoc query must be memoized with useMemoFirebase');
+  }
 
   return { data, isLoading, error };
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { useLiveDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { useParams } from 'next/navigation';
 import type { UserProfile } from '@/lib/types';
@@ -29,7 +29,7 @@ export default function AdminUserProfilePage() {
     return doc(firestore, 'users', userId);
   }, [firestore, userId]);
 
-  const { data: user, isLoading } = useDoc<UserProfile>(userProfileRef);
+  const { data: user, isLoading } = useLiveDoc<UserProfile>(userProfileRef);
 
   if (isLoading || !user) {
     return (

@@ -1,4 +1,3 @@
-
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -20,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
-import { useDoc, useFirestore, useMemoFirebase, setDocumentNonBlocking, useUser } from "@/firebase"
+import { useLiveDoc, useFirestore, useMemoFirebase, setDocumentNonBlocking, useUser } from "@/firebase"
 import { doc } from "firebase/firestore"
 import { useEffect } from "react"
 import { currencies } from "@/lib/currencies"
@@ -48,7 +47,7 @@ export function ProfileForm() {
     return doc(firestore, "users", user.uid);
   }, [firestore, user]);
 
-  const { data: userProfile, isLoading } = useDoc<UserProfile>(userProfileRef);
+  const { data: userProfile, isLoading } = useLiveDoc<UserProfile>(userProfileRef);
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),

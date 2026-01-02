@@ -1,8 +1,7 @@
-
 'use client';
 import { columns } from "./components/columns"
 import { DataTable } from "./components/data-table"
-import { useCollection, useUser, useMemoFirebase, useFirestore } from "@/firebase";
+import { useLiveCollection, useUser, useMemoFirebase, useFirestore } from "@/firebase";
 import { collection, query, orderBy } from "firebase/firestore";
 import type { Transaction } from "@/lib/types";
 
@@ -18,7 +17,7 @@ export default function TransactionsPage() {
     );
   }, [firestore, user]);
 
-  const { data: transactions, isLoading } = useCollection<Transaction>(transactionsQuery);
+  const { data: transactions, isLoading } = useLiveCollection<Transaction>(transactionsQuery);
 
   return (
     <div className="space-y-6">

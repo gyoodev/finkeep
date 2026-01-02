@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -15,7 +14,7 @@ import { getCategoryIcon } from '@/lib/data';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowUpRight, DatabaseZap } from 'lucide-react';
-import { useCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
+import { useLiveCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
 import type { Transaction } from '@/lib/types';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 
@@ -32,7 +31,7 @@ export function RecentTransactions() {
     );
   }, [firestore, user]);
 
-  const { data: recentTransactions, isLoading } = useCollection<Transaction>(transactionsQuery);
+  const { data: recentTransactions, isLoading } = useLiveCollection<Transaction>(transactionsQuery);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {

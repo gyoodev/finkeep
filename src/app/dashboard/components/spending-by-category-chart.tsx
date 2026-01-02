@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -17,7 +16,7 @@ import {
   ChartLegend,
   ChartLegendContent,
 } from '@/components/ui/chart';
-import { useCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
+import { useLiveCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
 import type { Transaction } from '@/lib/types';
 import { collection, query, where } from 'firebase/firestore';
 import { useMemo } from 'react';
@@ -53,7 +52,7 @@ export function SpendingByCategoryChart() {
     );
   }, [firestore, user, startOfMonth]);
 
-  const { data: transactions, isLoading } = useCollection<Transaction>(transactionsQuery);
+  const { data: transactions, isLoading } = useLiveCollection<Transaction>(transactionsQuery);
 
   const chartData = useMemo(() => {
     if (!transactions) return [];

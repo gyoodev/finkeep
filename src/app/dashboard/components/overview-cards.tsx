@@ -1,9 +1,8 @@
-
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUp, TrendingDown, Landmark, Wallet } from 'lucide-react';
-import { useCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
+import { useLiveCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
 import type { Transaction } from '@/lib/types';
 import { collection, query, where, Timestamp } from 'firebase/firestore';
 import { useMemo } from 'react';
@@ -25,7 +24,7 @@ export function OverviewCards() {
     );
   }, [firestore, user, startOfMonth]);
 
-  const { data: transactions, isLoading } = useCollection<Transaction>(transactionsQuery);
+  const { data: transactions, isLoading } = useLiveCollection<Transaction>(transactionsQuery);
 
   const { totalIncome, totalExpenses, balance } = useMemo(() => {
     if (!transactions) return { totalIncome: 0, totalExpenses: 0, balance: 0 };

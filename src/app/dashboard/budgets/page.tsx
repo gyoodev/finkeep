@@ -1,9 +1,8 @@
-
 'use client';
 import { Button } from "@/components/ui/button";
 import { PlusCircle, DatabaseZap } from "lucide-react";
 import { BudgetCard } from "./components/budget-card";
-import { useCollection, useUser, useMemoFirebase, useFirestore } from "@/firebase";
+import { useLiveCollection, useUser, useMemoFirebase, useFirestore } from "@/firebase";
 import { collection, query } from "firebase/firestore";
 import type { Budget } from "@/lib/types";
 
@@ -18,7 +17,7 @@ export default function BudgetsPage() {
     );
   }, [firestore, user]);
 
-  const { data: budgetItems, isLoading } = useCollection<Budget>(budgetsQuery);
+  const { data: budgetItems, isLoading } = useLiveCollection<Budget>(budgetsQuery);
 
   return (
     <div className="space-y-6">

@@ -1,8 +1,7 @@
-
 'use client';
 import { columns } from "./columns"
 import { DataTable } from "./data-table"
-import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { useLiveCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, query } from "firebase/firestore";
 import type { UserProfile } from "@/lib/types";
 
@@ -14,9 +13,7 @@ export default function AdminUsersPage() {
     return query(collection(firestore, "users"));
   }, [firestore]);
 
-  // We are fetching UserProfile data, but useCollection will fetch documents
-  // from the 'users' collection, which now directly contain profile data.
-  const { data: users, isLoading } = useCollection<UserProfile>(usersQuery);
+  const { data: users, isLoading } = useLiveCollection<UserProfile>(usersQuery);
 
   return (
     <div className="space-y-6">

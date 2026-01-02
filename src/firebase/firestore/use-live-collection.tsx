@@ -6,7 +6,7 @@ import {
   DocumentData,
   FirestoreError,
   CollectionReference,
-  getDocs,
+  onSnapshot,
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -15,10 +15,10 @@ import { FirestorePermissionError } from '@/firebase/errors';
 export type WithId<T> = T & { id: string };
 
 /**
- * Interface for the return value of the useCollection hook.
+ * Interface for the return value of the useLiveCollection hook.
  * @template T Type of the document data.
  */
-export interface UseCollectionResult<T> {
+export interface UseLiveCollectionResult<T> {
   data: WithId<T>[] | null; // Document data with ID, or null.
   isLoading: boolean;       // True if loading.
   error: FirestoreError | Error | null; // Error object, or null.
@@ -37,27 +37,26 @@ export interface InternalQuery extends Query<DocumentData> {
 }
 
 /**
- * React hook to fetch a Firestore collection or query once.
+ * React hook to fetch a Firestore collection or query in real-time.
  * Handles nullable references/queries.
- * 
  *
  * IMPORTANT! YOU MUST MEMOIZE the inputted memoizedTargetRefOrQuery or BAD THINGS WILL HAPPEN
- * use useMemo to memoize it per React guidence.  Also make sure that it's dependencies are stable
+ * use useMemoFirebase to memoize it per React guidence. Also make sure that its dependencies are stable
  * references
- *  
+ *
  * @template T Optional type for document data. Defaults to any.
  * @param {CollectionReference<DocumentData> | Query<DocumentData> | null | undefined} targetRefOrQuery -
  * The Firestore CollectionReference or Query. Waits if null/undefined.
- * @returns {UseCollectionResult<T>} Object with data, isLoading, error.
+ * @returns {UseLiveCollectionResult<T>} Object with data, isLoading, error.
  */
-export function useCollection<T = any>(
+export function useLiveCollection<T = any>(
     memoizedTargetRefOrQuery: ((CollectionReference<DocumentData> | Query<DocumentData>) & {__memo?: boolean})  | null | undefined,
-): UseCollectionResult<T> {
+): UseLiveCollectionResult<T> {
   type ResultItemType = WithId<T>;
   type StateDataType = ResultItemType[] | null;
 
   const [data, setData] = useState<StateDataType>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true); // Start as true
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
@@ -68,42 +67,45 @@ export function useCollection<T = any>(
       return;
     }
 
-    const fetchData = async () => {
-        setIsLoading(true);
-        setError(null);
+    setIsLoading(true);
 
-        try {
-            const snapshot = await getDocs(memoizedTargetRefOrQuery);
+    const unsubscribe = onSnapshot(
+        memoizedTargetRefOrQuery,
+        (snapshot) => {
             const results: ResultItemType[] = [];
             snapshot.forEach(doc => {
                 results.push({ ...(doc.data() as T), id: doc.id });
             });
             setData(results);
-        } catch (err: any) {
+            setIsLoading(false);
+            setError(null);
+        },
+        (err: any) => {
             const path: string =
             memoizedTargetRefOrQuery.type === 'collection'
                 ? (memoizedTargetRefOrQuery as CollectionReference).path
                 : (memoizedTargetRefOrQuery as unknown as InternalQuery)._query.path.canonicalString()
 
             const contextualError = new FirestorePermissionError({
-                operation: 'list', // 'list' is correct for collection group queries. getDocs on a collection is a 'list' operation.
+                operation: 'list', // 'list' is correct for collection queries.
                 path,
             });
 
+            console.error("Permission error in useLiveCollection:", contextualError.message);
             setError(contextualError);
             setData(null);
-            errorEmitter.emit('permission-error', contextualError);
-        } finally {
             setIsLoading(false);
+            errorEmitter.emit('permission-error', contextualError);
         }
-    };
-    
-    fetchData();
+    );
+
+    return () => unsubscribe();
 
   }, [memoizedTargetRefOrQuery]);
 
   if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
-    throw new Error(memoizedTargetRefOrQuery + ' was not properly memoized using useMemoFirebase');
+    throw new Error('useLiveCollection query must be memoized with useMemoFirebase');
   }
+
   return { data, isLoading, error };
 }
