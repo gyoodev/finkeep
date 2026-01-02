@@ -3,11 +3,10 @@
 import { useState, useEffect } from 'react';
 import {
   Query,
-  onSnapshot,
   DocumentData,
   FirestoreError,
-  QuerySnapshot,
   CollectionReference,
+  getDocs,
 } from 'firebase/firestore';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -38,7 +37,7 @@ export interface InternalQuery extends Query<DocumentData> {
 }
 
 /**
- * React hook to subscribe to a Firestore collection or query in real-time.
+ * React hook to fetch a Firestore collection or query once.
  * Handles nullable references/queries.
  * 
  *
@@ -69,44 +68,40 @@ export function useCollection<T = any>(
       return;
     }
 
-    setIsLoading(true);
-    setError(null);
-
-    // Directly use memoizedTargetRefOrQuery as it's assumed to be the final query
-    const unsubscribe = onSnapshot(
-      memoizedTargetRefOrQuery,
-      (snapshot: QuerySnapshot<DocumentData>) => {
-        const results: ResultItemType[] = [];
-        for (const doc of snapshot.docs) {
-          results.push({ ...(doc.data() as T), id: doc.id });
-        }
-        setData(results);
+    const fetchData = async () => {
+        setIsLoading(true);
         setError(null);
-        setIsLoading(false);
-      },
-      (error: FirestoreError) => {
-        // This logic extracts the path from either a ref or a query
-        const path: string =
-          memoizedTargetRefOrQuery.type === 'collection'
-            ? (memoizedTargetRefOrQuery as CollectionReference).path
-            : (memoizedTargetRefOrQuery as unknown as InternalQuery)._query.path.canonicalString()
 
-        const contextualError = new FirestorePermissionError({
-          operation: 'list',
-          path,
-        })
+        try {
+            const snapshot = await getDocs(memoizedTargetRefOrQuery);
+            const results: ResultItemType[] = [];
+            snapshot.forEach(doc => {
+                results.push({ ...(doc.data() as T), id: doc.id });
+            });
+            setData(results);
+        } catch (err: any) {
+            const path: string =
+            memoizedTargetRefOrQuery.type === 'collection'
+                ? (memoizedTargetRefOrQuery as CollectionReference).path
+                : (memoizedTargetRefOrQuery as unknown as InternalQuery)._query.path.canonicalString()
 
-        setError(contextualError)
-        setData(null)
-        setIsLoading(false)
+            const contextualError = new FirestorePermissionError({
+                operation: 'list', // 'list' is correct for collection group queries. getDocs on a collection is a 'list' operation.
+                path,
+            });
 
-        // trigger global error propagation
-        errorEmitter.emit('permission-error', contextualError);
-      }
-    );
+            setError(contextualError);
+            setData(null);
+            errorEmitter.emit('permission-error', contextualError);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+    
+    fetchData();
 
-    return () => unsubscribe();
-  }, [memoizedTargetRefOrQuery]); // Re-run if the target query/reference changes.
+  }, [memoizedTargetRefOrQuery]);
+
   if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
     throw new Error(memoizedTargetRefOrQuery + ' was not properly memoized using useMemoFirebase');
   }
