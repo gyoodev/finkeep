@@ -48,7 +48,7 @@ export default function LandingPage() {
                 <Button asChild size="lg" className="rounded-full">
                   <Link href="/signup">Get Started for Free</Link>
                 </Button>
-                <Button asChild size="lg" variant="outline" className="rounded-full bg-card/50">
+                <Button asChild size="lg" variant="outline" className="rounded-full bg-card/50 ml-2">
                   <Link href="#">Learn More</Link>
                 </Button>
               </div>
