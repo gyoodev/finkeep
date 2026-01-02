@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Bot, Loader2, Send, X } from 'lucide-react';
@@ -18,8 +19,9 @@ import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { MOCK_USER } from '@/lib/data';
 import { ScrollArea } from './ui/scroll-area';
 import { collection, query, orderBy, limit, getDocs, addDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import type { FinKeepChat } from '@/lib/types';
+import type { FinKeepChat, UserProfile, Transaction } from '@/lib/types';
 import { doc } from 'firebase/firestore';
+import { useData } from '@/context/data-context';
 
 
 interface Message {
@@ -46,11 +48,12 @@ export function AssistantWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [isBotLoading, setIsBotLoading] = useState(false);
   const [chatId, setChatId] = useState<string | null>(null);
 
   const { user, isUserLoading } = useUser();
   const { firestore } = useFirebase();
+  const { userData, isLoading: isDataLoading } = useData();
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   
@@ -60,7 +63,7 @@ export function AssistantWidget() {
   const loadChatHistory = useCallback(async () => {
     if (!user || !firestore) return;
     
-    setIsLoading(true);
+    setIsBotLoading(true);
     const chatsRef = collection(firestore, `users/${user.uid}/finkeepChats`);
     const q = query(chatsRef, orderBy('createdAt', 'desc'), limit(1));
 
@@ -88,7 +91,7 @@ export function AssistantWidget() {
         console.error("Error loading chat history:", error);
         setMessages([initialMessage]); // Fallback to initial message on error
     } finally {
-        setIsLoading(false);
+        setIsBotLoading(false);
     }
   }, [user, firestore]);
 
@@ -115,7 +118,7 @@ export function AssistantWidget() {
   const handleSendMessage = async (e: React.FormEvent, messageText?: string) => {
     e.preventDefault();
     const currentInput = messageText || input;
-    if (!currentInput.trim() || !user || !firestore) return;
+    if (!currentInput.trim() || !user || !firestore || !userData.userProfile) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -128,7 +131,7 @@ export function AssistantWidget() {
     const updatedMessages = [...messages, userMessage];
     setMessages(updatedMessages);
     setInput('');
-    setIsLoading(true);
+    setIsBotLoading(true);
 
     try {
       let currentChatId = chatId;
@@ -148,7 +151,12 @@ export function AssistantWidget() {
       }
 
       // Call the bot AI
-      const result = await finkeepBot({ message: currentInput, userId: user.uid });
+      const result = await finkeepBot({ 
+        message: currentInput, 
+        userProfile: userData.userProfile,
+        transactions: userData.transactions,
+      });
+
       const botMessage: Message = {
         id: (Date.now() + 1).toString(),
         text: result.response,
@@ -172,7 +180,7 @@ export function AssistantWidget() {
       };
       setMessages((prev) => [...prev, errorMessage]);
     } finally {
-      setIsLoading(false);
+      setIsBotLoading(false);
     }
   };
   
@@ -269,7 +277,7 @@ export function AssistantWidget() {
                     )}
                   </div>
                 ))}
-                {isLoading && (
+                {isBotLoading && (
                    <div className="flex items-start gap-3">
                         <Avatar className="w-8 h-8">
                             <AvatarFallback>
@@ -293,9 +301,9 @@ export function AssistantWidget() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask FinKeep..."
-                disabled={isLoading}
+                disabled={isBotLoading || isDataLoading}
               />
-              <Button type="submit" size="icon" disabled={isLoading || !input.trim()}>
+              <Button type="submit" size="icon" disabled={isBotLoading || isDataLoading || !input.trim()}>
                 <Send className="w-4 h-4" />
               </Button>
             </form>

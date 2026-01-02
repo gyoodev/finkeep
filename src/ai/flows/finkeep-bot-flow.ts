@@ -13,18 +13,13 @@ import {z} from 'genkit';
 import { generateBudgetPlan } from './generate-budget-plan';
 import { getInvestmentSuggestions } from './get-investment-suggestions';
 import { summarizeSpendingHabits } from './summarize-spending-habits';
-import * as admin from 'firebase-admin';
-
-// Initialize Firebase Admin SDK if not already initialized
-if (admin.apps.length === 0) {
-  admin.initializeApp();
-}
-const db = admin.firestore();
+import type { UserProfile, Transaction } from '@/lib/types';
 
 
 const FinkeepBotInputSchema = z.object({
   message: z.string().describe('The user message to the bot.'),
-  userId: z.string().describe('The user ID.'),
+  userProfile: z.custom<UserProfile>(),
+  transactions: z.array(z.custom<Transaction>()).optional(),
 });
 export type FinkeepBotInput = z.infer<typeof FinkeepBotInputSchema>;
 
@@ -76,27 +71,25 @@ const getInvestmentSuggestionsTool = ai.defineTool(
 const summarizeSpendingHabitsTool = ai.defineTool(
     {
         name: 'summarizeSpendingHabits',
-        description: 'Provides a summary of the user\'s spending habits for the current month.',
+        description: 'Provides a summary of the user\'s spending habits for the current month based on their transactions.',
         inputSchema: z.object({
             monthlyIncome: z.number().describe("The user's total monthly income."),
-            userId: z.string().describe("The user's ID to fetch transactions."),
+            transactions: z.array(z.custom<Transaction>()).describe('An array of user transactions for the current month.'),
         }),
         outputSchema: z.object({
             spendingSummary: z.string().describe('A concise summary of the user\'s spending habits.'),
         }),
     },
     async (input) => {
-        const transactionsRef = db.collection(`users/${input.userId}/transactions`);
         const now = new Date();
         const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
         
-        const snapshot = await transactionsRef.where('date', '>=', startOfMonth).get();
-        
+        const monthlyTransactions = input.transactions.filter(t => t.date >= startOfMonth);
+
         const categoryExpenses: Record<string, number> = {};
         let totalExpenses = 0;
 
-        snapshot.forEach(doc => {
-            const transaction = doc.data();
+        monthlyTransactions.forEach(transaction => {
             if (transaction.type === 'Expense') {
                 totalExpenses += transaction.amount;
                 if (categoryExpenses[transaction.category]) {
@@ -115,37 +108,24 @@ const summarizeSpendingHabitsTool = ai.defineTool(
     }
 );
 
-const getUserProfileTool = ai.defineTool(
-    {
-        name: 'getUserProfile',
-        description: 'Retrieves the user\'s profile information from Firestore.',
-        inputSchema: z.object({
-            userId: z.string().describe('The user ID.'),
-        }),
-        outputSchema: z.any(),
-    },
-    async (input) => {
-        const userProfileRef = db.collection('users').doc(input.userId);
-        const userProfileSnap = await userProfileRef.get();
-        if (userProfileSnap.exists) {
-            return userProfileSnap.data();
-        } else {
-            return { error: 'User profile not found.' };
-        }
-    }
-);
-
 
 const prompt = ai.definePrompt({
     name: 'finkeepBotPrompt',
     input: {schema: FinkeepBotInputSchema},
     output: {schema: FinkeepBotOutputSchema},
-    tools: [generateBudgetPlanTool, getInvestmentSuggestionsTool, summarizeSpendingHabitsTool, getUserProfileTool],
+    tools: [generateBudgetPlanTool, getInvestmentSuggestionsTool, summarizeSpendingHabitsTool],
     prompt: `You are FinKeep Assistant, an AI financial assistant. Your goal is to provide smart financial advice and help users manage their finances.
 
+    You have access to the user's profile information:
+    - Name: {{userProfile.name}}
+    - Email: {{userProfile.email}}
+    - Monthly Salary: {{userProfile.monthlySalary}} {{userProfile.currency}}
+    - Financial Goals: {{userProfile.financialGoals}}
+    - Risk Tolerance: {{userProfile.riskTolerance}}
+    
     Use the available tools to answer user questions about their finances, generate budget plans, suggest investments, and summarize spending habits.
     
-    If the user asks a question that requires their profile information, use the getUserProfile tool to retrieve it. When using summarizeSpendingHabits, you must provide the 'userId' and 'monthlyIncome' from the user's profile.
+    When using summarizeSpendingHabits, you must provide the 'monthlyIncome' from the user's profile and the 'transactions' that are provided to you.
     
     User message: {{message}}`,
 });
