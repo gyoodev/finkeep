@@ -39,6 +39,7 @@ export type Budget = {
   spent: number;
   icon: LucideIcon;
   userId: string;
+  isCompleted?: boolean;
 };
 
 export type NavItem = {

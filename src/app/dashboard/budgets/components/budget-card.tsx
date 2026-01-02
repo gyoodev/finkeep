@@ -6,6 +6,8 @@ import { Progress } from "@/components/ui/progress";
 import type { Budget } from "@/lib/types";
 import { useData } from "@/context/data-context";
 import { UpdateBudgetSheet } from "./update-budget-sheet";
+import { cn } from "@/lib/utils";
+import { CheckCircle2 } from "lucide-react";
 
 interface BudgetCardProps {
     budget: Budget;
@@ -24,19 +26,22 @@ export function BudgetCard({ budget }: BudgetCardProps) {
     };
 
     return (
-        <Card>
+        <Card className={cn(budget.isCompleted && "bg-muted/50")}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
                 <div className="flex items-center space-x-3">
                     <div className="p-2 bg-muted rounded-full">
                         <budget.icon className="h-5 w-5 text-muted-foreground" />
                     </div>
-                    <CardTitle className="text-lg font-semibold">{budget.category}</CardTitle>
+                    <div className="flex items-center gap-2">
+                        <CardTitle className="text-lg font-semibold">{budget.category}</CardTitle>
+                        {budget.isCompleted && <CheckCircle2 className="h-5 w-5 text-green-500" />}
+                    </div>
                 </div>
                 <UpdateBudgetSheet budget={budget} />
             </CardHeader>
             <CardContent>
                 <div className="space-y-2">
-                    <Progress value={progress} />
+                    <Progress value={progress} className={cn(budget.isCompleted && "[&>div]:bg-green-500")} />
                     <div className="flex justify-between text-sm text-muted-foreground">
                         <span>{formatCurrency(budget.spent)}</span>
                         <span>{formatCurrency(budget.allocated)}</span>

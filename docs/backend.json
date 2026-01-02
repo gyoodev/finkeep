@@ -71,7 +71,8 @@
         "userId": { "type": "string" },
         "category": { "type": "string" },
         "allocated": { "type": "number" },
-        "spent": { "type": "number" }
+        "spent": { "type": "number" },
+        "isCompleted": { "type": "boolean" }
       },
       "required": ["userId", "category", "allocated", "spent"]
     },
@@ -106,7 +107,7 @@
         "description": "Represents a user session for analytics.",
         "properties": {
             "id": { "type": "string" },
-            "userId": { "type": "string" },
+            "userId": { "type": "boolean" },
             "isAnonymous": { "type": "boolean" },
             "createdAt": { "type": "string", "format": "date-time" },
             "expiresAt": { "type": "string", "format": "date-time" },

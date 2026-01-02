@@ -25,6 +25,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { AddFundsSheet } from "./add-funds-sheet";
+import { AddExpenseSheet } from "./add-expense-sheet";
 
 const budgetFormSchema = z.object({
     allocated: z.coerce.number().positive("Allocated amount must be a positive number."),
@@ -104,14 +105,17 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
             });
         }
     }
-    
-    const handlePlaceholderClick = (feature: string) => {
-        toast({
-            title: "Coming Soon!",
-            description: `The "${feature}" functionality is not yet implemented.`,
-        })
-    }
 
+    const handleToggleCompleted = () => {
+        if (!user) return;
+        const budgetRef = doc(firestore, "users", user.uid, "budgets", budget.id);
+        const newStatus = !budget.isCompleted;
+        updateDocumentNonBlocking(budgetRef, { isCompleted: newStatus });
+        toast({
+            title: `Budget ${newStatus ? 'Completed' : 'Re-opened'}`,
+            description: `Budget for ${budget.category} has been marked as ${newStatus ? 'completed' : 'not completed'}.`
+        });
+    }
 
     return (
         <>
@@ -124,14 +128,17 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <AddExpenseSheet budget={budget}>
+                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Add Expense</DropdownMenuItem>
+                        </AddExpenseSheet>
                         <AddFundsSheet budget={budget}>
                              <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Add Funds</DropdownMenuItem>
                         </AddFundsSheet>
                         <SheetTrigger asChild>
-                           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
+                           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit Budget</DropdownMenuItem>
                         </SheetTrigger>
-                        <DropdownMenuItem onSelect={() => handlePlaceholderClick('Mark as completed')}>
-                            Mark as completed
+                        <DropdownMenuItem onSelect={handleToggleCompleted}>
+                            {budget.isCompleted ? 'Mark as Incomplete' : 'Mark as Completed'}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <AlertDialog>

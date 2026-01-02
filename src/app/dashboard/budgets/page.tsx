@@ -3,10 +3,20 @@ import { DatabaseZap } from "lucide-react";
 import { BudgetCard } from "./components/budget-card";
 import { useData } from "@/context/data-context";
 import { AddBudgetSheet } from "./components/add-budget-sheet";
+import { useMemo } from "react";
 
 export default function BudgetsPage() {
   const { userData, isLoading } = useData();
-  const budgetItems = userData.budgets;
+  
+  const budgetItems = useMemo(() => {
+    if (!userData.budgets) return [];
+    return [...userData.budgets].sort((a, b) => {
+        if (a.isCompleted && !b.isCompleted) return 1;
+        if (!a.isCompleted && b.isCompleted) return -1;
+        return 0;
+    });
+  }, [userData.budgets]);
+
 
   return (
     <div className="space-y-6">
