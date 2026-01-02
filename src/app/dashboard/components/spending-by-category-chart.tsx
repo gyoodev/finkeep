@@ -21,6 +21,7 @@ import type { Transaction } from '@/lib/types';
 import { collection, query, where } from 'firebase/firestore';
 import { useMemo } from 'react';
 import { DatabaseZap } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const chartConfig = {
   amount: {
@@ -87,7 +88,7 @@ export function SpendingByCategoryChart() {
         <CardDescription>{currentMonthLabel}</CardDescription>
       </CardHeader>
       <CardContent className="flex-1 pb-0">
-        {isLoading ? <div className="flex justify-center items-center h-full"><p>Loading...</p></div> : 
+        {isLoading ? <div className="flex justify-center items-center h-[300px]"><Skeleton className="h-full w-full" /></div> : 
         chartData.length > 0 ? (
           <ChartContainer
             config={chartConfig}

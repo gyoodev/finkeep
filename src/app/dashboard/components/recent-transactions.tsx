@@ -17,6 +17,7 @@ import { ArrowUpRight, DatabaseZap } from 'lucide-react';
 import { useLiveCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
 import type { Transaction } from '@/lib/types';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export function RecentTransactions() {
   const { user } = useUser();
@@ -56,8 +57,10 @@ export function RecentTransactions() {
       </CardHeader>
       <CardContent>
         {isLoading ? (
-            <div className="flex justify-center items-center h-24">
-                <p>Loading...</p>
+             <div className="space-y-4">
+                {Array.from({ length: 5 }).map((_, i) => (
+                    <Skeleton key={i} className="h-10 w-full" />
+                ))}
             </div>
         ) : !recentTransactions || recentTransactions.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-24 gap-2 text-center">

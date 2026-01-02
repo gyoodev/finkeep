@@ -8,7 +8,7 @@ import type { Budget } from "@/lib/types";
 
 export default function BudgetsPage() {
   const { user } = useUser();
-  const { firestore } = useFirestore();
+  const firestore = useFirestore();
 
   const budgetsQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
