@@ -14,9 +14,9 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Rule: Allow authenticated users full read and write access to their own 
-    // user document and any document within any of its subcollections 
-    // (e.g., transactions, budgets, finkeepChats).
+    // Explicitly allow read/write access to user documents and all their subcollections.
+    // This recursive wildcard match ensures that any query on a subcollection
+    // (e.g., listing transactions) is permitted for the document owner.
     match /users/{userId}/{allPaths=**} {
       allow read, write: if isOwner(userId);
     }
