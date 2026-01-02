@@ -4,15 +4,18 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Helper function to check if the requester is the owner of the document.
     function isOwner(userId) {
       return request.auth != null && request.auth.uid == userId;
     }
 
-    // Grant full access to a user's own document and all its subcollections
+    // Rule: Grant a user full read and write access to their own user document
+    // and ALL documents within its subcollections (transactions, budgets, etc.).
     match /users/{userId}/{allPaths=**} {
       allow read, write: if isOwner(userId);
     }
     
+    // Rules for the sessions collection
     match /sessions/{sessionId} {
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
       allow get, update: if request.auth != null && resource.data.userId == request.auth.uid;
