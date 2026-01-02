@@ -47,6 +47,14 @@ service cloud.firestore {
       match /budgets {
         allow list: if isOwner(userId);
       }
+      
+      // Rules for the 'finkeepChats' subcollection
+      match /finkeepChats/{chatId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /finkeepChats {
+        allow list: if isOwner(userId);
+      }
     }
 
     /* ===============================
