@@ -101,7 +101,7 @@ const getUserProfileTool = ai.defineTool(
         outputSchema: z.any(),
     },
     async (input) => {
-        const userProfileRef = db.collection('users').doc(input.userId);
+        const userProfileRef = db.collection('users').doc(input.userId).collection('userProfiles').doc(input.userId);
         const userProfileSnap = await userProfileRef.get();
         if (userProfileSnap.exists) {
             return userProfileSnap.data();
