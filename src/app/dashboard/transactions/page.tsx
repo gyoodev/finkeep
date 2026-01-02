@@ -1,23 +1,17 @@
 'use client';
 import { columns } from "./components/columns"
 import { DataTable } from "./components/data-table"
-import { useLiveCollection, useUser, useMemoFirebase, useFirestore } from "@/firebase";
-import { collection, query, orderBy } from "firebase/firestore";
+import { useData } from "@/context/data-context";
+import { useMemo } from "react";
 import type { Transaction } from "@/lib/types";
 
 export default function TransactionsPage() {
-  const { user } = useUser();
-  const firestore = useFirestore();
+  const { userData, isLoading } = useData();
 
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return query(
-      collection(firestore, "users", user.uid, "transactions"),
-      orderBy("date", "desc")
-    );
-  }, [firestore, user]);
-
-  const { data: transactions, isLoading } = useLiveCollection<Transaction>(transactionsQuery);
+  const transactions = useMemo(() => {
+    if (!userData.transactions) return [];
+    return userData.transactions.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [userData.transactions]);
 
   return (
     <div className="space-y-6">

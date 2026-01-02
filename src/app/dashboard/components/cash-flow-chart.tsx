@@ -12,11 +12,9 @@ import {
   ChartContainer,
   ChartTooltipContent,
 } from '@/components/ui/chart';
-import { useLiveCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
-import type { Transaction } from '@/lib/types';
-import { collection, query, where, orderBy } from 'firebase/firestore';
-import { format, subMonths, startOfMonth, endOfMonth } from 'date-fns';
+import { format, subMonths, startOfMonth } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useData } from '@/context/data-context';
 
 const chartConfig = {
   income: {
@@ -30,8 +28,7 @@ const chartConfig = {
 };
 
 export function CashFlowChart() {
-  const { user } = useUser();
-  const firestore = useFirestore();
+  const { userData, isLoading } = useData();
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
@@ -43,19 +40,9 @@ export function CashFlowChart() {
     return subMonths(new Date(), 5);
   }, [isClient]);
 
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!user || !firestore || !sixMonthsAgo) return null;
-    return query(
-      collection(firestore, "users", user.uid, "transactions"),
-      where("date", ">=", startOfMonth(sixMonthsAgo).toISOString()),
-      orderBy("date", "asc")
-    );
-  }, [firestore, user, sixMonthsAgo]);
-
-  const { data: transactions, isLoading } = useLiveCollection<Transaction>(transactionsQuery);
-
   const chartData = useMemo(() => {
-    if (!isClient || !sixMonthsAgo) return [];
+    if (!isClient || !sixMonthsAgo || !userData.transactions) return [];
+    
     const months = Array.from({ length: 6 }, (_, i) => {
       const d = subMonths(new Date(), 5 - i);
       return {
@@ -66,25 +53,25 @@ export function CashFlowChart() {
         expense: 0,
       };
     });
-
-    if (transactions) {
-      transactions.forEach(t => {
+    
+    userData.transactions.forEach(t => {
         const transactionDate = new Date(t.date);
-        const monthName = format(transactionDate, 'MMMM');
-        const monthData = months.find(m => m.month === monthName && m.year === transactionDate.getFullYear());
-        
-        if (monthData) {
-          if (t.type === 'Income') {
-            monthData.income += t.amount;
-          } else {
-            monthData.expense += t.amount;
-          }
+        if (transactionDate >= startOfMonth(sixMonthsAgo)) {
+            const monthName = format(transactionDate, 'MMMM');
+            const monthData = months.find(m => m.month === monthName && m.year === transactionDate.getFullYear());
+            
+            if (monthData) {
+            if (t.type === 'Income') {
+                monthData.income += t.amount;
+            } else {
+                monthData.expense += t.amount;
+            }
+            }
         }
-      });
-    }
+    });
 
     return months.map(m => ({month: m.monthShort, income: m.income, expense: m.expense}));
-  }, [transactions, isClient, sixMonthsAgo]);
+  }, [userData.transactions, isClient, sixMonthsAgo]);
   
   const dateRange = isClient && sixMonthsAgo ? `${format(sixMonthsAgo, 'MMMM')} - ${format(new Date(), 'MMMM yyyy')}` : '...';
 

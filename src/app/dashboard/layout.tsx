@@ -17,6 +17,7 @@ import { useFirebase, useUser, setDocumentNonBlocking } from '@/firebase';
 import { AssistantWidget } from '@/components/assistant-widget';
 import { useState, useEffect } from 'react';
 import { doc, serverTimestamp, getDoc } from 'firebase/firestore';
+import { DataProvider } from '@/context/data-context';
 
 export default function DashboardLayout({
   children,
@@ -106,7 +107,11 @@ export default function DashboardLayout({
           <SidebarTrigger className="md:hidden" />
           {/* We can add breadcrumbs or page title here later */}
         </header>
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main className="flex-1 p-4 sm:p-6">
+          <DataProvider>
+            {children}
+          </DataProvider>
+        </main>
         <AssistantWidget />
       </SidebarInset>
     </SidebarProvider>

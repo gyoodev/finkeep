@@ -19,12 +19,13 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
-import { useLiveDoc, useFirestore, useMemoFirebase, setDocumentNonBlocking, useUser } from "@/firebase"
+import { useFirestore, setDocumentNonBlocking, useUser } from "@/firebase"
 import { doc } from "firebase/firestore"
 import { useEffect } from "react"
 import { currencies } from "@/lib/currencies"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { UserProfile } from "@/lib/types"
+import { useData } from "@/context/data-context"
 
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -41,13 +42,8 @@ export function ProfileForm() {
   const { toast } = useToast()
   const { firestore } = useFirestore();
   const { user } = useUser();
-
-  const userProfileRef = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return doc(firestore, "users", user.uid);
-  }, [firestore, user]);
-
-  const { data: userProfile, isLoading } = useLiveDoc<UserProfile>(userProfileRef);
+  const { userData, isLoading } = useData();
+  const userProfile = userData.userProfile;
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
@@ -69,8 +65,9 @@ export function ProfileForm() {
   }, [userProfile, form]);
 
   function onSubmit(data: ProfileFormValues) {
-    if (!userProfileRef) return;
+    if (!user) return;
     
+    const userProfileRef = doc(firestore, "users", user.uid);
     setDocumentNonBlocking(userProfileRef, data, { merge: true });
 
     toast({

@@ -16,12 +16,10 @@ import {
   ChartLegend,
   ChartLegendContent,
 } from '@/components/ui/chart';
-import { useLiveCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
-import type { Transaction } from '@/lib/types';
-import { collection, query, where } from 'firebase/firestore';
-import { useMemo } from 'react';
 import { DatabaseZap } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useData } from '@/context/data-context';
+import { useMemo } from 'react';
 
 const chartConfig = {
   amount: {
@@ -36,43 +34,31 @@ const chartConfig = {
 };
 
 export function SpendingByCategoryChart() {
-  const { user } = useUser();
-  const firestore = useFirestore();
-
-  const startOfMonth = React.useMemo(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-  }, []);
-
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return query(
-      collection(firestore, "users", user.uid, "transactions"),
-      where("type", "==", "Expense"),
-      where("date", ">=", startOfMonth)
-    );
-  }, [firestore, user, startOfMonth]);
-
-  const { data: transactions, isLoading } = useLiveCollection<Transaction>(transactionsQuery);
+  const { userData, isLoading } = useData();
 
   const chartData = useMemo(() => {
-    if (!transactions) return [];
+    if (!userData.transactions) return [];
 
-    const categoryTotals = transactions.reduce((acc, transaction) => {
-      const { category, amount } = transaction;
-      if (!acc[category]) {
-        acc[category] = 0;
-      }
-      acc[category] += amount;
-      return acc;
-    }, {} as Record<string, number>);
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const categoryTotals = userData.transactions
+      .filter(t => t.type === 'Expense' && new Date(t.date) >= startOfMonth)
+      .reduce((acc, transaction) => {
+        const { category, amount } = transaction;
+        if (!acc[category]) {
+          acc[category] = 0;
+        }
+        acc[category] += amount;
+        return acc;
+      }, {} as Record<string, number>);
 
     return Object.entries(categoryTotals).map(([category, amount]) => ({
       category,
       amount,
       fill: chartConfig[category as keyof typeof chartConfig]?.color || 'hsl(var(--chart-1))',
     }));
-  }, [transactions]);
+  }, [userData.transactions]);
 
 
   const totalAmount = React.useMemo(() => {

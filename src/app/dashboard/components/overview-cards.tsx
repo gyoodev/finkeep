@@ -2,43 +2,30 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUp, TrendingDown, Landmark, Wallet } from 'lucide-react';
-import { useLiveCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
-import type { Transaction } from '@/lib/types';
-import { collection, query, where, Timestamp } from 'firebase/firestore';
+import { useData } from '@/context/data-context';
 import { useMemo } from 'react';
 
 export function OverviewCards() {
-  const { user } = useUser();
-  const firestore = useFirestore();
-
-  const startOfMonth = useMemo(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-  }, []);
-
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return query(
-      collection(firestore, "users", user.uid, "transactions"),
-      where("date", ">=", startOfMonth)
-    );
-  }, [firestore, user, startOfMonth]);
-
-  const { data: transactions, isLoading } = useLiveCollection<Transaction>(transactionsQuery);
+  const { userData, isLoading } = useData();
 
   const { totalIncome, totalExpenses, balance } = useMemo(() => {
-    if (!transactions) return { totalIncome: 0, totalExpenses: 0, balance: 0 };
+    if (!userData.transactions) return { totalIncome: 0, totalExpenses: 0, balance: 0 };
     
-    const income = transactions
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const monthlyTransactions = userData.transactions.filter(t => new Date(t.date) >= startOfMonth);
+
+    const income = monthlyTransactions
       .filter((t) => t.type === 'Income')
       .reduce((acc, t) => acc + t.amount, 0);
 
-    const expenses = transactions
+    const expenses = monthlyTransactions
       .filter((t) => t.type === 'Expense')
       .reduce((acc, t) => acc + t.amount, 0);
 
     return { totalIncome: income, totalExpenses: expenses, balance: income - expenses };
-  }, [transactions]);
+  }, [userData.transactions]);
 
 
   // Placeholder for savings, can be fetched from another collection later

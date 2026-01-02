@@ -103,9 +103,5 @@ export function useLiveCollection<T = any>(
 
   }, [memoizedTargetRefOrQuery]);
 
-  if(memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
-    throw new Error('useLiveCollection query must be memoized with useMemoFirebase');
-  }
-
   return { data, isLoading, error };
 }

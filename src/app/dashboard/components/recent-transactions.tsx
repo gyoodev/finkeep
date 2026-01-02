@@ -14,25 +14,19 @@ import { getCategoryIcon } from '@/lib/data';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowUpRight, DatabaseZap } from 'lucide-react';
-import { useLiveCollection, useUser, useMemoFirebase, useFirestore } from '@/firebase';
-import type { Transaction } from '@/lib/types';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useData } from '@/context/data-context';
+import { useMemo } from 'react';
 
 export function RecentTransactions() {
-  const { user } = useUser();
-  const firestore = useFirestore();
+  const { userData, isLoading } = useData();
 
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return query(
-      collection(firestore, "users", user.uid, "transactions"),
-      orderBy("date", "desc"),
-      limit(5)
-    );
-  }, [firestore, user]);
-
-  const { data: recentTransactions, isLoading } = useLiveCollection<Transaction>(transactionsQuery);
+  const recentTransactions = useMemo(() => {
+    if (!userData.transactions) return [];
+    return userData.transactions
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 5);
+  }, [userData.transactions]);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
