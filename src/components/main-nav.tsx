@@ -29,7 +29,6 @@ const navItems: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
   { href: '/dashboard/transactions', label: 'Transactions', icon: ArrowRightLeft },
   { href: '/dashboard/budgets', label: 'Budgets', icon: PiggyBank },
-  { href: '/dashboard/profile', label: 'Profile', icon: User },
 ];
 
 const adminNavItems: NavItem[] = [
