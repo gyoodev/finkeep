@@ -6,18 +6,25 @@ service cloud.firestore {
     function isOwner(userId) {
       return request.auth != null && request.auth.uid == userId;
     }
-    
+
     function isAdmin() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+      return request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
     match /users/{userId} {
-      allow get, create, update: if isOwner(userId) || isAdmin();
-      allow list: if isAdmin();
-      allow delete: if isOwner(userId);
 
-      // This rule applies to ANY subcollection under a user document (e.g., 'transactions', 'budgets').
-      // It explicitly allows the owner to list the documents in their own subcollections.
+      // User document
+      allow get, create, update: if isOwner(userId) || isAdmin();
+      allow delete: if isOwner(userId);
+      allow list: if isAdmin();
+
+      // COLLECTION LEVEL (for list)
+      match /{subcollection} {
+        allow list: if isOwner(userId);
+      }
+
+      // DOCUMENT LEVEL
       match /{subcollection}/{docId} {
         allow read, write: if isOwner(userId);
       }
