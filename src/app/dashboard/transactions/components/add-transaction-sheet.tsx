@@ -2,8 +2,7 @@
 "use client"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CalendarIcon, PlusCircle } from "lucide-react";
@@ -11,13 +10,14 @@ import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { format } from "date-fns";
-import { useForm, Controller } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { useFirebase, useUser } from "@/firebase";
-import { collection, addDoc } from "firebase/firestore";
+import { useFirebase, useUser, addDocumentNonBlocking } from "@/firebase";
+import { collection, writeBatch, query, where, getDocs, doc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
+import { categoryIcons } from "@/lib/data";
 
 const transactionFormSchema = z.object({
     type: z.enum(["Expense", "Income"]),
@@ -29,6 +29,10 @@ const transactionFormSchema = z.object({
 });
 
 type TransactionFormValues = z.infer<typeof transactionFormSchema>;
+
+const incomeCategories = ['Salary', 'Freelance', 'Investments', 'Other'];
+const expenseCategories = Object.keys(categoryIcons).filter(c => !incomeCategories.includes(c) || c === 'Other');
+
 
 export function AddTransactionSheet() {
     const { firestore } = useFirebase();
@@ -48,6 +52,8 @@ export function AddTransactionSheet() {
         },
     });
 
+    const transactionType = form.watch("type");
+
     async function onSubmit(data: TransactionFormValues) {
         if (!user) {
             toast({ title: "Error", description: "You must be logged in to add a transaction.", variant: "destructive" });
@@ -61,8 +67,25 @@ export function AddTransactionSheet() {
         };
 
         try {
+            const batch = writeBatch(firestore);
             const transactionsRef = collection(firestore, "users", user.uid, "transactions");
-            await addDoc(transactionsRef, transactionData);
+            const newTransactionRef = doc(transactionsRef); // Create a new doc ref to add to batch
+            batch.set(newTransactionRef, transactionData);
+
+            // If it's an expense, update the corresponding budget
+            if (data.type === 'Expense') {
+                const budgetsRef = collection(firestore, "users", user.uid, "budgets");
+                const q = query(budgetsRef, where("category", "==", data.category));
+                const querySnapshot = await getDocs(q);
+
+                if (!querySnapshot.empty) {
+                    const budgetDoc = querySnapshot.docs[0];
+                    const currentSpent = budgetDoc.data().spent || 0;
+                    batch.update(budgetDoc.ref, { spent: currentSpent + data.amount });
+                }
+            }
+            
+            await batch.commit();
 
             toast({
                 title: "Transaction Added",
@@ -71,6 +94,7 @@ export function AddTransactionSheet() {
             form.reset();
             setIsOpen(false);
         } catch (error) {
+            console.error("Error adding transaction: ", error)
             toast({
                 title: "Failed to Add Transaction",
                 description: "There was an error saving your transaction. Please try again.",
@@ -80,7 +104,10 @@ export function AddTransactionSheet() {
     }
 
     return (
-        <Sheet open={isOpen} onOpenChange={setIsOpen}>
+        <Sheet open={isOpen} onOpenChange={(open) => {
+            setIsOpen(open);
+            if (!open) form.reset();
+        }}>
             <SheetTrigger asChild>
                 <Button size="sm" className="ml-auto gap-1">
                     <PlusCircle className="h-4 w-4" />
@@ -102,7 +129,10 @@ export function AddTransactionSheet() {
                             render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Type</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <Select onValueChange={(value) => {
+                                        field.onChange(value);
+                                        form.setValue('category', ''); // Reset category on type change
+                                    }} defaultValue={field.value}>
                                         <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select type" />
@@ -137,7 +167,7 @@ export function AddTransactionSheet() {
                                 <FormItem>
                                     <FormLabel>Amount</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0.00" {...field} />
+                                        <Input type="number" placeholder="0.00" {...field} step="0.01" />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -149,22 +179,16 @@ export function AddTransactionSheet() {
                             render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Category</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <Select onValueChange={field.onChange} value={field.value}>
                                         <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select a category" />
                                             </SelectTrigger>
                                         </FormControl>
                                         <SelectContent>
-                                            <SelectItem value="Food">Food</SelectItem>
-                                            <SelectItem value="Transport">Transport</SelectItem>
-                                            <SelectItem value="Housing">Housing</SelectItem>
-                                            <SelectItem value="Entertainment">Entertainment</SelectItem>
-                                            <SelectItem value="Shopping">Shopping</SelectItem>
-                                            <SelectItem value="Salary">Salary</SelectItem>
-                                            <SelectItem value="Freelance">Freelance</SelectItem>
-                                            <SelectItem value="Investments">Investments</SelectItem>
-                                            <SelectItem value="Other">Other</SelectItem>
+                                            {(transactionType === 'Income' ? incomeCategories : expenseCategories).map(cat => (
+                                                <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                                            ))}
                                         </SelectContent>
                                     </Select>
                                     <FormMessage />
@@ -232,7 +256,9 @@ export function AddTransactionSheet() {
                             )}
                         />
                         <SheetFooter>
-                            <Button type="submit">Save transaction</Button>
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? "Saving..." : "Save transaction"}
+                            </Button>
                         </SheetFooter>
                     </form>
                 </Form>

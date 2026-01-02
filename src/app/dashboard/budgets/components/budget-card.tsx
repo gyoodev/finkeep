@@ -4,10 +4,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import type { Budget } from "@/lib/types";
-import { MoreVertical } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useData } from "@/context/data-context";
+import { UpdateBudgetSheet } from "./update-budget-sheet";
 
 interface BudgetCardProps {
     budget: Budget;
@@ -16,7 +14,7 @@ interface BudgetCardProps {
 export function BudgetCard({ budget }: BudgetCardProps) {
     const { userData } = useData();
     const currency = userData.userProfile?.currency || 'USD';
-    const progress = (budget.spent / budget.allocated) * 100;
+    const progress = budget.allocated > 0 ? (budget.spent / budget.allocated) * 100 : 0;
     
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat('en-US', {
@@ -34,20 +32,7 @@ export function BudgetCard({ budget }: BudgetCardProps) {
                     </div>
                     <CardTitle className="text-lg font-semibold">{budget.category}</CardTitle>
                 </div>
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <MoreVertical className="h-4 w-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuItem>Add money</DropdownMenuItem>
-                        <DropdownMenuItem>Edit</DropdownMenuItem>
-                        <DropdownMenuItem>Mark as completed</DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-red-500">Delete</DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <UpdateBudgetSheet budget={budget} />
             </CardHeader>
             <CardContent>
                 <div className="space-y-2">
@@ -57,7 +42,10 @@ export function BudgetCard({ budget }: BudgetCardProps) {
                         <span>{formatCurrency(budget.allocated)}</span>
                     </div>
                     <p className="text-sm font-medium">
-                        {formatCurrency(budget.allocated - budget.spent)} left
+                        {budget.allocated - budget.spent >= 0 
+                            ? `${formatCurrency(budget.allocated - budget.spent)} left`
+                            : `${formatCurrency(Math.abs(budget.allocated - budget.spent))} over budget`
+                        }
                     </p>
                 </div>
             </CardContent>

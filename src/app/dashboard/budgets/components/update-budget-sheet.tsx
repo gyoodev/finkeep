@@ -1,0 +1,178 @@
+
+"use client"
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { MoreVertical, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { useFirebase, useUser, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
+import { doc } from "firebase/firestore";
+import { useToast } from "@/hooks/use-toast";
+import type { Budget } from "@/lib/types";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+
+const budgetFormSchema = z.object({
+    allocated: z.coerce.number().positive("Allocated amount must be a positive number."),
+});
+
+type BudgetFormValues = z.infer<typeof budgetFormSchema>;
+
+interface UpdateBudgetSheetProps {
+    budget: Budget;
+}
+
+export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
+    const { firestore } = useFirebase();
+    const { user } = useUser();
+    const { toast } = useToast();
+    const [isSheetOpen, setIsSheetOpen] = useState(false);
+    const [isAlertOpen, setIsAlertOpen] = useState(false);
+
+    const form = useForm<BudgetFormValues>({
+        resolver: zodResolver(budgetFormSchema),
+        defaultValues: {
+            allocated: budget.allocated,
+        },
+    });
+
+    function onSheetOpenChange(open: boolean) {
+        setIsSheetOpen(open);
+        if (!open) {
+            form.reset({ allocated: budget.allocated });
+        }
+    }
+
+    async function onSubmit(data: BudgetFormValues) {
+        if (!user) {
+            toast({ title: "Error", description: "You must be logged in to update a budget.", variant: "destructive" });
+            return;
+        }
+
+        try {
+            const budgetRef = doc(firestore, "users", user.uid, "budgets", budget.id);
+            updateDocumentNonBlocking(budgetRef, { allocated: data.allocated });
+            toast({
+                title: "Budget Updated",
+                description: `Your budget for ${budget.category} has been updated.`,
+            });
+            form.reset({ allocated: data.allocated });
+            setIsSheetOpen(false);
+        } catch (error) {
+            console.error("Failed to update budget:", error);
+            toast({
+                title: "Failed to Update Budget",
+                description: "There was an error saving your budget. Please try again.",
+                variant: "destructive"
+            });
+        }
+    }
+
+    async function handleDelete() {
+        if (!user) {
+            toast({ title: "Error", description: "You must be logged in to delete a budget.", variant: "destructive" });
+            return;
+        }
+
+        try {
+            const budgetRef = doc(firestore, "users", user.uid, "budgets", budget.id);
+            deleteDocumentNonBlocking(budgetRef);
+            toast({
+                title: "Budget Deleted",
+                description: `The budget for ${budget.category} has been deleted.`,
+                variant: "destructive"
+            });
+            setIsAlertOpen(false);
+        } catch (error) {
+            console.error("Failed to delete budget:", error);
+            toast({
+                title: "Failed to Delete Budget",
+                description: "There was an error deleting your budget. Please try again.",
+                variant: "destructive"
+            });
+        }
+    }
+
+    return (
+        <>
+            <Sheet open={isSheetOpen} onOpenChange={onSheetOpenChange}>
+                <SheetTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <MoreVertical className="h-4 w-4" />
+                    </Button>
+                </SheetTrigger>
+                <SheetContent>
+                    <SheetHeader>
+                        <SheetTitle>Edit Budget: {budget.category}</SheetTitle>
+                        <SheetDescription>
+                           Update the allocated amount for this budget category.
+                        </SheetDescription>
+                    </SheetHeader>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 py-4">
+                            <FormField
+                                control={form.control}
+                                name="allocated"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Allocated Amount</FormLabel>
+                                        <FormControl>
+                                            <Input type="number" placeholder="0.00" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <SheetFooter className="gap-2 sm:justify-between">
+                                <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
+                                    <AlertDialogTrigger asChild>
+                                        <Button variant="destructive" type="button">
+                                            <Trash2 className="mr-2 h-4 w-4" />
+                                            Delete Budget
+                                        </Button>
+                                    </AlertDialogTrigger>
+                                </AlertDialog>
+                                <Button type="submit" disabled={form.formState.isSubmitting}>
+                                    {form.formState.isSubmitting ? "Saving..." : "Save Changes"}
+                                </Button>
+                            </SheetFooter>
+                        </form>
+                    </Form>
+                </SheetContent>
+            </Sheet>
+            <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
+                 <AlertDialogContent>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action cannot be undone. This will permanently delete your budget
+                        for the <strong>{budget.category}</strong> category.
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                        onClick={handleDelete}
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    >
+                        Delete
+                    </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
+    );
+}
