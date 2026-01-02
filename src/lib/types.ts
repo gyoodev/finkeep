@@ -47,3 +47,13 @@ export type NavItem = {
   active?: boolean;
   adminOnly?: boolean;
 };
+
+export type FinKeepChat = {
+  id: string;
+  userId: string;
+  messages: {
+    text: string;
+    sender: 'user' | 'bot';
+    timestamp: any;
+  }[];
+};

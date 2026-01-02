@@ -25,6 +25,7 @@ import { doc } from "firebase/firestore"
 import { useEffect } from "react"
 import { currencies } from "@/lib/currencies"
 import { Skeleton } from "@/components/ui/skeleton"
+import type { UserProfile } from "@/lib/types"
 
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -47,11 +48,11 @@ export function ProfileForm() {
     return doc(firestore, "users", user.uid);
   }, [firestore, user]);
 
-  const { data: userProfile, isLoading } = useDoc<ProfileFormValues>(userProfileRef);
+  const { data: userProfile, isLoading } = useDoc<UserProfile>(userProfileRef);
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
-    defaultValues: {
+    defaultValues: userProfile || {
       name: '',
       email: '',
       currency: 'USD',
@@ -79,7 +80,7 @@ export function ProfileForm() {
     })
   }
 
-  if (isLoading) {
+  if (isLoading || !userProfile) {
     return (
         <Card>
             <CardHeader>
