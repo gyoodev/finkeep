@@ -93,13 +93,7 @@ export default function DashboardLayout({
         </SidebarContent>
         <Separator />
         <SidebarFooter className="p-4 flex-row items-center">
-            <div className="flex items-center gap-3">
-                {isClient && <UserNav />}
-                <div className="flex flex-col group-data-[collapsible=icon]:hidden">
-                    <p className="text-sm font-medium leading-none">{displayName}</p>
-                    <p className="text-xs leading-none text-muted-foreground">{displayEmail}</p>
-                </div>
-            </div>
+            {isClient && <UserNav />}
         </SidebarFooter>
       </Sidebar>
       <DataProvider>
@@ -108,10 +102,7 @@ export default function DashboardLayout({
             <SidebarTrigger className="md:hidden" />
             {/* We can add breadcrumbs or page title here later */}
           </header>
-          <main className="flex-1 p-4 sm:p-6">
-              {children}
-          </main>
-          <AssistantWidget />
+          {children}
         </SidebarInset>
       </DataProvider>
     </SidebarProvider>
