@@ -31,9 +31,11 @@ export function useUserData(): UseUserDataResult {
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
-    // Wait until user is authenticated and firestore is initialized
+    // We need to wait for Firebase to initialize, and the user to be authenticated.
     if (isUserLoading || !user || !firestore) {
-      setIsLoading(true); // Continue loading if dependencies are not ready
+      // If we are still loading, or don't have a user or firestore instance, we can't fetch data.
+      // We set loading to true to show the loading state, but don't try to fetch.
+      setIsLoading(true);
       return;
     }
 
