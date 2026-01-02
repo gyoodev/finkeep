@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useFirebase, useUser, updateDocumentNonBlocking } from "@/firebase";
-import { doc } from "firebase/firestore";
+import { doc }s from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import type { Budget } from "@/lib/types";
 
@@ -23,6 +23,9 @@ interface AddFundsSheetProps {
     budget: Budget;
     children: React.ReactNode;
 }
+
+const predefinedAmounts = [10, 20, 50, 100];
+
 
 export function AddFundsSheet({ budget, children }: AddFundsSheetProps) {
     const { firestore } = useFirebase();
@@ -88,6 +91,18 @@ export function AddFundsSheet({ budget, children }: AddFundsSheetProps) {
                             render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Amount to Add</FormLabel>
+                                    <div className="flex gap-2 mb-2">
+                                        {predefinedAmounts.map((amount) => (
+                                            <Button
+                                                key={amount}
+                                                type="button"
+                                                variant="outline"
+                                                onClick={() => form.setValue('amount', amount)}
+                                            >
+                                                {amount}
+                                            </Button>
+                                        ))}
+                                    </div>
                                     <FormControl>
                                         <Input type="number" placeholder="0.00" {...field} step="0.01" />
                                     </FormControl>
