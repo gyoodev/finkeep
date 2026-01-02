@@ -22,20 +22,15 @@ service cloud.firestore {
     }
 
     /* ===============================
-       Users (SINGLE USER DOC MODEL)
-       /users/{auth.uid}
+       Users Collection
     =============================== */
 
     match /users/{userId} {
 
-      // User document
+      // User's own document
       allow get, create, update: if isOwner(userId) || isAdmin();
       allow delete: if isOwner(userId);
-      allow list: if isAdmin(); // optional admin panel
-
-      /* ===============================
-         SPECIFIC SUBCOLLECTION RULES
-      =============================== */
+      allow list: if isAdmin();
 
       // Rules for the 'transactions' subcollection
       match /transactions/{transactionId} {
@@ -55,8 +50,7 @@ service cloud.firestore {
     }
 
     /* ===============================
-       OPTIONAL: GLOBAL ADMIN COLLECTIONS
-       (payments, subscriptions, logs)
+       Global Admin Collections
     =============================== */
 
     match /payments/{paymentId} {
@@ -74,7 +68,7 @@ service cloud.firestore {
     }
 
     /* ===============================
-       APP SETTINGS
+       App Settings
     =============================== */
 
     match /app_settings/{docId} {
