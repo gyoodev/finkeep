@@ -27,62 +27,27 @@ service cloud.firestore {
 
     match /users/{userId} {
 
-      // User's own document
+      // A user can read, create, and update their own profile document.
+      // An admin can also view any user's profile.
       allow get, create, update: if isOwner(userId) || isAdmin();
+      
+      // A user can only delete their own account.
       allow delete: if isOwner(userId);
+
+      // Only admins should be able to list all users (e.g., for an admin panel).
       allow list: if isAdmin();
-
-      // Rules for the 'transactions' subcollection
-      match /transactions/{transactionId} {
+      
+      // This rule applies to any subcollection under a user document (e.g., transactions, budgets).
+      // It allows the owner of the user document to perform any action on the documents within those subcollections.
+      match /{subcollection}/{docId} {
         allow read, write: if isOwner(userId);
-      }
-      match /transactions {
-        allow list: if isOwner(userId);
-      }
-
-      // Rules for the 'budgets' subcollection
-      match /budgets/{budgetId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /budgets {
-        allow list: if isOwner(userId);
       }
       
-      // Rules for the 'finkeepChats' subcollection
-      match /finkeepChats/{chatId} {
-        allow read, write: if isOwner(userId);
+      // This rule is crucial for allowing queries on subcollections (list operations).
+      // It allows the owner to list documents within their own subcollections.
+      match /{subcollection} {
+          allow list: if isOwner(userId);
       }
-      match /finkeepChats {
-        allow list: if isOwner(userId);
-      }
-    }
-
-    /* ===============================
-       Global Admin Collections
-    =============================== */
-
-    match /payments/{paymentId} {
-      allow get: if isAdmin() ||
-        (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow list, create, update: if isAdmin();
-      allow delete: if false;
-    }
-
-    match /subscriptions/{subscriptionId} {
-      allow get: if isAdmin() ||
-        (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow list, create, update: if isAdmin();
-      allow delete: if false;
-    }
-
-    /* ===============================
-       App Settings
-    =============================== */
-
-    match /app_settings/{docId} {
-      allow get: if true;
-      allow update: if isAdmin();
-      allow create, delete, list: if false;
     }
   }
 }
