@@ -5,7 +5,7 @@ export const currencies = [
     { value: 'JPY', label: 'JPY - Japanese Yen' },
     { value: 'GBP', label: 'GBP - British Pound Sterling' },
     { value: 'AUD', label: 'AUD - Australian Dollar' },
-    { value a 'CAD', label: 'CAD - Canadian Dollar' },
+    { value: 'CAD', label: 'CAD - Canadian Dollar' },
     { value: 'CHF', label: 'CHF - Swiss Franc' },
     { value: 'CNY', label: 'CNY - Chinese Yuan' },
     { value: 'SEK', label: 'SEK - Swedish Krona' },
