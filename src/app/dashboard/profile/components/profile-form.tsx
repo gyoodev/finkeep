@@ -24,13 +24,14 @@ import { useDoc, useFirestore, useMemoFirebase, setDocumentNonBlocking, useUser 
 import { doc } from "firebase/firestore"
 import { useEffect } from "react"
 import { currencies } from "@/lib/currencies"
+import { Skeleton } from "@/components/ui/skeleton"
 
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   email: z.string().email(),
   currency: z.string().min(3).max(3),
-  monthlySalary: z.coerce.number().positive("Salary must be a positive number."),
-  financialGoals: z.string().max(300, "Goals must be 300 characters or less."),
+  monthlySalary: z.coerce.number().min(0, "Salary must be a positive number."),
+  financialGoals: z.string().max(300, "Goals must be 300 characters or less.").optional(),
   riskTolerance: z.enum(["Low", "Medium", "High"]),
 })
 
@@ -79,7 +80,42 @@ export function ProfileForm() {
   }
 
   if (isLoading) {
-    return <p>Loading profile...</p>;
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Financial Profile</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-8">
+                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div className="space-y-2">
+                        <Skeleton className="h-4 w-20" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                    <div className="space-y-2">
+                        <Skeleton className="h-4 w-20" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                     <div className="space-y-2">
+                        <Skeleton className="h-4 w-32" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                     <div className="space-y-2">
+                        <Skeleton className="h-4 w-24" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                </div>
+                <div className="space-y-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-20 w-full" />
+                </div>
+                <div className="space-y-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-10 w-full" />
+                </div>
+                <Skeleton className="h-10 w-32" />
+            </CardContent>
+        </Card>
+    );
   }
 
   return (
@@ -136,7 +172,7 @@ export function ProfileForm() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Currency</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select a currency" />
@@ -178,7 +214,7 @@ export function ProfileForm() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Risk Tolerance</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select your risk tolerance" />
