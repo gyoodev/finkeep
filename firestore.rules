@@ -8,8 +8,19 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
-    // Grant users full access to their own documents and all subcollections
-    match /users/{userId}/{allPaths=**} {
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+    
+    match /users/{userId}/transactions/{transactionId} {
+      allow read, write: if isOwner(userId);
+    }
+    
+    match /users/{userId}/budgets/{budgetId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /users/{userId}/finkeepChats/{chatId} {
       allow read, write: if isOwner(userId);
     }
 
