@@ -31,18 +31,16 @@ export function useUserData(): UseUserDataResult {
   const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
+    // Wait until user is authenticated and firestore is initialized
     if (isUserLoading || !user || !firestore) {
-        setIsLoading(isUserLoading || !firestore);
-        return;
+      setIsLoading(true); // Continue loading if dependencies are not ready
+      return;
     }
 
     const fetchData = async () => {
       setIsLoading(true);
       setError(null);
       try {
-        if (!firestore) {
-          throw new Error("Firestore is not initialized");
-        }
         // Fetch User Profile
         const userProfileRef = doc(firestore, 'users', user.uid);
         const userProfileSnap = await getDoc(userProfileRef);
