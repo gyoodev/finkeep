@@ -4,10 +4,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /* ===============================
-       Helper functions
-    =============================== */
-
+    // Helper functions
     function isSignedIn() {
       return request.auth != null;
     }
@@ -16,50 +13,16 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isAdmin() {
-      // Note: This requires the user document to exist to check the isAdmin flag.
-      return isSignedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid))
-          .data.isAdmin == true;
+    // Users can read and write to their own user document and any subcollections within it.
+    match /users/{userId}/{allPaths=**} {
+      allow read, write: if isOwner(userId);
     }
-
-    /* ===============================
-       Users Collection
-    =============================== */
-
-    match /users/{userId} {
-      // A user can read, create, and update their own profile document.
-      allow get, create, update: if isOwner(userId);
-      
-      // A user can only delete their own account.
-      allow delete: if isOwner(userId);
-
-      // Only admins should be able to list all users (e.g., for an admin panel).
-      allow list: if isAdmin();
-      
-      // This single rule grants the user full read/write access to all of their own subcollections.
-      // This covers transactions, budgets, finkeepChats, etc.
-      match /{allSubcollections=**} {
-        allow read, write: if isOwner(userId);
-      }
-    }
-
-    /* ===============================
-       Sessions Collection
-    =============================== */
     
+    // Sessions can be created by the user they belong to, and can be read/updated only by that user.
     match /sessions/{sessionId} {
-      // A user can create their own session document.
       allow create: if request.resource.data.userId == request.auth.uid;
-      
-      // A user can read and update their own session document.
-      allow get, update: if isOwner(resource.data.userId);
-
-      // Admins can list all sessions for analytics.
-      allow list: if isAdmin();
-
-      // Nobody can delete sessions directly.
-      allow delete: if false;
+      allow get, update: if resource.data.userId == request.auth.uid;
+      allow delete: if false; // Sessions should not be deleted by users.
     }
   }
 }
