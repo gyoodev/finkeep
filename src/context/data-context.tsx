@@ -15,38 +15,50 @@ const DataContext = createContext<DataContextValue | undefined>(undefined);
 export function DataProvider({ children }: { children: ReactNode }) {
   const { data, isLoading, error } = useUserData();
 
-  if (isLoading) {
-    return (
-        <div className="p-6 space-y-6">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Skeleton className="h-28" />
-                <Skeleton className="h-28" />
-                <Skeleton className="h-28" />
-                <Skeleton className="h-28" />
-            </div>
-             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
-                <Skeleton className="lg:col-span-4 h-80" />
-                <Skeleton className="lg:col-span-3 h-80" />
-            </div>
-            <Skeleton className="h-96" />
+  const LoadingComponent = (
+    <div className="p-6 space-y-6">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <Skeleton className="h-28" />
+            <Skeleton className="h-28" />
+            <Skeleton className="h-28" />
+            <Skeleton className="h-28" />
         </div>
-    )
-  }
-  
-  if (error) {
-    return (
-        <div className="flex items-center justify-center h-screen">
-            <div className="text-center">
-                <h2 className="text-xl font-semibold text-destructive">Failed to load data</h2>
-                <p className="text-muted-foreground">{error.message}</p>
-            </div>
+         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
+            <Skeleton className="lg:col-span-4 h-80" />
+            <Skeleton className="lg:col-span-3 h-80" />
         </div>
-    )
-  }
+        <Skeleton className="h-96" />
+    </div>
+  );
 
+  const ErrorComponent = (
+    <div className="flex items-center justify-center h-screen">
+        <div className="text-center">
+            <h2 className="text-xl font-semibold text-destructive">Failed to load data</h2>
+            <p className="text-muted-foreground">{error?.message}</p>
+        </div>
+    </div>
+  );
+
+  // While data is loading for the first time, show loading skeleton inside the main content area.
+  // The layout itself (sidebar, header) should still render.
+  // Let child components decide if they need to show their own loading state
+  // if data is being refetched.
   return (
     <DataContext.Provider value={{ userData: data, isLoading, error }}>
-      {children}
+      {isLoading && !data.userProfile ? (
+        // Pass a loading state as children if we are loading and have no data at all
+        <main className="flex-1 p-4 sm:p-6">
+            {LoadingComponent}
+        </main>
+      ) : error ? (
+        // Pass an error state if something went wrong
+         <main className="flex-1 p-4 sm:p-6">
+            {ErrorComponent}
+        </main>
+      ) : (
+        children
+      )}
     </DataContext.Provider>
   );
 }
