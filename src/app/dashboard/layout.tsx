@@ -15,6 +15,7 @@ import { MOCK_USER } from '@/lib/data';
 import { Separator } from '@/components/ui/separator';
 import { useUser } from '@/firebase';
 import { AssistantWidget } from '@/components/assistant-widget';
+import { useState, useEffect } from 'react';
 
 export default function DashboardLayout({
   children,
@@ -22,6 +23,12 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const { user } = useUser();
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+  
   const displayName = user?.displayName || MOCK_USER.name;
   const displayEmail = user?.email || MOCK_USER.email;
 
@@ -44,7 +51,7 @@ export default function DashboardLayout({
         <Separator />
         <SidebarFooter className="p-4 flex-row items-center">
             <div className="flex items-center gap-3">
-                <UserNav />
+                {isClient && <UserNav />}
                 <div className="flex flex-col group-data-[collapsible=icon]:hidden">
                     <p className="text-sm font-medium leading-none">{displayName}</p>
                     <p className="text-xs leading-none text-muted-foreground">{displayEmail}</p>
