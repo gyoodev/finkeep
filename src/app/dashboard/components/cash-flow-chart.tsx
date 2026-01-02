@@ -1,6 +1,6 @@
 
 'use client';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts';
 import {
   Card,
@@ -17,6 +17,7 @@ import { useCollection, useUser, useMemoFirebase, useFirestore } from '@/firebas
 import type { Transaction } from '@/lib/types';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { format, subMonths, startOfMonth, endOfMonth } from 'date-fns';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const chartConfig = {
   income: {
@@ -32,11 +33,19 @@ const chartConfig = {
 export function CashFlowChart() {
   const { user } = useUser();
   const firestore = useFirestore();
-  
-  const sixMonthsAgo = useMemo(() => subMonths(new Date(), 5), []);
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  const sixMonthsAgo = useMemo(() => {
+    if (!isClient) return null;
+    return subMonths(new Date(), 5);
+  }, [isClient]);
 
   const transactionsQuery = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
+    if (!user || !firestore || !sixMonthsAgo) return null;
     return query(
       collection(firestore, "users", user.uid, "transactions"),
       where("date", ">=", startOfMonth(sixMonthsAgo).toISOString()),
@@ -45,8 +54,9 @@ export function CashFlowChart() {
   }, [firestore, user, sixMonthsAgo]);
 
   const { data: transactions, isLoading } = useCollection<Transaction>(transactionsQuery);
-  
+
   const chartData = useMemo(() => {
+    if (!isClient || !sixMonthsAgo) return [];
     const months = Array.from({ length: 6 }, (_, i) => {
       const d = subMonths(new Date(), 5 - i);
       return {
@@ -75,9 +85,11 @@ export function CashFlowChart() {
     }
 
     return months.map(m => ({month: m.monthShort, income: m.income, expense: m.expense}));
-  }, [transactions]);
+  }, [transactions, isClient, sixMonthsAgo]);
   
-  const dateRange = `${format(sixMonthsAgo, 'MMMM')} - ${format(new Date(), 'MMMM yyyy')}`;
+  const dateRange = isClient && sixMonthsAgo ? `${format(sixMonthsAgo, 'MMMM')} - ${format(new Date(), 'MMMM yyyy')}` : '...';
+
+  const showLoadingState = isLoading || !isClient;
 
   return (
     <Card>
@@ -86,7 +98,11 @@ export function CashFlowChart() {
         <CardDescription>{dateRange}</CardDescription>
       </CardHeader>
       <CardContent>
-        {isLoading ? <p>Loading chart data...</p> : 
+        {showLoadingState ? (
+            <div className="h-[300px] w-full">
+                <Skeleton className="h-full w-full" />
+            </div>
+        ) : 
         <ChartContainer config={chartConfig}>
           <BarChart accessibilityLayer data={chartData}>
             <CartesianGrid vertical={false} />
