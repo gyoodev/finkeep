@@ -4,27 +4,33 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if a user is signed in
+    // Helper function to check if a user is signed in.
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // Helper function to check if the requesting user is the owner of the document
+    // Helper function to check if the requesting user's UID matches the given userId.
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Rule: Allow users full read and write access to their own user document
-    // and any document within any of its subcollections (e.g., transactions, budgets, finkeepChats).
+    // Rule: Allow authenticated users full read and write access to their own 
+    // user document and any document within any of its subcollections 
+    // (e.g., transactions, budgets, finkeepChats).
     match /users/{userId}/{allPaths=**} {
       allow read, write: if isOwner(userId);
     }
     
     // Rule: Allow users to create, read, and update their own session documents.
-    // Deletion is disallowed to preserve session history if needed.
+    // Deletion is disallowed to preserve session history.
     match /sessions/{sessionId} {
-      allow create: if request.resource.data.userId == request.auth.uid;
-      allow get, update: if resource.data.userId == request.auth.uid;
+      // Allow creation if the new session document's userId matches the user's UID.
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      
+      // Allow reading and updating if the existing session document's userId matches the user's UID.
+      allow get, update: if isSignedIn() && resource.data.userId == request.auth.uid;
+      
+      // Explicitly deny deletion of session documents.
       allow delete: if false; 
     }
   }
