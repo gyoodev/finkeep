@@ -1,4 +1,3 @@
-
 "use client"
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,7 +24,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { AddExpenseSheet } from "./add-expense-sheet";
 
 const budgetFormSchema = z.object({
     allocated: z.coerce.number().positive("Allocated amount must be a positive number."),
@@ -124,13 +122,12 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <AddExpenseSheet budget={budget}>
-                           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Add Expense</DropdownMenuItem>
-                        </AddExpenseSheet>
-                        <DropdownMenuSeparator />
                         <SheetTrigger asChild>
                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Add Funds / Edit</DropdownMenuItem>
                         </SheetTrigger>
+                        <DropdownMenuItem onSelect={() => handlePlaceholderClick('Mark as completed')}>
+                            Mark as completed
+                        </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <AlertDialog>
                             <AlertDialogTrigger asChild>
