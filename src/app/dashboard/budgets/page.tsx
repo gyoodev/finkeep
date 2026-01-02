@@ -1,8 +1,8 @@
 'use client';
-import { Button } from "@/components/ui/button";
-import { PlusCircle, DatabaseZap } from "lucide-react";
+import { DatabaseZap } from "lucide-react";
 import { BudgetCard } from "./components/budget-card";
 import { useData } from "@/context/data-context";
+import { AddBudgetSheet } from "./components/add-budget-sheet";
 
 export default function BudgetsPage() {
   const { userData, isLoading } = useData();
@@ -17,10 +17,7 @@ export default function BudgetsPage() {
                 Manage your monthly budgets and track your spending.
             </p>
         </div>
-        <Button>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            not working
-        </Button>
+        <AddBudgetSheet />
       </div>
 
         {isLoading ? (
