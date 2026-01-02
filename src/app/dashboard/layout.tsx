@@ -13,22 +13,64 @@ import {
 } from '@/components/ui/sidebar';
 import { MOCK_USER } from '@/lib/data';
 import { Separator } from '@/components/ui/separator';
-import { useUser } from '@/firebase';
+import { useFirebase, useUser, setDocumentNonBlocking } from '@/firebase';
 import { AssistantWidget } from '@/components/assistant-widget';
 import { useState, useEffect } from 'react';
+import { doc, serverTimestamp, getDoc } from 'firebase/firestore';
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
+  const { firestore } = useFirebase();
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
     setIsClient(true);
   }, []);
   
+  useEffect(() => {
+    if (isUserLoading || !user || !firestore) return;
+
+    const sessionRef = doc(firestore, 'sessions', user.uid);
+
+    const manageSession = async () => {
+        const sessionDoc = await getDoc(sessionRef);
+        const now = new Date();
+        const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24 hours from now
+
+        if (!sessionDoc.exists()) {
+             // Create new session
+            setDocumentNonBlocking(sessionRef, {
+                userId: user.uid,
+                isAnonymous: user.isAnonymous,
+                createdAt: serverTimestamp(),
+                lastSeenAt: serverTimestamp(),
+                expiresAt: expiresAt.toISOString(),
+            }, {});
+        } else {
+            // Update existing session
+            setDocumentNonBlocking(sessionRef, {
+                lastSeenAt: serverTimestamp(),
+            }, { merge: true });
+        }
+    };
+
+    manageSession();
+    
+    // Set an interval to update the session every 5 minutes
+    const interval = setInterval(() => {
+        setDocumentNonBlocking(sessionRef, {
+            lastSeenAt: serverTimestamp(),
+        }, { merge: true });
+    }, 5 * 60 * 1000); // 5 minutes
+
+    return () => clearInterval(interval);
+
+  }, [user, isUserLoading, firestore]);
+
   const displayName = user?.displayName || MOCK_USER.name;
   const displayEmail = user?.email || MOCK_USER.email;
 

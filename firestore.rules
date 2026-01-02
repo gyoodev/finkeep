@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -37,17 +38,35 @@ service cloud.firestore {
       // Only admins should be able to list all users (e.g., for an admin panel).
       allow list: if isAdmin();
       
-      // This rule applies to any subcollection under a user document (e.g., transactions, budgets).
-      // It allows the owner of the user document to perform any action on the documents within those subcollections.
+      // Rule for all subcollections under a user document.
+      // It allows the owner of the user document to perform any action on documents within those subcollections.
       match /{subcollection}/{docId} {
         allow read, write: if isOwner(userId);
       }
       
-      // This rule is crucial for allowing queries on subcollections (list operations).
+      // Rule for querying subcollections (list operations).
       // It allows the owner to list documents within their own subcollections.
-      match /{subcollection} {
-          allow list: if isOwner(userId);
-      }
+      match /transactions { allow list: if isOwner(userId); }
+      match /budgets { allow list: if isOwner(userId); }
+      match /finkeepChats { allow list: if isOwner(userId); }
+    }
+
+    /* ===============================
+       Sessions Collection
+    =============================== */
+    
+    match /sessions/{sessionId} {
+      // A user can create their own session document.
+      allow create: if request.resource.data.userId == request.auth.uid;
+      
+      // A user can read and update their own session document.
+      allow get, update: if isOwner(resource.data.userId);
+
+      // Admins can list all sessions for analytics.
+      allow list: if isAdmin();
+
+      // Nobody can delete sessions directly.
+      allow delete: if false;
     }
   }
 }

@@ -99,6 +99,20 @@
             }
         },
         "required": ["userId", "createdAt", "messages"]
+    },
+    "Session": {
+        "title": "Session",
+        "type": "object",
+        "description": "Represents a user session for analytics.",
+        "properties": {
+            "id": { "type": "string" },
+            "userId": { "type": "string" },
+            "isAnonymous": { "type": "boolean" },
+            "createdAt": { "type": "string", "format": "date-time" },
+            "expiresAt": { "type": "string", "format": "date-time" },
+            "lastSeenAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["userId", "isAnonymous", "createdAt", "expiresAt", "lastSeenAt"]
     }
   },
   "auth": {
@@ -123,6 +137,10 @@
     "/users/{userId}/finkeepChats/{chatId}": {
         "schema": { "$ref": "#/entities/FinKeepChat" },
         "description": "Subcollection for a user's chat sessions with the bot."
+    },
+    "/sessions/{sessionId}": {
+        "schema": { "$ref": "#/entities/Session" },
+        "description": "Stores user session data for analytics."
     }
   }
 }
