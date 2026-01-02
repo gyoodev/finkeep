@@ -23,6 +23,7 @@ import { useToast } from "@/hooks/use-toast"
 import { useDoc, useFirestore, useMemoFirebase, setDocumentNonBlocking, useUser } from "@/firebase"
 import { doc } from "firebase/firestore"
 import { useEffect } from "react"
+import { currencies } from "@/lib/currencies"
 
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -130,17 +131,28 @@ export function ProfileForm() {
                 )}
                 />
                 <FormField
-                control={form.control}
-                name="currency"
-                render={({ field }) => (
+                  control={form.control}
+                  name="currency"
+                  render={({ field }) => (
                     <FormItem>
-                    <FormLabel>Currency</FormLabel>
-                    <FormControl>
-                        <Input maxLength={3} {...field} />
-                    </FormControl>
-                    <FormMessage />
+                      <FormLabel>Currency</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select a currency" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {currencies.map(currency => (
+                            <SelectItem key={currency.value} value={currency.value}>
+                              {currency.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
                     </FormItem>
-                )}
+                  )}
                 />
             </div>
             <FormField
