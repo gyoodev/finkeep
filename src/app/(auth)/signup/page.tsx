@@ -65,7 +65,7 @@ export default function SignupPage() {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
       
-      const userProfileRef = doc(firestore, `users/${user.uid}/userProfiles`, user.uid);
+      const userProfileRef = doc(firestore, `users`, user.uid);
       setDocumentNonBlocking(userProfileRef, {
         id: user.uid,
         name: user.displayName || 'New User',
@@ -92,7 +92,7 @@ export default function SignupPage() {
         const user = userCredential.user;
         await updateProfile(user, { displayName: fullName });
 
-        const userProfileRef = doc(firestore, `users/${user.uid}/userProfiles`, user.uid);
+        const userProfileRef = doc(firestore, `users`, user.uid);
         setDocumentNonBlocking(userProfileRef, {
           id: user.uid,
           name: fullName,

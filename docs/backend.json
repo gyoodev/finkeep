@@ -122,9 +122,9 @@
     ]
   },
   "firestore": {
-    "/users/{userId}/userProfiles/{profileId}": {
+    "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Stores user profile information in a subcollection."
+      "description": "Stores user profile information."
     },
     "/users/{userId}/transactions/{transactionId}": {
       "schema": { "$ref": "#/entities/Transaction" },

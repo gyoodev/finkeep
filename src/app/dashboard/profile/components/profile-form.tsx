@@ -45,7 +45,7 @@ export function ProfileForm() {
 
   const userProfileRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
-    return doc(firestore, "users", user.uid, "userProfiles", user.uid);
+    return doc(firestore, "users", user.uid);
   }, [firestore, user]);
 
   const { data: userProfile, isLoading } = useDoc<UserProfile>(userProfileRef);

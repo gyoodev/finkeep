@@ -13,13 +13,8 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      // Users can read/write their own user document, but not subcollections here.
       allow read, write: if isOwner(userId);
 
-      // Explicitly allow read/write access to each subcollection for the owner.
-      match /userProfiles/{profileId} {
-        allow read, write: if isOwner(userId);
-      }
       match /transactions/{transactionId} {
         allow read, write: if isOwner(userId);
       }

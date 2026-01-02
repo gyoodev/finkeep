@@ -7,13 +7,15 @@ import { collection, query } from "firebase/firestore";
 import type { UserProfile } from "@/lib/types";
 
 export default function AdminUsersPage() {
-  const { firestore } = useFirestore();
+  const firestore = useFirestore();
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, "users"));
   }, [firestore]);
 
+  // We are fetching UserProfile data, but useCollection will fetch documents
+  // from the 'users' collection, which now directly contain profile data.
   const { data: users, isLoading } = useCollection<UserProfile>(usersQuery);
 
   return (
