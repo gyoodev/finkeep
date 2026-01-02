@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { MoreVertical, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -22,7 +23,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 
 const budgetFormSchema = z.object({
@@ -106,14 +106,65 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
         }
     }
 
+    const handlePlaceholderClick = (feature: string) => {
+        toast({
+            title: "Coming Soon!",
+            description: `The "${feature}" functionality is not yet implemented.`,
+        })
+    }
+
     return (
         <>
             <Sheet open={isSheetOpen} onOpenChange={onSheetOpenChange}>
-                <SheetTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
-                        <MoreVertical className="h-4 w-4" />
-                    </Button>
-                </SheetTrigger>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <MoreVertical className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuItem onSelect={() => handlePlaceholderClick('Add money')}>
+                            Add money
+                        </DropdownMenuItem>
+                        <SheetTrigger asChild>
+                           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
+                        </SheetTrigger>
+                        <DropdownMenuItem onSelect={() => handlePlaceholderClick('Mark as completed')}>
+                            Mark as completed
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <DropdownMenuItem
+                                    className="text-red-500"
+                                    onSelect={(e) => e.preventDefault()}
+                                >
+                                    Delete
+                                </DropdownMenuItem>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This action cannot be undone. This will permanently delete your budget
+                                    for the <strong>{budget.category}</strong> category.
+                                </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                    onClick={handleDelete}
+                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                >
+                                    Delete
+                                </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+
                 <SheetContent>
                     <SheetHeader>
                         <SheetTitle>Edit Budget: {budget.category}</SheetTitle>
@@ -136,15 +187,7 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
                                     </FormItem>
                                 )}
                             />
-                            <SheetFooter className="gap-2 sm:justify-between">
-                                <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
-                                    <AlertDialogTrigger asChild>
-                                        <Button variant="destructive" type="button">
-                                            <Trash2 className="mr-2 h-4 w-4" />
-                                            Delete Budget
-                                        </Button>
-                                    </AlertDialogTrigger>
-                                </AlertDialog>
+                            <SheetFooter>
                                 <Button type="submit" disabled={form.formState.isSubmitting}>
                                     {form.formState.isSubmitting ? "Saving..." : "Save Changes"}
                                 </Button>
@@ -153,26 +196,6 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
                     </Form>
                 </SheetContent>
             </Sheet>
-            <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
-                 <AlertDialogContent>
-                    <AlertDialogHeader>
-                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        This action cannot be undone. This will permanently delete your budget
-                        for the <strong>{budget.category}</strong> category.
-                    </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                        onClick={handleDelete}
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    >
-                        Delete
-                    </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
         </>
     );
 }
