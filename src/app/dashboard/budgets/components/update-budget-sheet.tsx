@@ -125,14 +125,12 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
                         <AddExpenseSheet budget={budget}>
-                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Add Expense</DropdownMenuItem>
+                           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Add Expense</DropdownMenuItem>
                         </AddExpenseSheet>
+                        <DropdownMenuSeparator />
                         <SheetTrigger asChild>
-                           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
+                           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Add Funds / Edit</DropdownMenuItem>
                         </SheetTrigger>
-                        <DropdownMenuItem onSelect={() => handlePlaceholderClick('Mark as completed')}>
-                            Mark as completed
-                        </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <AlertDialog>
                             <AlertDialogTrigger asChild>
