@@ -121,7 +121,7 @@ export function AssistantWidget() {
       id: Date.now().toString(),
       text: currentInput,
       sender: 'user',
-      timestamp: serverTimestamp(),
+      timestamp: new Date().toISOString(),
     };
     
     // Optimistically update UI
@@ -153,7 +153,7 @@ export function AssistantWidget() {
         id: (Date.now() + 1).toString(),
         text: result.response,
         sender: 'bot',
-        timestamp: serverTimestamp(),
+        timestamp: new Date().toISOString(),
       };
       
       const finalMessages = [...updatedMessages, botMessage];
