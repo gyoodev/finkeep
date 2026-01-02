@@ -8,6 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { MoreHorizontal } from "lucide-react"
+import Link from "next/link"
+import { UserActions } from "./user-actions"
 
 
 export const columns: ColumnDef<UserProfile>[] = [
@@ -70,10 +72,10 @@ export const columns: ColumnDef<UserProfile>[] = [
               Copy user ID
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>View profile</DropdownMenuItem>
-            <DropdownMenuItem>{user.isAdmin ? "Remove from Admins" : "Make Admin"}</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-red-500">Delete user</DropdownMenuItem>
+            <DropdownMenuItem asChild>
+                <Link href={`/dashboard/admin/users/${user.id}`}>View profile</Link>
+            </DropdownMenuItem>
+            <UserActions user={user} />
           </DropdownMenuContent>
         </DropdownMenu>
       )
