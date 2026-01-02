@@ -24,7 +24,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { AddExpenseSheet } from "./add-expense-sheet";
+import { AddFundsSheet } from "./add-funds-sheet";
+import { FundHistorySheet } from "./fund-history-sheet";
 
 
 const budgetFormSchema = z.object({
@@ -128,12 +129,15 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <AddExpenseSheet budget={budget}>
-                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Add Expense</DropdownMenuItem>
-                        </AddExpenseSheet>
+                        <AddFundsSheet budget={budget}>
+                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Add Funds</DropdownMenuItem>
+                        </AddFundsSheet>
                         <SheetTrigger asChild>
                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit Budget</DropdownMenuItem>
                         </SheetTrigger>
+                        <FundHistorySheet budget={budget}>
+                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>History</DropdownMenuItem>
+                        </FundHistorySheet>
                         <DropdownMenuItem onSelect={handleToggleCompleted}>
                             {budget.isCompleted ? 'Mark as Incomplete' : 'Mark as Completed'}
                         </DropdownMenuItem>
