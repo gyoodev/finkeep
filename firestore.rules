@@ -4,31 +4,36 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if a user is signed in.
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // Helper function to check if the requesting user's UID matches the given userId.
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Grant access to a user's own documents and all their subcollections.
-    match /users/{userId}/{allPaths=**} {
+    match /users/{userId} {
+      // Users can read/write their own user document, but not subcollections here.
       allow read, write: if isOwner(userId);
+
+      // Explicitly allow read/write access to each subcollection for the owner.
+      match /userProfiles/{profileId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /transactions/{transactionId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /budgets/{budgetId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /finkeepChats/{chatId} {
+        allow read, write: if isOwner(userId);
+      }
     }
     
-    // Rule: Allow users to create, read, and update their own session documents.
-    // Deletion is disallowed to preserve session history.
     match /sessions/{sessionId} {
-      // Allow creation if the new session document's userId matches the user's UID.
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      
-      // Allow reading and updating if the existing session document's userId matches the user's UID.
       allow get, update: if isSignedIn() && resource.data.userId == request.auth.uid;
-      
-      // Explicitly deny deletion of session documents.
       allow delete: if false; 
     }
   }
