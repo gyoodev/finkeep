@@ -1,4 +1,5 @@
 import { ProfileForm } from "./components/profile-form";
+import { SecuritySettings } from "./components/security-settings";
 
 export default function ProfilePage() {
   return (
@@ -9,7 +10,14 @@ export default function ProfilePage() {
           Manage your account and financial settings.
         </p>
       </div>
-      <ProfileForm />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2">
+            <ProfileForm />
+        </div>
+        <div>
+            <SecuritySettings />
+        </div>
+      </div>
     </div>
   );
 }

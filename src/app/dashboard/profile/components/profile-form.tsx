@@ -17,19 +17,23 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
 import { useFirestore, setDocumentNonBlocking, useUser } from "@/firebase"
-import { doc } from "firebase/firestore"
+import { doc, updateDoc } from "firebase/firestore"
 import { useEffect } from "react"
 import { currencies } from "@/lib/currencies"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { UserProfile } from "@/lib/types"
 import { useData } from "@/context/data-context"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { updateProfile } from "firebase/auth"
 
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   email: z.string().email(),
+  photoURL: z.string().url().optional().or(z.literal('')),
+  phoneNumber: z.string().optional().or(z.literal('')),
   currency: z.string().min(3).max(3),
   monthlySalary: z.coerce.number().min(0, "Salary must be a positive number."),
   financialGoals: z.string().max(300, "Goals must be 300 characters or less.").optional(),
@@ -47,9 +51,11 @@ export function ProfileForm() {
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
-    defaultValues: userProfile || {
+    defaultValues: {
       name: '',
       email: '',
+      photoURL: '',
+      phoneNumber: '',
       currency: 'USD',
       monthlySalary: 0,
       financialGoals: '',
@@ -60,29 +66,55 @@ export function ProfileForm() {
 
   useEffect(() => {
     if (userProfile) {
-      form.reset(userProfile);
+      form.reset({
+        ...userProfile,
+        photoURL: userProfile.photoURL || '',
+        phoneNumber: userProfile.phoneNumber || '',
+      });
     }
   }, [userProfile, form]);
 
-  function onSubmit(data: ProfileFormValues) {
+  async function onSubmit(data: ProfileFormValues) {
     if (!user) return;
     
-    const userProfileRef = doc(firestore, "users", user.uid);
-    setDocumentNonBlocking(userProfileRef, data, { merge: true });
+    try {
+        const userProfileRef = doc(firestore, "users", user.uid);
+        
+        // Use a non-blocking update for Firestore
+        setDocumentNonBlocking(userProfileRef, data, { merge: true });
 
-    toast({
-      title: "Profile Updated",
-      description: "Your financial profile has been saved successfully.",
-    })
+        // Update Firebase Auth profile as well (non-blocking)
+        updateProfile(user, {
+            displayName: data.name,
+            photoURL: data.photoURL,
+        }).catch(error => {
+            console.error("Error updating Firebase Auth profile:", error);
+            // Optionally, you could show a less intrusive error to the user
+        });
+
+        toast({
+        title: "Profile Updated",
+        description: "Your financial profile has been saved successfully.",
+        })
+    } catch (error) {
+        console.error("Error submitting profile:", error);
+        toast({
+            title: "Update Failed",
+            description: "There was an error updating your profile.",
+            variant: "destructive",
+        });
+    }
   }
 
   if (isLoading || !userProfile) {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Financial Profile</CardTitle>
+                <CardTitle>Your Profile</CardTitle>
+                <CardDescription>Manage your personal and financial information.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-8">
+                 <Skeleton className="h-24 w-24 rounded-full" />
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div className="space-y-2">
                         <Skeleton className="h-4 w-20" />
@@ -92,23 +124,7 @@ export function ProfileForm() {
                         <Skeleton className="h-4 w-20" />
                         <Skeleton className="h-10 w-full" />
                     </div>
-                     <div className="space-y-2">
-                        <Skeleton className="h-4 w-32" />
-                        <Skeleton className="h-10 w-full" />
-                    </div>
-                     <div className="space-y-2">
-                        <Skeleton className="h-4 w-24" />
-                        <Skeleton className="h-10 w-full" />
-                    </div>
-                </div>
-                <div className="space-y-2">
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-20 w-full" />
-                </div>
-                <div className="space-y-2">
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-10 w-full" />
-                </div>
+                 </div>
                 <Skeleton className="h-10 w-32" />
             </CardContent>
         </Card>
@@ -118,52 +134,79 @@ export function ProfileForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Financial Profile</CardTitle>
+        <CardTitle>Your Profile</CardTitle>
+        <CardDescription>Manage your personal and financial information.</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            <FormField
+              control={form.control}
+              name="photoURL"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Profile Picture</FormLabel>
+                  <div className="flex items-center gap-4">
+                    <Avatar className="h-20 w-20">
+                      <AvatarImage src={field.value || `https://avatar.vercel.sh/${userProfile.email}.png`} alt={userProfile.name} />
+                      <AvatarFallback>{userProfile.name?.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-grow space-y-2">
+                      <FormControl>
+                        <Input placeholder="https://example.com/image.png" {...field} />
+                      </FormControl>
+                      <FormDescription>Enter the URL of your profile picture.</FormDescription>
+                    </div>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Full Name</FormLabel>
-                    <FormControl>
-                        <Input placeholder="Your name" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Full Name</FormLabel>
+                        <FormControl>
+                            <Input placeholder="Your name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
                 />
                 <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Email</FormLabel>
-                    <FormControl>
-                        <Input type="email" placeholder="your.email@example.com" {...field} readOnly />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Email</FormLabel>
+                        <FormControl>
+                            <Input type="email" placeholder="your.email@example.com" {...field} readOnly />
+                        </FormControl>
+                         <FormDescription>
+                            Email cannot be changed.
+                        </FormDescription>
+                        <FormMessage />
+                        </FormItem>
+                    )}
                 />
                 <FormField
-                control={form.control}
-                name="monthlySalary"
-                render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Monthly Salary</FormLabel>
-                    <FormControl>
-                        <Input type="number" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                    </FormItem>
-                )}
+                    control={form.control}
+                    name="phoneNumber"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Phone Number</FormLabel>
+                        <FormControl>
+                            <Input type="tel" placeholder="(123) 456-7890" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
                 />
-                <FormField
+                 <FormField
                   control={form.control}
                   name="currency"
                   render={({ field }) => (
@@ -188,6 +231,21 @@ export function ProfileForm() {
                   )}
                 />
             </div>
+
+             <FormField
+                control={form.control}
+                name="monthlySalary"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Monthly Salary</FormLabel>
+                    <FormControl>
+                        <Input type="number" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+            
             <FormField
               control={form.control}
               name="financialGoals"
@@ -227,7 +285,9 @@ export function ProfileForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit">Update profile</Button>
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? 'Saving...' : 'Update Profile'}
+            </Button>
           </form>
         </Form>
       </CardContent>
