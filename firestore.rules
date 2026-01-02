@@ -4,31 +4,18 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return request.auth != null && request.auth.uid == userId;
     }
 
-    match /users/{userId} {
+    // Grant full access to a user's own document and all its subcollections
+    match /users/{userId}/{allPaths=**} {
       allow read, write: if isOwner(userId);
-
-      match /transactions/{transactionId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /budgets/{budgetId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /finkeepChats/{chatId} {
-        allow read, write: if isOwner(userId);
-      }
     }
     
     match /sessions/{sessionId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow get, update: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow get, update: if request.auth != null && resource.data.userId == request.auth.uid;
       allow delete: if false; 
     }
   }
