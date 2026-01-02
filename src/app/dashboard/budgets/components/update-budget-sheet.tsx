@@ -25,6 +25,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { AddExpenseSheet } from "./add-expense-sheet";
 
 const budgetFormSchema = z.object({
     allocated: z.coerce.number().positive("Allocated amount must be a positive number."),
@@ -123,9 +124,9 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem onSelect={() => handlePlaceholderClick('Add money')}>
-                            Add money
-                        </DropdownMenuItem>
+                        <AddExpenseSheet budget={budget}>
+                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Add Expense</DropdownMenuItem>
+                        </AddExpenseSheet>
                         <SheetTrigger asChild>
                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
                         </SheetTrigger>
