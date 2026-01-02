@@ -1,4 +1,3 @@
-
 'use client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Users } from 'lucide-react';
@@ -25,7 +24,7 @@ export default function AdminPage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                       <Link href="/dashboard/admin/users" className="text-sm font-medium text-primary hover:underline">
+                       <Link href="/admin/users" className="text-sm font-medium text-primary hover:underline">
                          View Users
                        </Link>
                     </CardContent>

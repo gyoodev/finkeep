@@ -1,4 +1,3 @@
-
 "use client"
 
 import { ColumnDef } from "@tanstack/react-table"
@@ -73,7 +72,7 @@ export const columns: ColumnDef<UserProfile>[] = [
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-                <Link href={`/dashboard/admin/users/${user.id}`}>View profile</Link>
+                <Link href={`/admin/users/${user.id}`}>View profile</Link>
             </DropdownMenuItem>
             <UserActions user={user} />
           </DropdownMenuContent>

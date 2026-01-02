@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -34,7 +33,7 @@ const navItems: NavItem[] = [
 ];
 
 const adminNavItems: NavItem[] = [
-    { href: '/dashboard/admin/users', label: 'Users', icon: Users },
+    { href: '/admin/users', label: 'Users', icon: Users },
 ]
 
 export function MainNav() {
@@ -42,9 +41,11 @@ export function MainNav() {
   const { isAdmin } = useAdmin();
 
   const isRouteActive = (href: string) => {
-    if (href === '/dashboard') {
+    // For dashboard, only activate if it's the exact path
+    if (href === '/dashboard' || href === '/admin') {
         return pathname === href;
     }
+    // For other routes, check if the pathname starts with the href
     return pathname.startsWith(href);
   }
 
@@ -65,14 +66,16 @@ export function MainNav() {
         </SidebarMenuItem>
       ))}
       {isAdmin && (
-        <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
+        <Accordion type="single" collapsible defaultValue={'item-1'} className="w-full">
             <AccordionItem value="item-1" className="border-none">
-                <AccordionTrigger className={cn(
-                    "flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-none ring-sidebar-ring transition-[width,height,padding] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50",
-                    "group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50",
-                    pathname.startsWith('/dashboard/admin') && "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
-                    "group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0"
-                )}>
+                <AccordionTrigger 
+                    className={cn(
+                        "flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-none ring-sidebar-ring transition-[width,height,padding] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50",
+                        "group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50",
+                        pathname.startsWith('/admin') && "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
+                        "group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0"
+                    )}
+                >
                      <div className="flex items-center gap-2">
                         <Shield />
                         <span className="group-data-[collapsible=icon]:hidden">Admin</span>
