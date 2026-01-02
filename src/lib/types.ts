@@ -1,3 +1,4 @@
+import { LucideIcon } from "lucide-react";
 
 export type User = {
   name: string;
@@ -36,7 +37,7 @@ export type Budget = {
   category: string;
   allocated: number;
   spent: number;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: LucideIcon;
   userId: string;
 };
 

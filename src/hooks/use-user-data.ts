@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useFirestore, useUser } from '@/firebase';
 import { doc, getDoc, getDocs, collection, query } from 'firebase/firestore';
 import type { UserProfile, Transaction, Budget } from '@/lib/types';
+import { getCategoryIcon } from '@/lib/data';
 
 export interface UserData {
   userProfile: UserProfile | null;
@@ -31,7 +32,7 @@ export function useUserData(): UseUserDataResult {
 
   useEffect(() => {
     if (isUserLoading || !user || !firestore) {
-        setIsLoading(isUserLoading);
+        setIsLoading(isUserLoading || !firestore);
         return;
     }
 
@@ -39,6 +40,9 @@ export function useUserData(): UseUserDataResult {
       setIsLoading(true);
       setError(null);
       try {
+        if (!firestore) {
+          throw new Error("Firestore is not initialized");
+        }
         // Fetch User Profile
         const userProfileRef = doc(firestore, 'users', user.uid);
         const userProfileSnap = await getDoc(userProfileRef);
@@ -52,7 +56,7 @@ export function useUserData(): UseUserDataResult {
         // Fetch Budgets
         const budgetsQuery = query(collection(firestore, 'users', user.uid, 'budgets'));
         const budgetsSnap = await getDocs(budgetsQuery);
-        const budgets = budgetsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Budget));
+        const budgets = budgetsSnap.docs.map(doc => ({ id: doc.id, ...doc.data(), icon: getCategoryIcon(doc.data().category) } as Budget));
 
         setData({ userProfile, transactions, budgets });
       } catch (e: any) {
