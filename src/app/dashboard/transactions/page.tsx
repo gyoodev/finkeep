@@ -3,7 +3,7 @@
 import { columns } from "./components/columns"
 import { DataTable } from "./components/data-table"
 import { useCollection, useUser, useMemoFirebase, useFirestore } from "@/firebase";
-import { collection, query, where, orderBy } from "firebase/firestore";
+import { collection, query, orderBy } from "firebase/firestore";
 import type { Transaction } from "@/lib/types";
 
 export default function TransactionsPage() {
