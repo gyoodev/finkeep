@@ -74,6 +74,31 @@
         "spent": { "type": "number" }
       },
       "required": ["userId", "category", "allocated", "spent"]
+    },
+    "FinKeepChat": {
+        "title": "FinKeepChat",
+        "type": "object",
+        "description": "Represents a chat session with the FinKeepBot.",
+        "properties": {
+            "id": { "type": "string" },
+            "userId": { "type": "string" },
+            "createdAt": { "type": "string", "format": "date-time" },
+            "messages": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": { "type": "string" },
+                        "text": { "type": "string" },
+                        "sender": { "type": "string", "enum": ["user", "bot"] },
+                        "timestamp": { "type": "string", "format": "date-time" },
+                        "options": { "type": "array", "items": { "type": "string" } }
+                    },
+                    "required": ["id", "text", "sender", "timestamp"]
+                }
+            }
+        },
+        "required": ["userId", "createdAt", "messages"]
     }
   },
   "auth": {
@@ -94,6 +119,10 @@
     "/users/{userId}/budgets/{budgetId}": {
       "schema": { "$ref": "#/entities/Budget" },
       "description": "Subcollection for a user's budgets."
+    },
+    "/users/{userId}/finkeepChats/{chatId}": {
+        "schema": { "$ref": "#/entities/FinKeepChat" },
+        "description": "Subcollection for a user's chat sessions with the bot."
     }
   }
 }

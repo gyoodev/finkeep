@@ -1,6 +1,6 @@
 'use client';
 
-import { Bot, Loader2, Send, User, X } from 'lucide-react';
+import { Bot, Loader2, Send, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -10,24 +10,29 @@ import {
   CardFooter,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { useState, useRef, useEffect } from 'react';
-import { useUser } from '@/firebase';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { useFirebase, useUser } from '@/firebase';
 import { finkeepBot } from '@/ai/flows/finkeep-bot-flow';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { MOCK_USER } from '@/lib/data';
 import { ScrollArea } from './ui/scroll-area';
+import { collection, query, orderBy, limit, getDocs, addDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import type { FinKeepChat } from '@/lib/types';
+import { doc } from 'firebase/firestore';
+
 
 interface Message {
   id: string;
   text: string;
   sender: 'user' | 'bot';
   options?: string[];
+  timestamp?: any;
 }
 
 const initialMessage: Message = {
     id: 'initial-1',
-    text: "Welcome to FinKeepBot! I'm here to help you with your finances. What would you like to do?",
+    text: "Hello! I'm FinKeepBot, your AI financial assistant. I can help you with budgeting, investment ideas, and summarizing your spending. What can I do for you today?",
     sender: 'bot',
     options: [
       'Summarize my spending',
@@ -39,19 +44,63 @@ const initialMessage: Message = {
 
 export function AssistantWidget() {
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([initialMessage]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const { user } = useUser();
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const { user: authUser } = useUser();
+  const [chatId, setChatId] = useState<string | null>(null);
 
-  const displayName = authUser?.displayName || MOCK_USER.name;
-  const displayImageUrl = authUser?.photoURL || MOCK_USER.imageUrl;
+  const { user, isUserLoading } = useUser();
+  const { firestore } = useFirebase();
+
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  
+  const displayName = user?.displayName || MOCK_USER.name;
+  const displayImageUrl = user?.photoURL || MOCK_USER.imageUrl;
+
+  const loadChatHistory = useCallback(async () => {
+    if (!user || !firestore) return;
+    
+    setIsLoading(true);
+    const chatsRef = collection(firestore, `users/${user.uid}/finkeepChats`);
+    const q = query(chatsRef, orderBy('createdAt', 'desc'), limit(1));
+
+    try {
+      const querySnapshot = await getDocs(q);
+      if (!querySnapshot.empty) {
+        const latestChatDoc = querySnapshot.docs[0];
+        const chatData = latestChatDoc.data() as FinKeepChat;
+        const oneDay = 24 * 60 * 60 * 1000;
+
+        if (chatData.createdAt && (new Date().getTime() - chatData.createdAt.toDate().getTime()) < oneDay) {
+          setMessages(chatData.messages);
+          setChatId(latestChatDoc.id);
+        } else {
+          // Start a new chat if the last one is too old
+          setMessages([initialMessage]);
+          setChatId(null);
+        }
+      } else {
+        // No chats found, start with the initial message
+        setMessages([initialMessage]);
+        setChatId(null);
+      }
+    } catch (error) {
+        console.error("Error loading chat history:", error);
+        setMessages([initialMessage]); // Fallback to initial message on error
+    } finally {
+        setIsLoading(false);
+    }
+  }, [user, firestore]);
+
+  useEffect(() => {
+    if (isOpen && user) {
+        loadChatHistory();
+    }
+  }, [isOpen, user, loadChatHistory]);
+
 
   useEffect(() => {
     if (scrollAreaRef.current) {
-        // A slight delay to allow the new message to render
         setTimeout(() => {
             if (scrollAreaRef.current) {
                 const viewport = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
@@ -66,27 +115,56 @@ export function AssistantWidget() {
   const handleSendMessage = async (e: React.FormEvent, messageText?: string) => {
     e.preventDefault();
     const currentInput = messageText || input;
-    if (!currentInput.trim() || !user) return;
+    if (!currentInput.trim() || !user || !firestore) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
       text: currentInput,
       sender: 'user',
+      timestamp: serverTimestamp(),
     };
-    setMessages((prev) => [...prev, userMessage]);
+    
+    // Optimistically update UI
+    const updatedMessages = [...messages, userMessage];
+    setMessages(updatedMessages);
     setInput('');
     setIsLoading(true);
 
     try {
+      let currentChatId = chatId;
+      // Create a new chat session if one doesn't exist
+      if (!currentChatId) {
+        const newChatRef = await addDoc(collection(firestore, `users/${user.uid}/finkeepChats`), {
+          userId: user.uid,
+          createdAt: serverTimestamp(),
+          messages: updatedMessages,
+        });
+        currentChatId = newChatRef.id;
+        setChatId(currentChatId);
+      } else {
+        // Update existing chat session
+        const chatDocRef = doc(firestore, `users/${user.uid}/finkeepChats`, currentChatId);
+        await updateDoc(chatDocRef, { messages: updatedMessages });
+      }
+
+      // Call the bot AI
       const result = await finkeepBot({ message: currentInput, userId: user.uid });
       const botMessage: Message = {
         id: (Date.now() + 1).toString(),
         text: result.response,
         sender: 'bot',
+        timestamp: serverTimestamp(),
       };
-      setMessages((prev) => [...prev, botMessage]);
+      
+      const finalMessages = [...updatedMessages, botMessage];
+      setMessages(finalMessages);
+
+      // Save bot's response to Firestore
+      const chatDocRef = doc(firestore, `users/${user.uid}/finkeepChats`, currentChatId);
+      await updateDoc(chatDocRef, { messages: finalMessages });
+
     } catch (error) {
-      console.error('Error calling finkeepBot:', error);
+      console.error('Error handling message:', error);
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         text: 'Sorry, I encountered an error. Please try again.',
@@ -99,7 +177,6 @@ export function AssistantWidget() {
   };
   
   const handleOptionClick = (option: string) => {
-    // We can fake a form event to reuse the handleSendMessage function
     const fakeEvent = { preventDefault: () => {} } as React.FormEvent;
     handleSendMessage(fakeEvent, option);
   };
@@ -116,12 +193,8 @@ export function AssistantWidget() {
         <Button
           size="icon"
           className="rounded-full w-14 h-14 shadow-lg"
-          onClick={() => {
-            setIsOpen(true);
-            if (messages.length === 0) {
-              setMessages([initialMessage]);
-            }
-          }}
+          onClick={() => setIsOpen(true)}
+          disabled={isUserLoading}
         >
           <Bot className="w-6 h-6" />
         </Button>

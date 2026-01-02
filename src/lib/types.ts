@@ -48,12 +48,17 @@ export type NavItem = {
   adminOnly?: boolean;
 };
 
+export type FinKeepChatMessage = {
+    id: string;
+    text: string;
+    sender: 'user' | 'bot';
+    timestamp: any; // Firestore ServerTimestamp
+    options?: string[];
+}
+
 export type FinKeepChat = {
   id: string;
   userId: string;
-  messages: {
-    text: string;
-    sender: 'user' | 'bot';
-    timestamp: any;
-  }[];
+  createdAt: any; // Firestore ServerTimestamp
+  messages: FinKeepChatMessage[];
 };
