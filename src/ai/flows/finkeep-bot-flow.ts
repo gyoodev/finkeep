@@ -79,15 +79,39 @@ const summarizeSpendingHabitsTool = ai.defineTool(
         description: 'Provides a summary of the user\'s spending habits for the current month.',
         inputSchema: z.object({
             monthlyIncome: z.number().describe("The user's total monthly income."),
-            totalExpenses: z.number().describe("The user's total expenses for the month."),
-            categoryExpenses: z.record(z.string(), z.number()).describe('A record of expenses by category (e.g., {"Food": 500, "Transport": 150}).'),
+            userId: z.string().describe("The user's ID to fetch transactions."),
         }),
         outputSchema: z.object({
             spendingSummary: z.string().describe('A concise summary of the user\'s spending habits.'),
         }),
     },
     async (input) => {
-        return await summarizeSpendingHabits(input);
+        const transactionsRef = db.collection(`users/${input.userId}/transactions`);
+        const now = new Date();
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+        
+        const snapshot = await transactionsRef.where('date', '>=', startOfMonth).get();
+        
+        const categoryExpenses: Record<string, number> = {};
+        let totalExpenses = 0;
+
+        snapshot.forEach(doc => {
+            const transaction = doc.data();
+            if (transaction.type === 'Expense') {
+                totalExpenses += transaction.amount;
+                if (categoryExpenses[transaction.category]) {
+                    categoryExpenses[transaction.category] += transaction.amount;
+                } else {
+                    categoryExpenses[transaction.category] = transaction.amount;
+                }
+            }
+        });
+
+        return await summarizeSpendingHabits({
+            monthlyIncome: input.monthlyIncome,
+            totalExpenses,
+            categoryExpenses,
+        });
     }
 );
 
@@ -121,7 +145,7 @@ const prompt = ai.definePrompt({
 
     Use the available tools to answer user questions about their finances, generate budget plans, suggest investments, and summarize spending habits.
     
-    If the user asks a question that requires their profile information, use the getUserProfile tool to retrieve it.
+    If the user asks a question that requires their profile information, use the getUserProfile tool to retrieve it. When using summarizeSpendingHabits, you must provide the 'userId' and 'monthlyIncome' from the user's profile.
     
     User message: {{message}}`,
 });
