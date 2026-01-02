@@ -8,8 +8,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { useFirebase, useUser, updateDocumentNonBlocking } from "@/firebase";
-import { doc } from "firebase/firestore";
+import { useFirebase, useUser } from "@/firebase";
+import { doc, writeBatch, collection } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import type { Budget } from "@/lib/types";
 
@@ -41,16 +41,25 @@ export function AddFundsSheet({ budget, children }: AddFundsSheetProps) {
     });
 
     async function onSubmit(data: AddFundsFormValues) {
-        if (!user) {
+        if (!user || !firestore) {
             toast({ title: "Error", description: "You must be logged in to add funds.", variant: "destructive" });
             return;
         }
 
         try {
+            const batch = writeBatch(firestore);
+
             const budgetRef = doc(firestore, "users", user.uid, "budgets", budget.id);
             const newSpent = (budget.spent || 0) + data.amount;
+            batch.update(budgetRef, { spent: newSpent });
 
-            updateDocumentNonBlocking(budgetRef, { spent: newSpent });
+            const fundHistoryRef = doc(collection(firestore, "users", user.uid, "budgets", budget.id, "fundHistory"));
+            batch.set(fundHistoryRef, {
+                amount: data.amount,
+                date: new Date().toISOString(),
+            });
+
+            await batch.commit();
 
             toast({
                 title: "Funds Added",
@@ -97,7 +106,7 @@ export function AddFundsSheet({ budget, children }: AddFundsSheetProps) {
                                                 key={amount}
                                                 type="button"
                                                 variant="outline"
-                                                onClick={() => form.setValue('amount', amount)}
+                                                onClick={() => form.setValue('amount', amount, { shouldValidate: true })}
                                             >
                                                 {amount}
                                             </Button>

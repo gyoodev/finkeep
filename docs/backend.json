@@ -76,6 +76,17 @@
       },
       "required": ["userId", "category", "allocated", "spent"]
     },
+    "FundHistory": {
+        "title": "FundHistory",
+        "type": "object",
+        "description": "Represents a single event of adding funds to a budget.",
+        "properties": {
+            "id": { "type": "string" },
+            "amount": { "type": "number" },
+            "date": { "type": "string", "format": "date-time" }
+        },
+        "required": ["amount", "date"]
+    },
     "FinKeepChat": {
         "title": "FinKeepChat",
         "type": "object",
@@ -134,6 +145,10 @@
     "/users/{userId}/budgets/{budgetId}": {
       "schema": { "$ref": "#/entities/Budget" },
       "description": "Subcollection for a user's budgets."
+    },
+    "/users/{userId}/budgets/{budgetId}/fundHistory/{fundHistoryId}": {
+        "schema": { "$ref": "#/entities/FundHistory" },
+        "description": "Subcollection for the history of funds added to a budget."
     },
     "/users/{userId}/finkeepChats/{chatId}": {
         "schema": { "$ref": "#/entities/FinKeepChat" },
