@@ -20,10 +20,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
-import { useDoc, useFirebase, useMemoFirebase, setDocumentNonBlocking, useUser } from "@/firebase"
+import { useDoc, useFirestore, useMemoFirebase, setDocumentNonBlocking, useUser } from "@/firebase"
 import { doc } from "firebase/firestore"
 import { useEffect } from "react"
-import { setDoc } from 'firebase/firestore';
 
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -38,12 +37,12 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>
 
 export function ProfileForm() {
   const { toast } = useToast()
-  const { firestore } = useFirebase();
+  const { firestore } = useFirestore();
   const { user } = useUser();
 
   const userProfileRef = useMemoFirebase(() => {
-    if (!user) return null;
-    return doc(firestore, `users/${user.uid}`);
+    if (!user || !firestore) return null;
+    return doc(firestore, "users", user.uid);
   }, [firestore, user]);
 
   const { data: userProfile, isLoading } = useDoc<ProfileFormValues>(userProfileRef);
@@ -67,21 +66,15 @@ export function ProfileForm() {
     }
   }, [userProfile, form]);
 
-  async function onSubmit(data: ProfileFormValues) {
+  function onSubmit(data: ProfileFormValues) {
     if (!userProfileRef) return;
-    try {
-        await setDoc(userProfileRef, data, { merge: true });
-        toast({
-          title: "Profile Updated",
-          description: "Your financial profile has been saved successfully.",
-        })
-    } catch (error) {
-        toast({
-            title: "Update Failed",
-            description: "Could not save your profile. Please try again.",
-            variant: "destructive",
-        })
-    }
+    
+    setDocumentNonBlocking(userProfileRef, data, { merge: true });
+
+    toast({
+      title: "Profile Updated",
+      description: "Your financial profile has been saved successfully.",
+    })
   }
 
   if (isLoading) {

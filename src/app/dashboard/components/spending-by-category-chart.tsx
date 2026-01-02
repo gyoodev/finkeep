@@ -47,7 +47,7 @@ export function SpendingByCategoryChart() {
   const transactionsQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
     return query(
-      collection(firestore, `users/${user.uid}/transactions`),
+      collection(firestore, "users", user.uid, "transactions"),
       where("type", "==", "Expense"),
       where("date", ">=", startOfMonth)
     );

@@ -61,7 +61,7 @@ export function AddTransactionSheet() {
         };
 
         try {
-            const transactionsRef = collection(firestore, `users/${user.uid}/transactions`);
+            const transactionsRef = collection(firestore, "users", user.uid, "transactions");
             await addDoc(transactionsRef, transactionData);
 
             toast({

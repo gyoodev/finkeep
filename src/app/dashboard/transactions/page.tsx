@@ -8,12 +8,12 @@ import type { Transaction } from "@/lib/types";
 
 export default function TransactionsPage() {
   const { user } = useUser();
-  const { firestore } = useFirestore();
+  const firestore = useFirestore();
 
   const transactionsQuery = useMemoFirebase(() => {
-    if (!user) return null;
+    if (!user || !firestore) return null;
     return query(
-      collection(firestore, `users/${user.uid}/transactions`),
+      collection(firestore, "users", user.uid, "transactions"),
       orderBy("date", "desc")
     );
   }, [firestore, user]);

@@ -12,9 +12,9 @@ export default function BudgetsPage() {
   const { firestore } = useFirestore();
 
   const budgetsQuery = useMemoFirebase(() => {
-    if (!user) return null;
+    if (!user || !firestore) return null;
     return query(
-      collection(firestore, `users/${user.uid}/budgets`)
+      collection(firestore, "users", user.uid, "budgets")
     );
   }, [firestore, user]);
 
