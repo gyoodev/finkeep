@@ -3,31 +3,82 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    /* ===============================
+       Helper functions
+    =============================== */
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
     function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+      return isSignedIn() && request.auth.uid == userId;
     }
 
     function isAdmin() {
-      return request.auth != null &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid))
+          .data.isAdmin == true;
     }
+
+    /* ===============================
+       Users (SINGLE USER DOC MODEL)
+       /users/{auth.uid}
+    =============================== */
 
     match /users/{userId} {
 
       // User document
       allow get, create, update: if isOwner(userId) || isAdmin();
       allow delete: if isOwner(userId);
-      allow list: if isAdmin();
+      allow list: if isAdmin(); // optional admin panel
 
-      // COLLECTION LEVEL (for list)
+      /* ===============================
+         SUBCOLLECTIONS (collection level)
+         Needed for `list`
+      =============================== */
+
       match /{subcollection} {
         allow list: if isOwner(userId);
       }
 
-      // DOCUMENT LEVEL
+      /* ===============================
+         SUBCOLLECTION DOCUMENTS
+         transactions, budgets, incomes, etc.
+      =============================== */
+
       match /{subcollection}/{docId} {
         allow read, write: if isOwner(userId);
       }
+    }
+
+    /* ===============================
+       OPTIONAL: GLOBAL ADMIN COLLECTIONS
+       (payments, subscriptions, logs)
+    =============================== */
+
+    match /payments/{paymentId} {
+      allow get: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow list, create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow get: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow list, create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    /* ===============================
+       APP SETTINGS
+    =============================== */
+
+    match /app_settings/{docId} {
+      allow get: if true;
+      allow update: if isAdmin();
+      allow create, delete, list: if false;
     }
   }
 }
