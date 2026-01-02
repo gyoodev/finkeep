@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { MoreVertical, Trash2 } from "lucide-react";
+import { MoreVertical } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -41,7 +41,6 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
     const { user } = useUser();
     const { toast } = useToast();
     const [isSheetOpen, setIsSheetOpen] = useState(false);
-    const [isAlertOpen, setIsAlertOpen] = useState(false);
 
     const form = useForm<BudgetFormValues>({
         resolver: zodResolver(budgetFormSchema),
@@ -96,7 +95,6 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
                 description: `The budget for ${budget.category} has been deleted.`,
                 variant: "destructive"
             });
-            setIsAlertOpen(false);
         } catch (error) {
             console.error("Failed to delete budget:", error);
             toast({
