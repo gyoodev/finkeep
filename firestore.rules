@@ -17,6 +17,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
+      // Note: This requires the user document to exist to check the isAdmin flag.
       return isSignedIn() &&
         get(/databases/$(database)/documents/users/$(request.auth.uid))
           .data.isAdmin == true;
@@ -27,10 +28,8 @@ service cloud.firestore {
     =============================== */
 
     match /users/{userId} {
-
       // A user can read, create, and update their own profile document.
-      // An admin can also view any user's profile.
-      allow get, create, update: if isOwner(userId) || isAdmin();
+      allow get, create, update: if isOwner(userId);
       
       // A user can only delete their own account.
       allow delete: if isOwner(userId);
@@ -38,17 +37,11 @@ service cloud.firestore {
       // Only admins should be able to list all users (e.g., for an admin panel).
       allow list: if isAdmin();
       
-      // Rule for all subcollections under a user document.
-      // It allows the owner of the user document to perform any action on documents within those subcollections.
-      match /{subcollection}/{docId} {
+      // This single rule grants the user full read/write access to all of their own subcollections.
+      // This covers transactions, budgets, finkeepChats, etc.
+      match /{allSubcollections=**} {
         allow read, write: if isOwner(userId);
       }
-      
-      // Rule for querying subcollections (list operations).
-      // It allows the owner to list documents within their own subcollections.
-      match /transactions { allow list: if isOwner(userId); }
-      match /budgets { allow list: if isOwner(userId); }
-      match /finkeepChats { allow list: if isOwner(userId); }
     }
 
     /* ===============================
