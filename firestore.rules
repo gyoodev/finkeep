@@ -34,21 +34,23 @@ service cloud.firestore {
       allow list: if isAdmin(); // optional admin panel
 
       /* ===============================
-         SUBCOLLECTIONS (collection level)
-         Needed for `list`
+         SPECIFIC SUBCOLLECTION RULES
       =============================== */
 
-      match /{subcollection} {
+      // Rules for the 'transactions' subcollection
+      match /transactions/{transactionId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /transactions {
         allow list: if isOwner(userId);
       }
 
-      /* ===============================
-         SUBCOLLECTION DOCUMENTS
-         transactions, budgets, incomes, etc.
-      =============================== */
-
-      match /{subcollection}/{docId} {
+      // Rules for the 'budgets' subcollection
+      match /budgets/{budgetId} {
         allow read, write: if isOwner(userId);
+      }
+      match /budgets {
+        allow list: if isOwner(userId);
       }
     }
 
