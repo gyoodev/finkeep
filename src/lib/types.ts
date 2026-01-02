@@ -42,6 +42,12 @@ export type Budget = {
   isCompleted?: boolean;
 };
 
+export type FundHistory = {
+    id: string;
+    amount: number;
+    date: string;
+}
+
 export type NavItem = {
   href: string;
   label: string;
