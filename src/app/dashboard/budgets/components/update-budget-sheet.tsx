@@ -23,7 +23,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+} from "@/components/ui/alert-dialog";
+import { AddFundsSheet } from "./add-funds-sheet";
 
 const budgetFormSchema = z.object({
     allocated: z.coerce.number().positive("Allocated amount must be a positive number."),
@@ -103,13 +104,14 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
             });
         }
     }
-
+    
     const handlePlaceholderClick = (feature: string) => {
         toast({
             title: "Coming Soon!",
             description: `The "${feature}" functionality is not yet implemented.`,
         })
     }
+
 
     return (
         <>
@@ -122,9 +124,9 @@ export function UpdateBudgetSheet({ budget }: UpdateBudgetSheetProps) {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <SheetTrigger asChild>
-                           <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Add Funds</DropdownMenuItem>
-                        </SheetTrigger>
+                        <AddFundsSheet budget={budget}>
+                             <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Add Funds</DropdownMenuItem>
+                        </AddFundsSheet>
                         <SheetTrigger asChild>
                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>Edit</DropdownMenuItem>
                         </SheetTrigger>
