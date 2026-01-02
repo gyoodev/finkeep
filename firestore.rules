@@ -16,35 +16,18 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    function isAdmin() {
-      return isAuthenticated()
-        && get(/databases/$(database)/documents/users/$(request.auth.uid))
-          .data.isAdmin == true;
+    // =========================
+    // Users collection & Subcollections
+    // =========================
+
+    match /users/{userId}/{allPaths=**} {
+      // Allow user full access to their own document and all subcollections
+      allow read, write: if isOwner(userId);
     }
-
-    // =========================
-    // Users collection
-    // =========================
-
+    
+    // Allow admins to access any user's data
     match /users/{userId} {
-
-      // 👤 User → own profile
-      // 👑 Admin → all users
-      allow get, update: if isOwner(userId) || isAdmin();
-
-      // 🔐 Create only own user doc
-      allow create: if isOwner(userId);
-
-      // ❌ Delete only admin (по-сигурно)
-      allow delete: if isAdmin();
-
-      // ---------- Subcollections ----------
-      match /{subcollection}/{docId} {
-
-        // 👤 User → only own data
-        // 👑 Admin → all data
-        allow read, write: if isOwner(userId) || isAdmin();
-      }
+        allow read, write: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
     // =========================
@@ -52,14 +35,9 @@ service cloud.firestore {
     // =========================
 
     match /sessions/{sessionId} {
-
-      allow create: if isAuthenticated()
-        && request.resource.data.userId == request.auth.uid;
-
-      allow get, update: if isAuthenticated()
-        && resource.data.userId == request.auth.uid;
-
-      allow delete: if isAdmin();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow get, update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow delete: if get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
   }
 }
