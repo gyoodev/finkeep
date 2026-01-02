@@ -141,7 +141,7 @@ const prompt = ai.definePrompt({
     input: {schema: FinkeepBotInputSchema},
     output: {schema: FinkeepBotOutputSchema},
     tools: [generateBudgetPlanTool, getInvestmentSuggestionsTool, summarizeSpendingHabitsTool, getUserProfileTool],
-    prompt: `You are FinKeepBot, an AI financial assistant. Your goal is to provide smart financial advice and help users manage their finances.
+    prompt: `You are FinKeep Assistant, an AI financial assistant. Your goal is to provide smart financial advice and help users manage their finances.
 
     Use the available tools to answer user questions about their finances, generate budget plans, suggest investments, and summarize spending habits.
     

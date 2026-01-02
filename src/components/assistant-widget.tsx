@@ -32,7 +32,7 @@ interface Message {
 
 const initialMessage: Message = {
     id: 'initial-1',
-    text: "Hello! I'm FinKeepBot, your AI financial assistant. I can help you with budgeting, investment ideas, and summarizing your spending. What can I do for you today?",
+    text: "Hello! I'm FinKeep Assistant, your AI financial assistant. I can help you with budgeting, investment ideas, and summarizing your spending. What can I do for you today?",
     sender: 'bot',
     options: [
       'Summarize my spending',
@@ -212,7 +212,7 @@ export function AssistantWidget() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div className="flex items-center gap-3">
               <Bot className="w-6 h-6" />
-              <CardTitle className="text-lg">FinKeepBot Assistant</CardTitle>
+              <CardTitle className="text-lg">FinKeep Assistant</CardTitle>
             </div>
             <Button
               variant="ghost"
@@ -292,7 +292,7 @@ export function AssistantWidget() {
               <Input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask FinKeepBot..."
+                placeholder="Ask FinKeep..."
                 disabled={isLoading}
               />
               <Button type="submit" size="icon" disabled={isLoading || !input.trim()}>

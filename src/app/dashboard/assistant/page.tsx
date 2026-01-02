@@ -6,7 +6,7 @@ export default function AssistantPage() {
   return (
     <div className="space-y-6">
         <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">FinKeepBot</h1>
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">FinKeep Assistant</h1>
             <p className="text-muted-foreground">
                 Your AI-powered financial assistant for smart advice.
             </p>
