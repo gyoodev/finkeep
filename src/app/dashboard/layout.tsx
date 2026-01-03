@@ -93,9 +93,6 @@ export default function DashboardLayout({
             <MainNav />
         </SidebarContent>
         <Separator />
-        <SidebarFooter className="p-4 flex-row items-center">
-            {isClient && <UserNav />}
-        </SidebarFooter>
       </Sidebar>
        <AssetPriceProvider>
         <DataProvider>
