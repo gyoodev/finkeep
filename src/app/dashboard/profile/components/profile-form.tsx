@@ -28,7 +28,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
-import { useAuth, useFirestore, setDocumentNonBlocking, useUser } from "@/firebase"
+import { useFirestore, setDocumentNonBlocking, useUser } from "@/firebase"
 import { doc } from "firebase/firestore"
 import { updateProfile } from "firebase/auth"
 import { useEffect } from "react"
@@ -78,7 +78,6 @@ export function ProfileForm() {
   const { toast } = useToast()
   const { firestore } = useFirestore();
   const { user, isUserLoading } = useUser();
-  const auth = useAuth();
   const { userData, isLoading } = useData();
   const userProfile = userData.userProfile;
   const [openCombobox, setOpenCombobox] = useState(false)
@@ -110,8 +109,8 @@ export function ProfileForm() {
   }, [userProfile, form]);
 
   async function onSubmit(data: ProfileFormValues) {
-    const currentUser = auth.currentUser;
-    if (!currentUser || !firestore) {
+    if (!user || !firestore) {
+      // This is a safeguard, the button should be disabled if this is the case.
       toast({
         title: "Update Failed",
         description: "Connection not ready. Please try again.",
@@ -121,7 +120,7 @@ export function ProfileForm() {
     };
     
     try {
-        const userProfileRef = doc(firestore, "users", currentUser.uid);
+        const userProfileRef = doc(firestore, "users", user.uid);
         
         const updateData: Partial<UserProfile> = { ...data };
 
@@ -130,15 +129,15 @@ export function ProfileForm() {
 
         // Update Firebase Auth profile as well (non-blocking)
         const authUpdateData: { displayName?: string; photoURL?: string } = {};
-        if (data.name && currentUser.displayName !== data.name) {
+        if (data.name && user.displayName !== data.name) {
             authUpdateData.displayName = data.name;
         }
-        if (data.photoURL !== undefined && currentUser.photoURL !== data.photoURL) {
+        if (data.photoURL !== undefined && user.photoURL !== data.photoURL) {
             authUpdateData.photoURL = data.photoURL;
         }
 
         if (Object.keys(authUpdateData).length > 0) {
-              updateProfile(currentUser, authUpdateData).catch(error => {
+              updateProfile(user, authUpdateData).catch(error => {
                 console.error("Error updating Firebase Auth profile:", error);
             });
         }
