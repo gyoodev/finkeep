@@ -1,5 +1,6 @@
 'use client';
-import { useActionState, useFormStatus } from 'react';
+import { useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { handleGetInvestmentSuggestions } from '../actions';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';

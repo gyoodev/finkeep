@@ -1,5 +1,6 @@
 'use client';
-import { useActionState, useFormStatus } from 'react';
+import { useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { handleSummarizeSpending } from '../actions';
 import { Button } from '@/components/ui/button';
 import { AssistantCard } from './assistant-card';
