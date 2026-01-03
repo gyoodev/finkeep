@@ -7,7 +7,6 @@ import {
   Sidebar,
   SidebarHeader,
   SidebarContent,
-  SidebarFooter,
   SidebarTrigger,
   SidebarInset,
 } from '@/components/ui/sidebar';
@@ -70,23 +69,14 @@ export default function AdminLayout({
         <SidebarContent>
           <MainNav />
         </SidebarContent>
-        <Separator />
-        <SidebarFooter className="p-4 flex-row items-center">
-          <div className="flex items-center gap-3">
-            {isClient && <UserNav />}
-            <div className="flex flex-col group-data-[collapsible=icon]:hidden">
-              <p className="text-sm font-medium leading-none">{displayName}</p>
-              <p className="text-xs leading-none text-muted-foreground">
-                {displayEmail}
-              </p>
-            </div>
-          </div>
-        </SidebarFooter>
       </Sidebar>
       <SidebarInset>
         <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
           <SidebarTrigger className="md:hidden" />
-          <div className="font-semibold">Admin Panel</div>
+          <div className="flex items-center justify-between w-full">
+            <div className="font-semibold">Admin Panel</div>
+            {isClient && <UserNav />}
+          </div>
         </header>
         <main className="flex-1 p-4 sm:p-6">{children}</main>
         <AssistantWidget />
