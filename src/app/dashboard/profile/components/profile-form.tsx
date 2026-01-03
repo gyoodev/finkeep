@@ -123,11 +123,6 @@ export function ProfileForm() {
         
         const updateData: Partial<UserProfile> = { ...data };
 
-        if (!updateData.phoneNumber) {
-            delete updateData.phoneNumber;
-            delete updateData.phoneCountryCode;
-        }
-
         // Use a non-blocking update for Firestore
         setDocumentNonBlocking(userProfileRef, updateData, { merge: true });
 
@@ -416,7 +411,7 @@ export function ProfileForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={form.formState.isSubmitting || !user || !firestore || !userProfile}>
+            <Button type="submit" disabled={form.formState.isSubmitting || !user || !firestore}>
               {form.formState.isSubmitting ? 'Saving...' : 'Update Profile'}
             </Button>
           </form>
