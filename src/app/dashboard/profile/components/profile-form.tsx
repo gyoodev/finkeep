@@ -273,7 +273,7 @@ export function ProfileForm() {
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select your risk tolerance" />
-                      </Triggertrigger>
+                      </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       <SelectItem value="Low">Low</SelectItem>
