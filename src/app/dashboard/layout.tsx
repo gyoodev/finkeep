@@ -75,28 +75,41 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <div className="flex-1">
-        <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
-          <div className="flex items-center gap-2">
+      <Sidebar variant="inset" collapsible="icon">
+        <SidebarHeader className="items-center justify-center p-4">
+          <div className="flex items-center gap-2 group-data-[collapsible=icon]:hidden">
             <Logo />
             <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
           </div>
-          <div className="flex items-center gap-4">
-            {isClient && !isUserLoading && !isAdminLoading && isAdmin && (
-              <Button asChild variant="outline" size="sm">
-                <Link href="/admin">
-                  <Shield className="mr-2 h-4 w-4" />
-                  Admin Panel
-                </Link>
-              </Button>
-            )}
+          <div className="hidden items-center gap-2 group-data-[collapsible=icon]:flex">
+            <Logo />
+          </div>
+        </SidebarHeader>
+        <Separator />
+        <SidebarContent>
+          <MainNav />
+        </SidebarContent>
+      </Sidebar>
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
+          <SidebarTrigger className="md:hidden" />
+          <div className="flex items-center justify-between w-full">
+            <div className="flex items-center gap-4">
+              {isClient && !isUserLoading && !isAdminLoading && isAdmin && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/admin">
+                    <Shield className="mr-2 h-4 w-4" />
+                    Admin Panel
+                  </Link>
+                </Button>
+              )}
+            </div>
             {isClient && <UserNav />}
-            <SidebarTrigger />
           </div>
         </header>
         <main className="flex-1 p-4 sm:p-6">{children}</main>
-      </div>
-      <AssistantWidget />
+        <AssistantWidget />
+      </SidebarInset>
     </>
   );
 }
@@ -109,19 +122,6 @@ export default function DashboardLayout({
 }) {
   return (
     <SidebarProvider>
-      <Sidebar side="right" collapsible="offcanvas">
-        <SidebarHeader className="items-center justify-center p-4">
-            <div className="flex items-center gap-2">
-                <Logo />
-                <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
-            </div>
-        </SidebarHeader>
-        <Separator />
-        <SidebarContent>
-            <MainNav />
-        </SidebarContent>
-        <Separator />
-      </Sidebar>
        <AssetPriceProvider>
         <DataProvider>
           <DashboardLayoutContent>{children}</DashboardLayoutContent>
