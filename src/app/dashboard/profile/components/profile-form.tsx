@@ -28,7 +28,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
-import { useFirestore, setDocumentNonBlocking, useUser } from "@/firebase"
+import { useAuth, useFirestore, setDocumentNonBlocking, useUser } from "@/firebase"
 import { doc } from "firebase/firestore"
 import { updateProfile } from "firebase/auth"
 import { useEffect } from "react"
@@ -77,7 +77,8 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>
 export function ProfileForm() {
   const { toast } = useToast()
   const { firestore } = useFirestore();
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
   const { userData, isLoading } = useData();
   const userProfile = userData.userProfile;
   const [openCombobox, setOpenCombobox] = useState(false)
@@ -109,7 +110,8 @@ export function ProfileForm() {
   }, [userProfile, form]);
 
   async function onSubmit(data: ProfileFormValues) {
-    if (!user || !firestore) {
+    const currentUser = auth.currentUser;
+    if (!currentUser || !firestore) {
       toast({
         title: "Update Failed",
         description: "Connection not ready. Please try again.",
@@ -119,7 +121,7 @@ export function ProfileForm() {
     };
     
     try {
-        const userProfileRef = doc(firestore, "users", user.uid);
+        const userProfileRef = doc(firestore, "users", currentUser.uid);
         
         const updateData: Partial<UserProfile> = { ...data };
 
@@ -127,20 +129,18 @@ export function ProfileForm() {
         setDocumentNonBlocking(userProfileRef, updateData, { merge: true });
 
         // Update Firebase Auth profile as well (non-blocking)
-        if (user) {
-            const authUpdateData: { displayName?: string; photoURL?: string } = {};
-            if (data.name && user.displayName !== data.name) {
-                authUpdateData.displayName = data.name;
-            }
-            if (data.photoURL !== undefined && user.photoURL !== data.photoURL) {
-                authUpdateData.photoURL = data.photoURL;
-            }
+        const authUpdateData: { displayName?: string; photoURL?: string } = {};
+        if (data.name && currentUser.displayName !== data.name) {
+            authUpdateData.displayName = data.name;
+        }
+        if (data.photoURL !== undefined && currentUser.photoURL !== data.photoURL) {
+            authUpdateData.photoURL = data.photoURL;
+        }
 
-            if (Object.keys(authUpdateData).length > 0) {
-                 updateProfile(user, authUpdateData).catch(error => {
-                    console.error("Error updating Firebase Auth profile:", error);
-                });
-            }
+        if (Object.keys(authUpdateData).length > 0) {
+              updateProfile(currentUser, authUpdateData).catch(error => {
+                console.error("Error updating Firebase Auth profile:", error);
+            });
         }
 
 
@@ -168,7 +168,7 @@ export function ProfileForm() {
     }
   }
 
-  if (isLoading && !userProfile) {
+  if (isLoading || isUserLoading) {
     return (
         <Card>
             <CardHeader>
@@ -415,7 +415,7 @@ export function ProfileForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={isLoading || form.formState.isSubmitting}>
+            <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? 'Saving...' : 'Update Profile'}
             </Button>
           </form>
