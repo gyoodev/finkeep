@@ -96,7 +96,14 @@ export function ProfileForm() {
   }, [userProfile, form]);
 
   async function onSubmit(data: ProfileFormValues) {
-    if (!user) return;
+    if (!user || !firestore) {
+      toast({
+        title: "Update Failed",
+        description: "Connection not ready. Please try again.",
+        variant: "destructive",
+      });
+      return;
+    };
     
     try {
         const userProfileRef = doc(firestore, "users", user.uid);
@@ -111,13 +118,16 @@ export function ProfileForm() {
         setDocumentNonBlocking(userProfileRef, updateData, { merge: true });
 
         // Update Firebase Auth profile as well (non-blocking)
-        updateProfile(user, {
-            displayName: data.name,
-            photoURL: data.photoURL,
-        }).catch(error => {
-            console.error("Error updating Firebase Auth profile:", error);
-            // Optionally, you could show a less intrusive error to the user
-        });
+        if (user) {
+            updateProfile(user, {
+                displayName: data.name,
+                photoURL: data.photoURL,
+            }).catch(error => {
+                console.error("Error updating Firebase Auth profile:", error);
+                // Optionally, you could show a less intrusive error to the user
+            });
+        }
+
 
         toast({
         title: "Profile Updated",
