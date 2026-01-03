@@ -17,7 +17,7 @@ export default function InvestmentsPage() {
        <div>
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Investments</h1>
         <p className="text-muted-foreground">
-          Track your stocks, crypto, and metal investments. Current prices are updated every 15 seconds.
+          Track your stocks, crypto, and metal investments. Current prices are updated every minute.
         </p>
       </div>
       <DataTable columns={columns} data={investments ?? []} isLoading={isLoading} />

@@ -17,7 +17,7 @@ interface AssetPriceContextValue {
 
 const AssetPriceContext = createContext<AssetPriceContextValue | undefined>(undefined);
 
-const UPDATE_INTERVAL = 15000; // 15 seconds
+const UPDATE_INTERVAL = 60000; // 1 minute
 
 export function AssetPriceProvider({ children }: { children: ReactNode }) {
   const firestore = useFirestore();
