@@ -86,7 +86,7 @@ export default function LandingPage() {
                             <Bot className="w-6 h-6 text-primary" />
                         </div>
                         <h3 className="text-xl font-bold mb-2">AI-Powered Assistant</h3>
-                        <p className="text-muted-foreground">Get personalized financial advice, budget plans, and spending summaries from FinKeepBot.</p>
+                        <p className="text-muted-foreground">Get personalized financial advice, budget plans, and spending summaries from FinKeep Assistant.</p>
                     </div>
                      <div className="flex flex-col p-6 bg-card rounded-2xl shadow-sm">
                         <div className="p-3 bg-primary/10 rounded-full w-fit mb-4">
