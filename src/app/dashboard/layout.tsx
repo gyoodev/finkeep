@@ -2,15 +2,9 @@
 import { MainNav } from '@/components/main-nav';
 import { UserNav } from '@/components/user-nav';
 import { Logo } from '@/components/logo';
-import {
-  SidebarProvider,
-  Sidebar,
-  SidebarHeader,
-  SidebarContent,
-  SidebarFooter,
-  SidebarTrigger,
-  SidebarInset,
-} from '@/components/ui/sidebar';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Button } from '@/components/ui/button';
+import { Menu, Shield } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { useFirebase, useUser, setDocumentNonBlocking } from '@/firebase';
 import { AssistantWidget } from '@/components/assistant-widget';
@@ -19,15 +13,14 @@ import { doc, serverTimestamp, getDoc } from 'firebase/firestore';
 import { DataProvider } from '@/context/data-context';
 import { AssetPriceProvider } from '@/context/asset-price-context';
 import { useAdmin } from '@/hooks/use-admin';
-import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { Shield } from 'lucide-react';
 
 function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const { firestore } = useFirebase();
   const [isClient, setIsClient] = useState(false);
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
 
   useEffect(() => {
     setIsClient(true);
@@ -74,43 +67,54 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   }, [user, isUserLoading, firestore]);
 
   return (
-    <>
-      <Sidebar variant="inset" collapsible="icon">
-        <SidebarHeader className="items-center justify-center p-4">
-          <div className="flex items-center gap-2 group-data-[collapsible=icon]:hidden">
-            <Logo />
-            <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
-          </div>
-          <div className="hidden items-center gap-2 group-data-[collapsible=icon]:flex">
-            <Logo />
-          </div>
-        </SidebarHeader>
-        <Separator />
-        <SidebarContent>
-          <MainNav />
-        </SidebarContent>
-      </Sidebar>
-      <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
-          <SidebarTrigger className="md:hidden" />
-          <div className="flex items-center justify-between w-full">
-            <div className="flex items-center gap-4">
-              {isClient && !isUserLoading && !isAdminLoading && isAdmin && (
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/admin">
-                    <Shield className="mr-2 h-4 w-4" />
-                    Admin Panel
-                  </Link>
+    <div className="flex min-h-screen w-full flex-col">
+      <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
+        <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
+            <SheetTrigger asChild>
+                <Button variant="outline" size="icon" className="shrink-0 md:hidden">
+                    <Menu className="h-5 w-5" />
+                    <span className="sr-only">Toggle navigation menu</span>
                 </Button>
-              )}
-            </div>
+            </SheetTrigger>
+            <SheetContent side="left" className="flex flex-col">
+                 <div className="flex h-14 items-center border-b px-4 lg:h-16 lg:px-6">
+                    <Link href="/" className="flex items-center gap-2 font-semibold">
+                    <Logo />
+                    <span className="font-bold">FinKeep</span>
+                    </Link>
+                </div>
+                <div onClick={() => setIsSheetOpen(false)}>
+                    <MainNav />
+                </div>
+            </SheetContent>
+        </Sheet>
+
+        <div className="flex items-center justify-end w-full gap-4">
+            {isClient && !isUserLoading && !isAdminLoading && isAdmin && (
+            <Button asChild variant="outline" size="sm">
+                <Link href="/admin">
+                <Shield className="mr-2 h-4 w-4" />
+                Admin Panel
+                </Link>
+            </Button>
+            )}
             {isClient && <UserNav />}
-          </div>
-        </header>
+        </div>
+      </header>
+      <div className="flex flex-1">
+        <aside className="hidden border-r bg-muted/40 md:flex md:flex-col md:w-64">
+             <div className="flex h-14 items-center border-b px-4 lg:h-16 lg:px-6">
+                <Link href="/" className="flex items-center gap-2 font-semibold">
+                <Logo />
+                <span className="font-bold">FinKeep</span>
+                </Link>
+            </div>
+          <MainNav />
+        </aside>
         <main className="flex-1 p-4 sm:p-6">{children}</main>
-        <AssistantWidget />
-      </SidebarInset>
-    </>
+      </div>
+      <AssistantWidget />
+    </div>
   );
 }
 
@@ -121,12 +125,10 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <SidebarProvider>
-       <AssetPriceProvider>
+    <AssetPriceProvider>
         <DataProvider>
           <DashboardLayoutContent>{children}</DashboardLayoutContent>
         </DataProvider>
-      </AssetPriceProvider>
-    </SidebarProvider>
+    </AssetPriceProvider>
   );
 }

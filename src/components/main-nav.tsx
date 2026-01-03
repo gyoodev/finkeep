@@ -1,16 +1,7 @@
-
 'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarGroupContent,
-} from '@/components/ui/sidebar';
 import {
   LayoutGrid,
   ArrowRightLeft,
@@ -21,6 +12,8 @@ import {
 } from 'lucide-react';
 import type { NavItem } from '@/lib/types';
 import { useAdmin } from '@/hooks/use-admin';
+import { cn } from '@/lib/utils';
+
 
 const navItems: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
@@ -39,51 +32,41 @@ export function MainNav() {
   const { isAdmin } = useAdmin();
 
   const isRouteActive = (href: string) => {
-    // For dashboard, only activate if it's the exact path
     if (href === '/dashboard' || href === '/admin') {
         return pathname === href;
     }
-    // For other routes, check if the pathname starts with the href
     return pathname.startsWith(href);
   }
 
+  const renderNavItems = (items: NavItem[]) => (
+    items.map((item) => (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={cn(
+            "flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary",
+            isRouteActive(item.href) && "bg-muted text-primary"
+        )}
+      >
+        <item.icon className="h-4 w-4" />
+        {item.label}
+      </Link>
+    ))
+  );
+
   return (
-    <SidebarMenu>
-      {navItems.map((item) => (
-        <SidebarMenuItem key={item.href}>
-          <SidebarMenuButton
-            asChild
-            isActive={isRouteActive(item.href)}
-            tooltip={item.label}
-          >
-            <Link href={item.href}>
-              <item.icon />
-              <span>{item.label}</span>
-            </Link>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ))}
-      {isAdmin && (
-        <SidebarGroup>
-          <SidebarGroupLabel>Admin</SidebarGroupLabel>
-          <SidebarGroupContent>
-            {adminNavItems.map((item) => (
-              <SidebarMenuItem key={item.href}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={isRouteActive(item.href)}
-                  tooltip={item.label}
-                >
-                  <Link href={item.href}>
-                    <item.icon />
-                    <span>{item.label}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          </SidebarGroupContent>
-        </SidebarGroup>
-      )}
-    </SidebarMenu>
+    <nav className="grid items-start px-2 text-sm font-medium lg:px-4 gap-2 py-4">
+        <div className="flex flex-col gap-2">
+            <h3 className="px-3 text-xs font-semibold text-muted-foreground/70 uppercase tracking-wider">Dashboard</h3>
+            {renderNavItems(navItems)}
+        </div>
+        
+        {isAdmin && (
+            <div className="flex flex-col gap-2 mt-4">
+                 <h3 className="px-3 text-xs font-semibold text-muted-foreground/70 uppercase tracking-wider">Admin</h3>
+                {renderNavItems(adminNavItems)}
+            </div>
+        )}
+    </nav>
   );
 }
