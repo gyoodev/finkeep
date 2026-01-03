@@ -15,9 +15,11 @@ import {
 import { MOCK_USER } from '@/lib/data';
 import Link from 'next/link';
 import { useUser } from '@/firebase';
+import { useAdmin } from '@/hooks/use-admin';
 
 export function UserNav() {
   const { user } = useUser();
+  const { isAdmin } = useAdmin();
   
   const displayName = user?.displayName || MOCK_USER.name;
   const displayEmail = user?.email || MOCK_USER.email;
@@ -47,9 +49,11 @@ export function UserNav() {
           <DropdownMenuItem asChild>
             <Link href="/dashboard/profile">My Account</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link href="/dashboard/budgets">Plans</Link>
-          </DropdownMenuItem>
+          {isAdmin && (
+            <DropdownMenuItem asChild>
+                <Link href="/admin">Admin Panel</Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem>Settings</DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
