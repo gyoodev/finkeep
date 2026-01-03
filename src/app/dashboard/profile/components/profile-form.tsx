@@ -47,7 +47,7 @@ import { Badge } from "@/components/ui/badge"
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   email: z.string().email(),
-  photoURL: z.string().url("Please enter a valid URL.").or(z.literal('')).optional(),
+  photoURL: z.string().url("Please enter a valid URL.").or(z.literal("")).optional(),
   phoneCountryCode: z.string().optional(),
   phoneNumber: z.string().optional(),
   currency: z.string().min(3).max(3),
@@ -430,7 +430,7 @@ export function ProfileForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={form.formState.isSubmitting || !user || !firestore}>
+            <Button type="submit" disabled={isLoading || form.formState.isSubmitting || !user || !firestore}>
               {form.formState.isSubmitting ? 'Saving...' : 'Update Profile'}
             </Button>
           </form>
