@@ -16,6 +16,7 @@ import {
   Shield,
   Users,
   AreaChart,
+  MessageSquare,
 } from 'lucide-react';
 import type { NavItem } from '@/lib/types';
 import { useAdmin } from '@/hooks/use-admin';
@@ -36,6 +37,7 @@ const navItems: NavItem[] = [
 
 const adminNavItems: NavItem[] = [
     { href: '/admin/users', label: 'Users', icon: Users },
+    { href: '/admin/messages', label: 'Messages', icon: MessageSquare },
 ]
 
 export function MainNav() {

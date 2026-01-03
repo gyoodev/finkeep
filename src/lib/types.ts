@@ -90,3 +90,11 @@ export type FinKeepChat = {
   createdAt: any; // Firestore ServerTimestamp
   messages: FinKeepChatMessage[];
 };
+
+export type ContactMessage = {
+    id: string;
+    name: string;
+    email: string;
+    message: string;
+    createdAt: string;
+}

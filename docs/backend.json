@@ -24,6 +24,9 @@
             "format": "uri",
             "description": "URL of the user's profile picture."
         },
+        "phoneCountryCode": {
+            "type": "string"
+        },
         "phoneNumber": {
             "type": "string",
             "description": "The user's phone number."
@@ -161,6 +164,19 @@
             "lastSeenAt": { "type": "string", "format": "date-time" }
         },
         "required": ["userId", "isAnonymous", "createdAt", "expiresAt", "lastSeenAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "type": "object",
+      "description": "Represents a message submitted through the contact form.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "message", "createdAt"]
     }
   },
   "auth": {
@@ -201,6 +217,10 @@
     "/sessions/{sessionId}": {
         "schema": { "$ref": "#/entities/Session" },
         "description": "Stores user session data for analytics."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Stores messages submitted from the public contact form."
     }
   }
 }
