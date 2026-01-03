@@ -5,7 +5,6 @@ import { Logo } from '@/components/logo';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Menu, Shield } from 'lucide-react';
-import { Separator } from '@/components/ui/separator';
 import { useFirebase, useUser, setDocumentNonBlocking } from '@/firebase';
 import { AssistantWidget } from '@/components/assistant-widget';
 import { useState, useEffect } from 'react';
@@ -89,6 +88,14 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             </SheetContent>
         </Sheet>
 
+        <div className="hidden md:flex h-14 items-center px-4 lg:h-16 lg:px-6">
+            <Link href="/" className="flex items-center gap-2 font-semibold">
+            <Logo />
+            <span className="font-bold">FinKeep</span>
+            </Link>
+        </div>
+
+
         <div className="flex items-center justify-end w-full gap-4">
             {isClient && !isUserLoading && !isAdminLoading && isAdmin && (
             <Button asChild variant="outline" size="sm">
@@ -103,12 +110,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       </header>
       <div className="flex flex-1">
         <aside className="hidden border-r bg-muted/40 md:flex md:flex-col md:w-64">
-             <div className="flex h-14 items-center border-b px-4 lg:h-16 lg:px-6">
-                <Link href="/" className="flex items-center gap-2 font-semibold">
-                <Logo />
-                <span className="font-bold">FinKeep</span>
-                </Link>
-            </div>
           <MainNav />
         </aside>
         <main className="flex-1 p-4 sm:p-6">{children}</main>

@@ -65,18 +65,18 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
             </div>
           </SheetContent>
         </Sheet>
+        <div className="hidden md:flex h-14 items-center px-4 lg:h-16 lg:px-6">
+            <Link href="/admin" className="flex items-center gap-2 font-semibold">
+            <Logo />
+            <span className="font-bold">FinKeep Admin</span>
+            </Link>
+        </div>
         <div className="flex justify-end items-center w-full">
             <UserNav />
         </div>
       </header>
        <div className="flex flex-1">
          <aside className="hidden border-r bg-muted/40 md:flex md:flex-col md:w-64">
-            <div className="flex h-14 items-center border-b px-4 lg:h-16 lg:px-6">
-                <Link href="/admin" className="flex items-center gap-2 font-semibold">
-                <Logo />
-                <span className="font-bold">FinKeep Admin</span>
-                </Link>
-            </div>
            <MainNav />
         </aside>
         <main className="flex-1 p-4 sm:p-6">{children}</main>

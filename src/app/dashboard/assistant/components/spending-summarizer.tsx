@@ -1,5 +1,5 @@
 'use client';
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, useFormStatus } from 'react';
 import { handleSummarizeSpending } from '../actions';
 import { Button } from '@/components/ui/button';
 import { AssistantCard } from './assistant-card';
@@ -22,7 +22,7 @@ function SubmitButton() {
 }
 
 export function SpendingSummarizer() {
-  const [state, formAction] = useFormState(handleSummarizeSpending, initialState);
+  const [state, formAction] = useActionState(handleSummarizeSpending, initialState);
 
   return (
     <AssistantCard

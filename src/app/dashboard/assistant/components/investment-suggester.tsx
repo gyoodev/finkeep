@@ -1,5 +1,5 @@
 'use client';
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, useFormStatus } from 'react';
 import { handleGetInvestmentSuggestions } from '../actions';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -27,7 +27,7 @@ function SubmitButton() {
 }
 
 export function InvestmentSuggester() {
-  const [state, formAction] = useFormState(handleGetInvestmentSuggestions, initialState);
+  const [state, formAction] = useActionState(handleGetInvestmentSuggestions, initialState);
   const { userData } = useData();
   const user = userData.userProfile;
 
