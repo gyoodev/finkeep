@@ -28,7 +28,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
 import { useFirestore, setDocumentNonBlocking, useUser } from "@/firebase"
-import { doc, updateProfile } from "firebase/firestore"
+import { doc } from "firebase/firestore"
+import { updateProfile } from "firebase/auth"
 import { useEffect } from "react"
 import { currencies } from "@/lib/currencies"
 import { phoneCodes } from "@/lib/phone-codes"
@@ -130,7 +131,7 @@ export function ProfileForm() {
         setDocumentNonBlocking(userProfileRef, updateData, { merge: true });
 
         // Update Firebase Auth profile as well (non-blocking)
-        if (user.displayName !== data.name || user.photoURL !== data.photoURL) {
+        if (user && (user.displayName !== data.name || user.photoURL !== data.photoURL)) {
             updateProfile(user, {
                 displayName: data.name,
                 photoURL: data.photoURL,
@@ -275,10 +276,10 @@ export function ProfileForm() {
                                         <CommandList>
                                             <CommandEmpty>No country found.</CommandEmpty>
                                             <CommandGroup>
-                                            {phoneCodes.map((code) => (
+                                            {phoneCodes.map((code, index) => (
                                                 <CommandItem
                                                 value={code.label}
-                                                key={code.value}
+                                                key={`${code.value}-${index}`}
                                                 onSelect={() => {
                                                     form.setValue("phoneCountryCode", code.value)
                                                     setOpenCombobox(false)
