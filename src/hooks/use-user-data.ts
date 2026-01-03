@@ -49,9 +49,12 @@ export function useUserData(): UseUserDataResult {
       const profileUnsubscribe = onSnapshot(userProfileRef, (docSnap) => {
         const userProfile = docSnap.exists() ? { id: docSnap.id, ...docSnap.data() } as UserProfile : null;
         setData(prevData => ({ ...prevData, userProfile }));
+        // Only set loading to false after the primary user profile data is fetched.
+        setIsLoading(false);
       }, (e) => {
         console.error("Failed to fetch user profile:", e);
         setError(e);
+        setIsLoading(false);
       });
       unsubscribes.push(profileUnsubscribe);
 
@@ -89,7 +92,6 @@ export function useUserData(): UseUserDataResult {
     } catch (e: any) {
         console.error("Error setting up listeners:", e);
         setError(e);
-    } finally {
         setIsLoading(false);
     }
     
