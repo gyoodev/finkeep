@@ -32,7 +32,12 @@ import { updateProfile } from "firebase/auth"
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   email: z.string().email(),
-  photoURL: z.string().url().optional().or(z.literal('')),
+  photoURL: z.string().url("Please enter a valid URL.").optional().or(z.literal('')).refine(
+    (url) => !url || url.startsWith("https://i.ibb.co/"),
+    {
+      message: "Only image URLs from ImgBB (i.ibb.co) are allowed.",
+    }
+  ),
   phoneNumber: z.string().optional().or(z.literal('')),
   currency: z.string().min(3).max(3),
   monthlySalary: z.coerce.number().min(0, "Salary must be a positive number."),
@@ -153,9 +158,9 @@ export function ProfileForm() {
                     </Avatar>
                     <div className="flex-grow space-y-2">
                       <FormControl>
-                        <Input placeholder="https://example.com/image.png" {...field} />
+                        <Input placeholder="https://i.ibb.co/..." {...field} />
                       </FormControl>
-                      <FormDescription>Enter the URL of your profile picture.</FormDescription>
+                      <FormDescription>Enter the URL of your profile picture from ImgBB.</FormDescription>
                     </div>
                   </div>
                   <FormMessage />
