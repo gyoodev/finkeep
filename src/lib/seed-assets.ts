@@ -1,4 +1,5 @@
-import { Firestore, collection, writeBatch, getDocs, query } from "firebase/firestore";
+
+import { Firestore, collection, writeBatch, getDocs, query, doc } from "firebase/firestore";
 import type { Asset } from "./types";
 
 const initialAssets: Omit<Asset, 'id'>[] = [
@@ -37,7 +38,7 @@ export async function seedAssets(db: Firestore) {
     const batch = writeBatch(db);
 
     initialAssets.forEach(asset => {
-        const docRef = collection(db, "assets").doc();
+        const docRef = doc(collection(db, "assets"));
         batch.set(docRef, asset);
     });
 
