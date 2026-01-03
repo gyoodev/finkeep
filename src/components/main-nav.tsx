@@ -68,7 +68,7 @@ export function MainNav() {
         </SidebarMenuItem>
       ))}
       {isAdmin && (
-        <Accordion type="single" collapsible defaultValue={'item-1'} className="w-full">
+        <Accordion type="single" collapsible className="w-full" defaultValue={pathname.startsWith('/admin') ? 'item-1' : undefined}>
             <AccordionItem value="item-1" className="border-none">
                 <AccordionTrigger 
                     className={cn(
