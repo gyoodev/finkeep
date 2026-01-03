@@ -68,19 +68,11 @@ export function DataTable<TData, TValue>({
 
   return (
     <div>
-        <div className="flex items-center py-4">
-            <Input
-                placeholder="Filter by description..."
-                value={(table.getColumn("description")?.getFilterValue() as string) ?? ""}
-                onChange={(event) =>
-                    table.getColumn("description")?.setFilterValue(event.target.value)
-                }
-                className="max-w-sm"
-            />
+        <div className="flex items-center justify-end py-4 space-x-2">
             <AddTransactionSheet />
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="ml-2">
+                    <Button variant="outline">
                     Columns
                     </Button>
                 </DropdownMenuTrigger>
