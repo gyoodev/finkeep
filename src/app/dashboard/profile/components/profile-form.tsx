@@ -1,4 +1,5 @@
 
+
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -46,12 +47,7 @@ import { Badge } from "@/components/ui/badge"
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   email: z.string().email(),
-  photoURL: z.string().url("Please enter a valid URL.").optional().or(z.literal('')).refine(
-    (url) => !url || url.startsWith("https://i.ibb.co/"),
-    {
-      message: "Only image URLs from ImgBB (i.ibb.co) are allowed.",
-    }
-  ),
+  photoURL: z.string().url("Please enter a valid URL.").optional().or(z.literal('')),
   phoneCountryCode: z.string().optional(),
   phoneNumber: z.string().optional(),
   currency: z.string().min(3).max(3),
@@ -133,10 +129,9 @@ export function ProfileForm() {
         setDocumentNonBlocking(userProfileRef, updateData, { merge: true });
 
         // Update Firebase Auth profile as well (non-blocking)
-        if (user && (user.displayName !== data.name || user.photoURL !== data.photoURL)) {
+        if (user && user.displayName !== data.name) {
             updateProfile(user, {
                 displayName: data.name,
-                photoURL: data.photoURL,
             }).catch(error => {
                 console.error("Error updating Firebase Auth profile:", error);
             });
@@ -200,7 +195,7 @@ export function ProfileForm() {
                 <CardTitle>Your Profile</CardTitle>
                 <CardDescription>Manage your personal and financial information.</CardDescription>
             </div>
-            <div className="flex flex-col items-center gap-2 mt-2 sm:mt-0">
+            <div className="flex flex-col items-center gap-2 mt-4 sm:mt-0">
                 <Badge variant={userProfile.isAdmin ? 'default' : 'secondary'}>
                     {userProfile.isAdmin ? 'Admin' : 'User'}
                 </Badge>
@@ -230,9 +225,9 @@ export function ProfileForm() {
                     </Avatar>
                     <div className="flex-grow space-y-2">
                       <FormControl>
-                        <Input placeholder="https://i.ibb.co/..." {...field} />
+                        <Input placeholder="https://example.com/image.png" {...field} />
                       </FormControl>
-                      <FormDescription>Enter the URL of your profile picture from ImgBB.</FormDescription>
+                      <FormDescription>Enter the URL of your profile picture.</FormDescription>
                     </div>
                   </div>
                   <FormMessage />
@@ -436,11 +431,5 @@ export function ProfileForm() {
     </Card>
   )
 }
-
-  
-
-    
-
-    
 
     
