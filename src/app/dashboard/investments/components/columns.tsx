@@ -1,3 +1,4 @@
+
 "use client"
 
 import { ColumnDef } from "@tanstack/react-table"
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { ArrowDown, ArrowUp, MoreHorizontal } from "lucide-react"
 import { useData } from "@/context/data-context"
 import { useAssetPrices } from "@/context/asset-price-context"
+import { InvestmentDetailsDialog } from "./investment-details-dialog"
 
 const TypeBadge: React.FC<{ type: 'stock' | 'crypto' | 'metal' }> = ({ type }) => {
     const variant = {
@@ -99,33 +101,39 @@ export const columns: ColumnDef<Investment>[] = [
   {
     accessorKey: "type",
     header: "Type",
-    cell: ({ row }) => <TypeBadge type={row.original.type} />
+    cell: ({ row }) => <TypeBadge type={row.original.type} />,
+    enableHiding: true,
   },
   {
     accessorKey: "quantity",
     header: "Quantity",
+    enableHiding: true,
+    cell: ({ row }) => <div className="hidden sm:table-cell">{row.original.quantity}</div>,
   },
   {
     accessorKey: "purchasePrice",
     header: () => <div className="text-right">Purchase Price</div>,
+    enableHiding: true,
     cell: ({row}) => {
         const { userData } = useData();
         const currency = userData.userProfile?.currency || 'USD';
         const formatCurrency = (amount: number) => {
             return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount);
         }
-        return <div className="text-right">{formatCurrency(row.original.purchasePrice)}</div>
+        return <div className="text-right hidden md:table-cell">{formatCurrency(row.original.purchasePrice)}</div>
     }
   },
   {
     id: "marketValue",
     header: () => <div className="text-right">Market Value</div>,
-    cell: MarketValueCell
+    cell: MarketValueCell,
+    enableHiding: true,
   },
   {
     id: "profitLoss",
     header: () => <div className="text-right">Profit/Loss</div>,
     cell: ProfitLossCell,
+    enableHiding: true,
   },
   {
     id: "actions",
@@ -133,25 +141,28 @@ export const columns: ColumnDef<Investment>[] = [
       const investment = row.original
  
       return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem
-              onClick={() => navigator.clipboard.writeText(investment.id)}
-            >
-              Copy investment ID
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem>Edit</DropdownMenuItem>
-            <DropdownMenuItem className="text-red-500">Delete</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <InvestmentDetailsDialog investment={investment}>
+            <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="h-8 w-8 p-0">
+                <span className="sr-only">Open menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                <DropdownMenuItem
+                onClick={() => navigator.clipboard.writeText(investment.id)}
+                >
+                Copy investment ID
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>View Details</DropdownMenuItem>
+                <DropdownMenuItem>Edit</DropdownMenuItem>
+                <DropdownMenuItem className="text-red-500">Delete</DropdownMenuItem>
+            </DropdownMenuContent>
+            </DropdownMenu>
+        </InvestmentDetailsDialog>
       )
     },
   },

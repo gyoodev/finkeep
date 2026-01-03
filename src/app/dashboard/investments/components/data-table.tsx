@@ -43,7 +43,13 @@ export function DataTable<TData, TValue>({
 }: DataTableProps<TData, TValue>) {
     const [sorting, setSorting] = React.useState<SortingState>([])
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
-    const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+    const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({
+      "quantity": false,
+      "purchasePrice": false,
+      "marketValue": false,
+      "profitLoss": false,
+      "type": false,
+    })
     const [rowSelection, setRowSelection] = React.useState({})
 
 
@@ -77,7 +83,7 @@ export function DataTable<TData, TValue>({
                 }
                 className="w-full md:max-w-sm"
             />
-            <div className="flex items-center gap-2 w-full md:w-auto md:ml-auto">
+            <div className="flex items-center gap-2 w-full md:w-auto justify-end">
                 <AddInvestmentSheet />
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -101,7 +107,7 @@ export function DataTable<TData, TValue>({
                                 column.toggleVisibility(!!value)
                                 }
                             >
-                                {column.id}
+                                {column.id === 'name' ? 'Asset' : column.id}
                             </DropdownMenuCheckboxItem>
                             )
                         })}
