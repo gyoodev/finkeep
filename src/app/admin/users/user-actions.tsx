@@ -30,6 +30,7 @@ export function UserActions({ user }: UserActionsProps) {
   const { toast } = useToast();
 
   const handleToggleAdmin = async () => {
+    if (!firestore) return;
     const userRef = doc(firestore, `users`, user.id);
     const newRole = user.role === 'admin' ? 'user' : 'admin';
     
@@ -42,6 +43,7 @@ export function UserActions({ user }: UserActionsProps) {
   };
 
   const handleDeleteUser = async () => {
+    if (!firestore) return;
     const userRef = doc(firestore, `users`, user.id);
     
     deleteDocumentNonBlocking(userRef);
