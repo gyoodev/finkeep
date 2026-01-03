@@ -1,3 +1,4 @@
+
 "use client"
 
 import { ColumnDef } from "@tanstack/react-table"
@@ -85,29 +86,29 @@ export const columns: ColumnDef<Transaction>[] = [
       const transaction = row.original
  
       return (
-        <TransactionDetailsDialog transaction={transaction}>
-            <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
-                <MoreHorizontal className="h-4 w-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                <DropdownMenuItem
-                onClick={() => navigator.clipboard.writeText(transaction.id)}
-                >
-                Copy transaction ID
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="h-8 w-8 p-0">
+              <span className="sr-only">Open menu</span>
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+            <DropdownMenuItem
+              onClick={() => navigator.clipboard.writeText(transaction.id)}
+            >
+              Copy transaction ID
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <TransactionDetailsDialog transaction={transaction}>
                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>View details</DropdownMenuItem>
-                <DropdownMenuItem>Edit transaction</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-red-500">Delete transaction</DropdownMenuItem>
-            </DropdownMenuContent>
-            </DropdownMenu>
-        </TransactionDetailsDialog>
+            </TransactionDetailsDialog>
+            <DropdownMenuItem>Edit transaction</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="text-red-500">Delete transaction</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )
     },
   },
