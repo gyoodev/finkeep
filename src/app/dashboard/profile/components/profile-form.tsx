@@ -416,7 +416,7 @@ export function ProfileForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={isLoading || form.formState.isSubmitting || !user || !firestore || !userProfile}>
+            <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? 'Saving...' : 'Update Profile'}
             </Button>
           </form>

@@ -32,6 +32,7 @@ const navItems: NavItem[] = [
   { href: '/dashboard/transactions', label: 'Transactions', icon: ArrowRightLeft },
   { href: '/dashboard/budgets', label: 'Budgets', icon: PiggyBank },
   { href: '/dashboard/investments', label: 'Investments', icon: AreaChart },
+  { href: '/dashboard/profile', label: 'Profile', icon: User },
 ];
 
 const adminNavItems: NavItem[] = [
