@@ -24,7 +24,7 @@ export async function handleGenerateBudgetPlan(prevState: any, formData: FormDat
 export async function handleGetInvestmentSuggestions(prevState: any, formData: FormData) {
     try {
         const input = {
-            financialGoals: formData.get('financialGoals') as string,
+            savingsGoals: formData.get('savingsGoals') as string,
             riskTolerance: formData.get('riskTolerance') as string,
             monthlyBudget: Number(formData.get('monthlyBudget')),
             currentSavings: Number(formData.get('currentSavings')),

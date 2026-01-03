@@ -81,9 +81,6 @@ export default function AdminUserProfilePage() {
             <CardContent className="grid gap-6 md:grid-cols-2">
                 <UserProfileDetail label="Monthly Salary" value={`${user.monthlySalary} ${user.currency}`} />
                 <UserProfileDetail label="Risk Tolerance" value={user.riskTolerance} />
-                <div className="md:col-span-2">
-                    <UserProfileDetail label="Financial Goals" value={user.financialGoals} />
-                </div>
             </CardContent>
         </Card>
     </div>

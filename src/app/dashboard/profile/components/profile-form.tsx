@@ -25,7 +25,6 @@ import {
     CommandList,
   } from "@/components/ui/command"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
@@ -46,13 +45,12 @@ import { Badge } from "@/components/ui/badge"
 
 const profileFormSchema = z.object({
   name: z.string().optional(),
-  email: z.string().email(),
+  email: z.string().email().optional(),
   photoURL: z.string().url("Please enter a valid URL.").or(z.literal("")).optional(),
   phoneCountryCode: z.string().optional(),
   phoneNumber: z.string().optional(),
   currency: z.string().optional(),
   monthlySalary: z.coerce.number().optional(),
-  financialGoals: z.string().max(300, "Goals must be 300 characters or less.").optional(),
   riskTolerance: z.enum(["Low", "Medium", "High"]).optional(),
 }).refine(data => {
     if (data.phoneCountryCode && data.phoneNumber) {
@@ -94,7 +92,6 @@ export function ProfileForm() {
       phoneNumber: '',
       currency: 'USD',
       monthlySalary: 0,
-      financialGoals: '',
       riskTolerance: 'Medium',
     },
     mode: "onChange",
@@ -397,23 +394,6 @@ export function ProfileForm() {
                 )}
                 />
             
-            <FormField
-              control={form.control}
-              name="financialGoals"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Financial Goals</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="e.g. Save for a house, retire early..."
-                      className="resize-none"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
             <FormField
               control={form.control}
               name="riskTolerance"

@@ -36,10 +36,6 @@
           "type": "number",
           "description": "The user's monthly salary."
         },
-        "financialGoals": {
-          "type": "string",
-          "description": "Description of the user's financial goals."
-        },
         "riskTolerance": {
           "type": "string",
           "description": "The user's risk tolerance level (e.g., low, medium, high)."

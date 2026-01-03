@@ -52,15 +52,15 @@ const generateBudgetPlanTool = ai.defineTool(
 const getInvestmentSuggestionsTool = ai.defineTool(
     {
         name: 'getInvestmentSuggestions',
-        description: 'Provides investment suggestions based on user\'s financial goals, risk tolerance, and budget.',
+        description: 'Provides investment suggestions based on user\'s savings goals, risk tolerance, and budget.',
         inputSchema: z.object({
-            financialGoals: z.string().describe('The user financial goals, e.g., retirement, buying a house.'),
+            savingsGoals: z.string().describe('The user savings goals, e.g., retirement, buying a house.'),
             riskTolerance: z.string().describe('The user risk tolerance, e.g., low, medium, or high.'),
             monthlyBudget: z.number().describe('The user monthly budget for investments.'),
             currentSavings: z.number().describe('The user current total savings.'),
         }),
         outputSchema: z.object({
-            investmentSuggestions: z.string().describe('A list of investment suggestions tailored to the user financial goals, risk tolerance and current budget.'),
+            investmentSuggestions: z.string().describe('A list of investment suggestions tailored to the user savings goals, risk tolerance and current budget.'),
         }),
     },
     async (input) => {
@@ -120,7 +120,6 @@ const prompt = ai.definePrompt({
     - Name: {{userProfile.name}}
     - Email: {{userProfile.email}}
     - Monthly Salary: {{userProfile.monthlySalary}} {{userProfile.currency}}
-    - Financial Goals: {{userProfile.financialGoals}}
     - Risk Tolerance: {{userProfile.riskTolerance}}
     
     Use the available tools to answer user questions about their finances, generate budget plans, suggest investments, and summarize spending habits.

@@ -41,8 +41,8 @@ export function InvestmentSuggester() {
     >
       <form action={formAction} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="financialGoals">Financial Goals</Label>
-          <Textarea name="financialGoals" id="financialGoals" defaultValue={user.financialGoals} required />
+          <Label htmlFor="savingsGoals">Savings Goals</Label>
+          <Textarea name="savingsGoals" id="savingsGoals" placeholder="e.g. Retirement, buying a house." required />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className='space-y-2'>

@@ -6,7 +6,6 @@ export type User = {
   imageUrl: string;
   currency: string;
   monthlySalary: number;
-  financialGoals: string;
   riskTolerance: 'Low' | 'Medium' | 'High';
 };
 
@@ -19,7 +18,6 @@ export type UserProfile = {
     phoneNumber?: string;
     currency: string;
     monthlySalary: number;
-    financialGoals: string;
     riskTolerance: 'Low' | 'Medium' | 'High';
     isAdmin?: boolean;
 }

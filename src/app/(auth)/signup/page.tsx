@@ -73,7 +73,6 @@ export default function SignupPage() {
         photoURL: user.photoURL || '',
         currency: 'USD',
         monthlySalary: 0,
-        financialGoals: '',
         riskTolerance: 'Medium',
         isAdmin: false,
       }, { merge: true });
@@ -100,7 +99,6 @@ export default function SignupPage() {
           email: email,
           currency: 'USD',
           monthlySalary: 0,
-          financialGoals: '',
           riskTolerance: 'Medium',
           isAdmin: false,
         }, { merge: true });

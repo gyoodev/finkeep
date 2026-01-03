@@ -52,7 +52,7 @@ export function BudgetPlanner() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="savingsGoals">Savings Goals</Label>
-          <Textarea name="savingsGoals" id="savingsGoals" defaultValue={user.financialGoals} required />
+          <Textarea name="savingsGoals" id="savingsGoals" placeholder="e.g. Save for a down payment, build an emergency fund." required />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">

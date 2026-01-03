@@ -26,6 +26,5 @@ export const MOCK_USER: User = {
   imageUrl: 'https://picsum.photos/seed/1/100/100',
   currency: 'USD',
   monthlySalary: 5000,
-  financialGoals: 'Save for a down payment on a house and build an emergency fund.',
   riskTolerance: 'Medium',
 };
