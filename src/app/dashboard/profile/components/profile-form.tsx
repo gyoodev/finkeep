@@ -195,19 +195,22 @@ export function ProfileForm() {
   return (
     <Card>
       <CardHeader>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between">
             <div>
                 <CardTitle>Your Profile</CardTitle>
                 <CardDescription>Manage your personal and financial information.</CardDescription>
             </div>
-            <div className="flex items-center gap-2 mt-2 sm:mt-0">
+            <div className="flex flex-col items-end gap-2 mt-2 sm:mt-0">
                 <Badge variant={userProfile.isAdmin ? 'default' : 'secondary'}>
                     {userProfile.isAdmin ? 'Admin' : 'User'}
                 </Badge>
-                <Badge variant="outline" className="flex items-center gap-2">
-                    <span className="font-mono text-xs">{user.uid}</span>
-                    <Copy className="h-3 w-3 cursor-pointer" onClick={copyUidToClipboard} />
-                </Badge>
+                <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">UID:</span>
+                    <Badge variant="outline" className="flex items-center gap-2">
+                        <span className="font-mono text-xs">{user.uid}</span>
+                        <Copy className="h-3 w-3 cursor-pointer" onClick={copyUidToClipboard} />
+                    </Badge>
+                </div>
             </div>
         </div>
       </CardHeader>
@@ -435,3 +438,5 @@ export function ProfileForm() {
 }
 
   
+
+    
