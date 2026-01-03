@@ -14,6 +14,7 @@ import {
   User,
   Shield,
   Users,
+  AreaChart,
 } from 'lucide-react';
 import type { NavItem } from '@/lib/types';
 import { useAdmin } from '@/hooks/use-admin';
@@ -29,6 +30,7 @@ const navItems: NavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
   { href: '/dashboard/transactions', label: 'Transactions', icon: ArrowRightLeft },
   { href: '/dashboard/budgets', label: 'Budgets', icon: PiggyBank },
+  { href: '/dashboard/investments', label: 'Investments', icon: AreaChart },
 ];
 
 const adminNavItems: NavItem[] = [

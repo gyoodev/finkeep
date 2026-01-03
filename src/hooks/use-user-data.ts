@@ -4,13 +4,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useFirestore, useUser } from '@/firebase';
 import { doc, collection, query, onSnapshot, Unsubscribe, where, getDocs, writeBatch, Query } from 'firebase/firestore';
-import type { UserProfile, Transaction, Budget } from '@/lib/types';
+import type { UserProfile, Transaction, Budget, Investment } from '@/lib/types';
 import { getCategoryIcon } from '@/lib/data';
 
 export interface UserData {
   userProfile: UserProfile | null;
   transactions: Transaction[];
   budgets: Budget[];
+  investments: Investment[];
 }
 
 interface UseUserDataResult {
@@ -27,6 +28,7 @@ export function useUserData(): UseUserDataResult {
     userProfile: null,
     transactions: [],
     budgets: [],
+    investments: [],
   });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -72,6 +74,17 @@ export function useUserData(): UseUserDataResult {
         setError(e);
       });
       unsubscribes.push(budgetsUnsubscribe);
+
+      const investmentsQuery = query(collection(firestore, 'users', user.uid, 'investments'));
+      const investmentsUnsubscribe = onSnapshot(investmentsQuery, (querySnap) => {
+        const investmentData = querySnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Investment));
+        setData(prevData => ({ ...prevData, investments: investmentData }));
+      }, (e) => {
+          console.error("Failed to fetch investments:", e);
+          setError(e);
+      });
+      unsubscribes.push(investmentsUnsubscribe);
+
 
     } catch (e: any) {
         console.error("Error setting up listeners:", e);

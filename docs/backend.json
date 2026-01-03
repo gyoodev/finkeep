@@ -96,6 +96,35 @@
         },
         "required": ["amount", "date"]
     },
+    "Investment": {
+        "title": "Investment",
+        "type": "object",
+        "description": "Represents a user's investment in an asset.",
+        "properties": {
+            "id": { "type": "string" },
+            "userId": { "type": "string" },
+            "type": { "type": "string", "enum": ["stock", "crypto", "metal"] },
+            "symbol": { "type": "string" },
+            "name": { "type": "string" },
+            "quantity": { "type": "number" },
+            "purchasePrice": { "type": "number" },
+            "purchaseDate": { "type": "string", "format": "date-time" }
+        },
+        "required": ["userId", "type", "symbol", "name", "quantity", "purchasePrice", "purchaseDate"]
+    },
+    "Asset": {
+        "title": "Asset",
+        "type": "object",
+        "description": "Represents a financial asset with a current price.",
+        "properties": {
+            "id": { "type": "string" },
+            "symbol": { "type": "string" },
+            "name": { "type": "string" },
+            "type": { "type": "string", "enum": ["stock", "crypto", "metal"] },
+            "price": { "type": "number" }
+        },
+        "required": ["symbol", "name", "type", "price"]
+    },
     "FinKeepChat": {
         "title": "FinKeepChat",
         "type": "object",
@@ -158,6 +187,14 @@
     "/users/{userId}/budgets/{budgetId}/fundHistory/{fundHistoryId}": {
         "schema": { "$ref": "#/entities/FundHistory" },
         "description": "Subcollection for the history of funds added to a budget."
+    },
+    "/users/{userId}/investments/{investmentId}": {
+        "schema": { "$ref": "#/entities/Investment" },
+        "description": "Subcollection for a user's investments."
+    },
+    "/assets/{assetId}": {
+        "schema": { "$ref": "#/entities/Asset" },
+        "description": "Collection of all trackable assets and their prices."
     },
     "/users/{userId}/finkeepChats/{chatId}": {
         "schema": { "$ref": "#/entities/FinKeepChat" },

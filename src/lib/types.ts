@@ -50,6 +50,25 @@ export type FundHistory = {
     date: string;
 }
 
+export type Investment = {
+    id: string;
+    userId: string;
+    type: 'stock' | 'crypto' | 'metal';
+    symbol: string;
+    name: string;
+    quantity: number;
+    purchasePrice: number;
+    purchaseDate: string;
+};
+
+export type Asset = {
+    id: string;
+    symbol: string;
+    name: string;
+    type: 'stock' | 'crypto' | 'metal';
+    price: number;
+};
+
 export type NavItem = {
   href: string;
   label: string;
