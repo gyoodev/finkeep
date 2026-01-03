@@ -101,8 +101,14 @@ export function ProfileForm() {
     try {
         const userProfileRef = doc(firestore, "users", user.uid);
         
+        const updateData: Partial<ProfileFormValues> = { ...data };
+        if (!updateData.phoneNumber) {
+            delete updateData.phoneNumber;
+            delete updateData.phoneCountryCode;
+        }
+
         // Use a non-blocking update for Firestore
-        setDocumentNonBlocking(userProfileRef, data, { merge: true });
+        setDocumentNonBlocking(userProfileRef, updateData, { merge: true });
 
         // Update Firebase Auth profile as well (non-blocking)
         updateProfile(user, {
