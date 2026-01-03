@@ -45,15 +45,15 @@ import { Check, ChevronsUpDown, Copy } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 
 const profileFormSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters."),
+  name: z.string().optional(),
   email: z.string().email(),
   photoURL: z.string().url("Please enter a valid URL.").or(z.literal("")).optional(),
   phoneCountryCode: z.string().optional(),
   phoneNumber: z.string().optional(),
-  currency: z.string().min(3).max(3),
-  monthlySalary: z.coerce.number().min(0, "Salary must be a positive number."),
+  currency: z.string().optional(),
+  monthlySalary: z.coerce.number().optional(),
   financialGoals: z.string().max(300, "Goals must be 300 characters or less.").optional(),
-  riskTolerance: z.enum(["Low", "Medium", "High"]),
+  riskTolerance: z.enum(["Low", "Medium", "High"]).optional(),
 }).refine(data => {
     if (data.phoneCountryCode && data.phoneNumber) {
         const country = phoneCodes.find(c => c.value === data.phoneCountryCode);
@@ -61,6 +61,12 @@ const profileFormSchema = z.object({
             const phoneLength = data.phoneNumber.replace(/\D/g, '').length;
             return phoneLength >= country.min && phoneLength <= country.max;
         }
+    }
+    if (!data.phoneCountryCode && !data.phoneNumber) {
+        return true;
+    }
+    if (data.phoneCountryCode && !data.phoneNumber) {
+        return true; // Allow just country code
     }
     return true;
 }, {
@@ -131,7 +137,7 @@ export function ProfileForm() {
         // Update Firebase Auth profile as well (non-blocking)
         if (user) {
             const authUpdateData: { displayName?: string; photoURL?: string } = {};
-            if (user.displayName !== data.name) {
+            if (data.name && user.displayName !== data.name) {
                 authUpdateData.displayName = data.name;
             }
             if (data.photoURL && user.photoURL !== data.photoURL) {
@@ -443,3 +449,4 @@ export function ProfileForm() {
     
 
     
+
