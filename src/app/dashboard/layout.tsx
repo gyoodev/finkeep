@@ -11,7 +11,6 @@ import {
   SidebarTrigger,
   SidebarInset,
 } from '@/components/ui/sidebar';
-import { MOCK_USER } from '@/lib/data';
 import { Separator } from '@/components/ui/separator';
 import { useFirebase, useUser, setDocumentNonBlocking } from '@/firebase';
 import { AssistantWidget } from '@/components/assistant-widget';
@@ -19,17 +18,12 @@ import { useState, useEffect } from 'react';
 import { doc, serverTimestamp, getDoc } from 'firebase/firestore';
 import { DataProvider } from '@/context/data-context';
 import { AssetPriceProvider } from '@/context/asset-price-context';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Shield } from 'lucide-react';
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const { firestore } = useFirebase();
   const [isClient, setIsClient] = useState(false);
@@ -79,10 +73,40 @@ export default function DashboardLayout({
 
   }, [user, isUserLoading, firestore]);
 
-  const displayName = user?.displayName || MOCK_USER.name;
-  const displayEmail = user?.email || MOCK_USER.email;
-  const displayImageUrl = user?.photoURL || MOCK_USER.imageUrl;
+  return (
+    <>
+      <div className="flex-1">
+        <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
+          <div className="flex items-center gap-2">
+            <Logo />
+            <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
+          </div>
+          <div className="flex items-center gap-4">
+            {isClient && !isUserLoading && !isAdminLoading && isAdmin && (
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin">
+                  <Shield className="mr-2 h-4 w-4" />
+                  Admin Panel
+                </Link>
+              </Button>
+            )}
+            {isClient && <UserNav />}
+            <SidebarTrigger />
+          </div>
+        </header>
+        <main className="flex-1 p-4 sm:p-6">{children}</main>
+      </div>
+      <AssistantWidget />
+    </>
+  );
+}
 
+
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <SidebarProvider>
       <Sidebar side="right" collapsible="offcanvas">
@@ -100,28 +124,7 @@ export default function DashboardLayout({
       </Sidebar>
        <AssetPriceProvider>
         <DataProvider>
-            <div className="flex-1">
-                <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
-                    <div className="flex items-center gap-2">
-                        <Logo />
-                         <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
-                    </div>
-                    <div className="flex items-center gap-4">
-                        {isClient && !isUserLoading && !isAdminLoading && isAdmin && (
-                          <Button asChild variant="outline" size="sm">
-                            <Link href="/admin">
-                              <Shield className="mr-2 h-4 w-4" />
-                              Admin Panel
-                            </Link>
-                          </Button>
-                        )}
-                        {isClient && <UserNav />}
-                        <SidebarTrigger />
-                    </div>
-                </header>
-                <main className="flex-1 p-4 sm:p-6">{children}</main>
-            </div>
-            <AssistantWidget />
+          <DashboardLayoutContent>{children}</DashboardLayoutContent>
         </DataProvider>
       </AssetPriceProvider>
     </SidebarProvider>
