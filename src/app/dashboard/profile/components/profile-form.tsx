@@ -280,8 +280,11 @@ export function ProfileForm() {
                                                 <CommandItem
                                                 value={code.label}
                                                 key={`${code.value}-${index}`}
-                                                onSelect={() => {
-                                                    form.setValue("phoneCountryCode", code.value)
+                                                onSelect={(currentValue) => {
+                                                    const selectedCode = phoneCodes.find(c => c.label.toLowerCase() === currentValue.toLowerCase());
+                                                    if (selectedCode) {
+                                                        form.setValue("phoneCountryCode", selectedCode.value)
+                                                    }
                                                     setOpenCombobox(false)
                                                 }}
                                                 >
