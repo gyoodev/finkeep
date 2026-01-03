@@ -46,9 +46,6 @@ export function DataTable<TData, TValue>({
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({
       "quantity": false,
       "purchasePrice": false,
-      "marketValue": false,
-      "profitLoss": false,
-      "type": false,
     })
     const [rowSelection, setRowSelection] = React.useState({})
 
