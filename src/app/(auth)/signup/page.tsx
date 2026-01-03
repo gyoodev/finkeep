@@ -70,6 +70,7 @@ export default function SignupPage() {
         id: user.uid,
         name: user.displayName || 'New User',
         email: user.email,
+        photoURL: user.photoURL || '',
         currency: 'USD',
         monthlySalary: 0,
         financialGoals: '',
