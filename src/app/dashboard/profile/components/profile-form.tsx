@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
-
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Form,
@@ -14,13 +14,21 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form"
+import {
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+  } from "@/components/ui/command"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
 import { useFirestore, setDocumentNonBlocking, useUser } from "@/firebase"
-import { doc } from "firebase/firestore"
+import { doc, updateProfile } from "firebase/firestore"
 import { useEffect } from "react"
 import { currencies } from "@/lib/currencies"
 import { phoneCodes } from "@/lib/phone-codes"
@@ -28,7 +36,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import type { UserProfile } from "@/lib/types"
 import { useData } from "@/context/data-context"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { updateProfile } from "firebase/auth"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { cn } from "@/lib/utils"
+import { Check, ChevronsUpDown } from "lucide-react"
 
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -67,6 +77,7 @@ export function ProfileForm() {
   const { user } = useUser();
   const { userData, isLoading } = useData();
   const userProfile = userData.userProfile;
+  const [openCombobox, setOpenCombobox] = useState(false)
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
@@ -108,7 +119,8 @@ export function ProfileForm() {
     try {
         const userProfileRef = doc(firestore, "users", user.uid);
         
-        const updateData: Partial<ProfileFormValues> = { ...data };
+        const updateData: Partial<UserProfile> = { ...data };
+
         if (!updateData.phoneNumber) {
             delete updateData.phoneNumber;
             delete updateData.phoneCountryCode;
@@ -118,13 +130,12 @@ export function ProfileForm() {
         setDocumentNonBlocking(userProfileRef, updateData, { merge: true });
 
         // Update Firebase Auth profile as well (non-blocking)
-        if (user) {
+        if (user.displayName !== data.name || user.photoURL !== data.photoURL) {
             updateProfile(user, {
                 displayName: data.name,
                 photoURL: data.photoURL,
             }).catch(error => {
                 console.error("Error updating Firebase Auth profile:", error);
-                // Optionally, you could show a less intrusive error to the user
             });
         }
 
@@ -237,20 +248,60 @@ export function ProfileForm() {
                             control={form.control}
                             name="phoneCountryCode"
                             render={({ field }) => (
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                    <FormControl>
-                                        <SelectTrigger className="w-[120px]">
-                                            <SelectValue placeholder="Code" />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {phoneCodes.map(code => (
-                                            <SelectItem key={code.value} value={code.value}>
+                                <FormItem className="flex flex-col">
+                                    <Popover open={openCombobox} onOpenChange={setOpenCombobox}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                        <Button
+                                            variant="outline"
+                                            role="combobox"
+                                            className={cn(
+                                            "w-[150px] justify-between",
+                                            !field.value && "text-muted-foreground"
+                                            )}
+                                        >
+                                            {field.value
+                                            ? phoneCodes.find(
+                                                (code) => code.value === field.value
+                                                )?.label
+                                            : "Select code"}
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                        </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[200px] p-0">
+                                        <Command>
+                                        <CommandInput placeholder="Search country..." />
+                                        <CommandList>
+                                            <CommandEmpty>No country found.</CommandEmpty>
+                                            <CommandGroup>
+                                            {phoneCodes.map((code) => (
+                                                <CommandItem
+                                                value={code.label}
+                                                key={code.value}
+                                                onSelect={() => {
+                                                    form.setValue("phoneCountryCode", code.value)
+                                                    setOpenCombobox(false)
+                                                }}
+                                                >
+                                                <Check
+                                                    className={cn(
+                                                    "mr-2 h-4 w-4",
+                                                    code.value === field.value
+                                                        ? "opacity-100"
+                                                        : "opacity-0"
+                                                    )}
+                                                />
                                                 {code.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                                </CommandItem>
+                                            ))}
+                                            </CommandGroup>
+                                        </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                </FormItem>
                             )}
                         />
                          <FormField
