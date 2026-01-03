@@ -81,7 +81,7 @@ export default function DashboardLayout({
 
   return (
     <SidebarProvider>
-      <Sidebar side="right" variant="sidebar" collapsible="offcanvas">
+      <Sidebar side="right" collapsible="offcanvas">
         <SidebarHeader className="items-center justify-center p-4">
             <div className="flex items-center gap-2">
                 <Logo />
@@ -105,7 +105,10 @@ export default function DashboardLayout({
                         <Logo />
                          <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
                     </div>
-                    <SidebarTrigger />
+                    <div className="flex items-center gap-4">
+                        {isClient && <UserNav />}
+                        <SidebarTrigger />
+                    </div>
                 </header>
                 <main className="flex-1 p-4 sm:p-6">{children}</main>
             </div>
