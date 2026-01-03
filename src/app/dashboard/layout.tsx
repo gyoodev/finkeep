@@ -1,4 +1,3 @@
-
 'use client';
 import { MainNav } from '@/components/main-nav';
 import { UserNav } from '@/components/user-nav';
@@ -34,7 +33,7 @@ export default function DashboardLayout({
   const { user, isUserLoading } = useUser();
   const { firestore } = useFirebase();
   const [isClient, setIsClient] = useState(false);
-  const { isAdmin } = useAdmin();
+  const { isAdmin, isLoading: isAdminLoading } = useAdmin();
 
   useEffect(() => {
     setIsClient(true);
@@ -108,7 +107,7 @@ export default function DashboardLayout({
                          <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
                     </div>
                     <div className="flex items-center gap-4">
-                        {isClient && !isUserLoading && isAdmin && (
+                        {isClient && !isUserLoading && !isAdminLoading && isAdmin && (
                           <Button asChild variant="outline" size="sm">
                             <Link href="/admin">
                               <Shield className="mr-2 h-4 w-4" />
