@@ -15,22 +15,6 @@ const DataContext = createContext<DataContextValue | undefined>(undefined);
 export function DataProvider({ children }: { children: ReactNode }) {
   const { data, isLoading, error } = useUserData();
 
-  const LoadingComponent = (
-    <div className="p-6 space-y-6">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Skeleton className="h-28" />
-            <Skeleton className="h-28" />
-            <Skeleton className="h-28" />
-            <Skeleton className="h-28" />
-        </div>
-         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
-            <Skeleton className="lg:col-span-4 h-80" />
-            <Skeleton className="lg:col-span-3 h-80" />
-        </div>
-        <Skeleton className="h-96" />
-    </div>
-  );
-
   const ErrorComponent = (
     <div className="flex items-center justify-center h-screen">
         <div className="text-center">
@@ -42,11 +26,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   return (
     <DataContext.Provider value={{ userData: data, isLoading, error }}>
-      {isLoading && !data.userProfile ? (
-        <main className="flex-1 p-4 sm:p-6">
-            {LoadingComponent}
-        </main>
-      ) : error ? (
+      {error ? (
          <main className="flex-1 p-4 sm:p-6">
             {ErrorComponent}
         </main>

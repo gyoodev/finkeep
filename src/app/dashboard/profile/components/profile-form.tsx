@@ -168,7 +168,7 @@ export function ProfileForm() {
     }
   }
 
-  if (isLoading || !userProfile || !user) {
+  if (isLoading && !userProfile) {
     return (
         <Card>
             <CardHeader>
@@ -201,6 +201,7 @@ export function ProfileForm() {
                 <CardTitle>Your Profile</CardTitle>
                 <CardDescription>Manage your personal and financial information.</CardDescription>
             </div>
+            {userProfile && user && (
             <div className="flex flex-col items-center gap-2 mt-4 sm:mt-0">
                 <Badge variant={userProfile.role === 'admin' ? 'default' : 'secondary'} className="capitalize">
                     {userProfile.role}
@@ -213,6 +214,7 @@ export function ProfileForm() {
                     </Badge>
                 </div>
             </div>
+            )}
         </div>
       </CardHeader>
       <CardContent>
@@ -224,9 +226,10 @@ export function ProfileForm() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Profile Picture</FormLabel>
+                  {userProfile && (
                   <div className="flex items-center gap-4">
                     <Avatar className="h-20 w-20">
-                      <AvatarImage src={field.value || user.photoURL || undefined} alt={userProfile.name} />
+                      <AvatarImage src={field.value || user?.photoURL || undefined} alt={userProfile.name} />
                       <AvatarFallback>{userProfile.name?.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div className="flex-grow space-y-2">
@@ -236,6 +239,7 @@ export function ProfileForm() {
                       <FormDescription>Enter the URL of your profile picture.</FormDescription>
                     </div>
                   </div>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}
@@ -411,7 +415,7 @@ export function ProfileForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={form.formState.isSubmitting || !user || !firestore}>
+            <Button type="submit" disabled={isLoading || form.formState.isSubmitting}>
               {form.formState.isSubmitting ? 'Saving...' : 'Update Profile'}
             </Button>
           </form>
