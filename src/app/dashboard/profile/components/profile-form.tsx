@@ -137,7 +137,7 @@ export function ProfileForm() {
             if (data.name && user.displayName !== data.name) {
                 authUpdateData.displayName = data.name;
             }
-            if (data.photoURL && user.photoURL !== data.photoURL) {
+            if (data.photoURL !== undefined && user.photoURL !== data.photoURL) {
                 authUpdateData.photoURL = data.photoURL;
             }
 
@@ -416,7 +416,7 @@ export function ProfileForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={form.formState.isSubmitting}>
+            <Button type="submit" disabled={form.formState.isSubmitting || !user || !firestore || !userProfile}>
               {form.formState.isSubmitting ? 'Saving...' : 'Update Profile'}
             </Button>
           </form>
