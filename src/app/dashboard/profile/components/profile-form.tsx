@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
 import { useFirestore, setDocumentNonBlocking, useUser } from "@/firebase"
-import { doc, updateDoc } from "firebase/firestore"
+import { doc } from "firebase/firestore"
 import { useEffect } from "react"
 import { currencies } from "@/lib/currencies"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -106,7 +106,7 @@ export function ProfileForm() {
     }
   }
 
-  if (isLoading || !userProfile) {
+  if (isLoading || !userProfile || !user) {
     return (
         <Card>
             <CardHeader>
@@ -148,7 +148,7 @@ export function ProfileForm() {
                   <FormLabel>Profile Picture</FormLabel>
                   <div className="flex items-center gap-4">
                     <Avatar className="h-20 w-20">
-                      <AvatarImage src={userProfile.photoURL} alt={userProfile.name} />
+                      <AvatarImage src={user.photoURL ?? undefined} alt={userProfile.name} />
                       <AvatarFallback>{userProfile.name?.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div className="flex-grow space-y-2">
@@ -273,7 +273,7 @@ export function ProfileForm() {
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select your risk tolerance" />
-                      </SelectTrigger>
+                      </Triggertrigger>
                     </FormControl>
                     <SelectContent>
                       <SelectItem value="Low">Low</SelectItem>
