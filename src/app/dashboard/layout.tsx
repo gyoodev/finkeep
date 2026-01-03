@@ -21,6 +21,10 @@ import { doc, serverTimestamp, getDoc } from 'firebase/firestore';
 import { DataProvider } from '@/context/data-context';
 import { AssetPriceProvider } from '@/context/asset-price-context';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useAdmin } from '@/hooks/use-admin';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { Shield } from 'lucide-react';
 
 export default function DashboardLayout({
   children,
@@ -30,6 +34,7 @@ export default function DashboardLayout({
   const { user, isUserLoading } = useUser();
   const { firestore } = useFirebase();
   const [isClient, setIsClient] = useState(false);
+  const { isAdmin } = useAdmin();
 
   useEffect(() => {
     setIsClient(true);
@@ -103,6 +108,14 @@ export default function DashboardLayout({
                          <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
                     </div>
                     <div className="flex items-center gap-4">
+                        {isClient && isAdmin && (
+                          <Button asChild variant="outline" size="sm">
+                            <Link href="/admin">
+                              <Shield className="mr-2 h-4 w-4" />
+                              Admin Panel
+                            </Link>
+                          </Button>
+                        )}
                         {isClient && <UserNav />}
                         <SidebarTrigger />
                     </div>
