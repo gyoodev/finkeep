@@ -1,12 +1,16 @@
 
+'use client';
 
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/logo';
 import Link from 'next/link';
-import Image from 'next/image';
 import { ShieldCheck, Zap, Bot } from 'lucide-react';
+import { useUser } from '@/firebase';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function LandingPage() {
+  const { user, isUserLoading } = useUser();
+
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground">
       {/* Header */}
@@ -17,12 +21,22 @@ export default function LandingPage() {
             <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" asChild>
-              <Link href="/login">Login</Link>
-            </Button>
-            <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full">
-              <Link href="/signup">Sign Up</Link>
-            </Button>
+            {isUserLoading ? (
+              <Skeleton className="h-10 w-44 rounded-full" />
+            ) : user ? (
+              <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full">
+                <Link href="/dashboard">Dashboard</Link>
+              </Button>
+            ) : (
+              <>
+                <Button variant="ghost" asChild>
+                  <Link href="/login">Login</Link>
+                </Button>
+                <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full">
+                  <Link href="/signup">Sign Up</Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </header>
