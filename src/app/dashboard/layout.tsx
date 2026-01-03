@@ -81,14 +81,11 @@ export default function DashboardLayout({
 
   return (
     <SidebarProvider>
-      <Sidebar variant="inset" collapsible="icon">
+      <Sidebar side="right" variant="sidebar" collapsible="offcanvas">
         <SidebarHeader className="items-center justify-center p-4">
-            <div className="flex items-center gap-2 group-data-[collapsible=icon]:hidden">
+            <div className="flex items-center gap-2">
                 <Logo />
                 <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
-            </div>
-            <div className="hidden items-center gap-2 group-data-[collapsible=icon]:flex">
-                <Logo />
             </div>
         </SidebarHeader>
         <Separator />
@@ -102,13 +99,16 @@ export default function DashboardLayout({
       </Sidebar>
        <AssetPriceProvider>
         <DataProvider>
-            <SidebarInset>
-                <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
-                    <SidebarTrigger className="md:hidden" />
-                    {/* We can add breadcrumbs or page title here later */}
+            <div className="flex-1">
+                <header className="sticky top-0 z-10 flex h-14 items-center justify-between gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
+                    <div className="flex items-center gap-2">
+                        <Logo />
+                         <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
+                    </div>
+                    <SidebarTrigger />
                 </header>
                 <main className="flex-1 p-4 sm:p-6">{children}</main>
-            </SidebarInset>
+            </div>
             <AssistantWidget />
         </DataProvider>
       </AssetPriceProvider>
