@@ -40,15 +40,17 @@
           "type": "string",
           "description": "The user's risk tolerance level (e.g., low, medium, high)."
         },
-        "isAdmin": {
-          "type": "boolean",
-          "description": "Indicates whether the user has administrative privileges."
+        "role": {
+          "type": "string",
+          "description": "The user's role in the application.",
+          "enum": ["user", "admin"]
         }
       },
       "required": [
         "id",
         "name",
-        "email"
+        "email",
+        "role"
       ]
     },
     "Transaction": {

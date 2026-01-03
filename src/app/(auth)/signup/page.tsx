@@ -74,7 +74,7 @@ export default function SignupPage() {
         currency: 'USD',
         monthlySalary: 0,
         riskTolerance: 'Medium',
-        isAdmin: false,
+        role: 'user',
       }, { merge: true });
       
       router.push('/dashboard');
@@ -100,7 +100,7 @@ export default function SignupPage() {
           currency: 'USD',
           monthlySalary: 0,
           riskTolerance: 'Medium',
-          isAdmin: false,
+          role: 'user',
         }, { merge: true });
         
         router.push('/dashboard');

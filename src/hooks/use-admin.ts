@@ -3,25 +3,23 @@ import { useLiveDoc, useFirestore, useUser, useMemoFirebase } from "@/firebase";
 import { doc } from "firebase/firestore";
 import type { UserProfile } from "@/lib/types";
 import { useMemo } from "react";
+import { useData } from "@/context/data-context";
 
 export function useAdmin() {
     const { user, isUserLoading } = useUser();
-    const { firestore } = useFirestore();
-
-    const userProfileRef = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
-        return doc(firestore, 'users', user.uid);
-    }, [firestore, user]);
-
-    const { data: userProfile, isLoading: isProfileLoading } = useLiveDoc<UserProfile>(userProfileRef);
+    const { userData, isLoading: isDataLoading } = useData();
 
     const { isAdmin, isLoading } = useMemo(() => {
-        const profileLoaded = !isUserLoading && !isProfileLoading;
-        if (!profileLoaded) {
+        if (isUserLoading || isDataLoading) {
             return { isAdmin: false, isLoading: true };
         }
-        return { isAdmin: userProfile?.isAdmin === true, isLoading: false };
-    }, [isUserLoading, isProfileLoading, userProfile]);
+        
+        if (!user || !userData.userProfile) {
+            return { isAdmin: false, isLoading: false };
+        }
+        
+        return { isAdmin: userData.userProfile.role === 'admin', isLoading: false };
+    }, [isUserLoading, isDataLoading, user, userData.userProfile]);
 
     return { isAdmin, isLoading };
 }

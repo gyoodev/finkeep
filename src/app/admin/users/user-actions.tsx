@@ -31,13 +31,13 @@ export function UserActions({ user }: UserActionsProps) {
 
   const handleToggleAdmin = async () => {
     const userRef = doc(firestore, `users`, user.id);
-    const newAdminStatus = !user.isAdmin;
+    const newRole = user.role === 'admin' ? 'user' : 'admin';
     
-    updateDocumentNonBlocking(userRef, { isAdmin: newAdminStatus });
+    updateDocumentNonBlocking(userRef, { role: newRole });
 
     toast({
         title: "User Updated",
-        description: `${user.name} has been ${newAdminStatus ? 'made an admin' : 'removed from admins'}.`
+        description: `${user.name} has been made a ${newRole}.`
     });
   };
 
@@ -56,7 +56,7 @@ export function UserActions({ user }: UserActionsProps) {
   return (
     <>
       <DropdownMenuItem onSelect={(e) => e.preventDefault()} onClick={handleToggleAdmin}>
-        {user.isAdmin ? 'Remove from Admins' : 'Make Admin'}
+        {user.role === 'admin' ? 'Remove from Admins' : 'Make Admin'}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
        <AlertDialog>

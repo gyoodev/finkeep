@@ -207,8 +207,8 @@ export function ProfileForm() {
                 <CardDescription>Manage your personal and financial information.</CardDescription>
             </div>
             <div className="flex flex-col items-center gap-2 mt-4 sm:mt-0">
-                <Badge variant={userProfile.isAdmin ? 'default' : 'secondary'}>
-                    {userProfile.isAdmin ? 'Admin' : 'User'}
+                <Badge variant={userProfile.role === 'admin' ? 'default' : 'secondary'} className="capitalize">
+                    {userProfile.role}
                 </Badge>
                 <div className="flex items-center gap-2">
                     <span className="text-sm text-muted-foreground">UID:</span>

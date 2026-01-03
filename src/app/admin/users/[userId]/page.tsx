@@ -67,7 +67,7 @@ export default function AdminUserProfilePage() {
             <div>
                 <div className="flex items-center gap-2">
                     <h1 className="text-2xl md:text-3xl font-bold">{user.name}</h1>
-                    <Badge variant={user.isAdmin ? 'default' : 'secondary'}>{user.isAdmin ? "Admin" : "User"}</Badge>
+                    <Badge variant={user.role === 'admin' ? 'default' : 'secondary'} className="capitalize">{user.role}</Badge>
                 </div>
                 <p className="text-muted-foreground">{user.email}</p>
             </div>

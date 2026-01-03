@@ -19,7 +19,7 @@ export type UserProfile = {
     currency: string;
     monthlySalary: number;
     riskTolerance: 'Low' | 'Medium' | 'High';
-    isAdmin?: boolean;
+    role: 'admin' | 'user';
 }
 
 export type Transaction = {

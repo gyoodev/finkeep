@@ -44,11 +44,11 @@ export const columns: ColumnDef<UserProfile>[] = [
     header: "Email",
   },
   {
-    accessorKey: "isAdmin",
+    accessorKey: "role",
     header: "Role",
     cell: ({ row }) => {
-      const isAdmin: boolean = row.getValue("isAdmin")
-      return <Badge variant={isAdmin ? 'default' : 'secondary'}>{isAdmin ? "Admin" : "User"}</Badge>
+      const role: string = row.getValue("role")
+      return <Badge variant={role === 'admin' ? 'default' : 'secondary'} className="capitalize">{role}</Badge>
     }
   },
   {
