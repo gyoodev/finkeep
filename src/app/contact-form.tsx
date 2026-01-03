@@ -1,6 +1,5 @@
 'use client';
-import { useActionState } from 'react';
-import { useFormStatus } from 'react-dom';
+import { useActionState, useFormStatus } from 'react-dom';
 import { handleContactForm } from './actions';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -44,7 +43,7 @@ export function ContactForm() {
   }, [state.isSuccess]);
 
   return (
-    <Card>
+    <Card className="bg-card/60 backdrop-blur-lg border-white/20">
       <CardContent className="pt-6">
         <form action={formAction} ref={formRef} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
