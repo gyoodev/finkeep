@@ -42,9 +42,13 @@ export function AssetPriceProvider({ children }: { children: ReactNode }) {
     const unsubscribe = onSnapshot(assetsQuery, 
       (snapshot) => {
         const assetData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Asset));
-        setAssets(assetData);
         
-        const initialPrices = assetData.reduce((acc, asset) => {
+        // Remove duplicates
+        const uniqueAssets = Array.from(new Map(assetData.map(asset => [asset.symbol, asset])).values());
+
+        setAssets(uniqueAssets);
+        
+        const initialPrices = uniqueAssets.reduce((acc, asset) => {
           acc[asset.symbol] = asset.price;
           return acc;
         }, {} as Prices);
@@ -64,6 +68,8 @@ export function AssetPriceProvider({ children }: { children: ReactNode }) {
 
   // Simulate price fluctuations
   useEffect(() => {
+    if (assets.length === 0) return;
+
     const interval = setInterval(() => {
       setPrices(currentPrices => {
         const newPrices: Prices = {};
