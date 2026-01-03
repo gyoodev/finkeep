@@ -15,6 +15,7 @@ export type UserProfile = {
     name: string;
     email: string;
     photoURL?: string;
+    phoneCountryCode?: string;
     phoneNumber?: string;
     currency: string;
     monthlySalary: number;

@@ -23,6 +23,7 @@ import { useFirestore, setDocumentNonBlocking, useUser } from "@/firebase"
 import { doc } from "firebase/firestore"
 import { useEffect } from "react"
 import { currencies } from "@/lib/currencies"
+import { phoneCodes } from "@/lib/phone-codes"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { UserProfile } from "@/lib/types"
 import { useData } from "@/context/data-context"
@@ -38,12 +39,25 @@ const profileFormSchema = z.object({
       message: "Only image URLs from ImgBB (i.ibb.co) are allowed.",
     }
   ),
-  phoneNumber: z.string().optional().or(z.literal('')),
+  phoneCountryCode: z.string().optional(),
+  phoneNumber: z.string().optional(),
   currency: z.string().min(3).max(3),
   monthlySalary: z.coerce.number().min(0, "Salary must be a positive number."),
   financialGoals: z.string().max(300, "Goals must be 300 characters or less.").optional(),
   riskTolerance: z.enum(["Low", "Medium", "High"]),
-})
+}).refine(data => {
+    if (data.phoneCountryCode && data.phoneNumber) {
+        const country = phoneCodes.find(c => c.value === data.phoneCountryCode);
+        if (country) {
+            const phoneLength = data.phoneNumber.replace(/\D/g, '').length;
+            return phoneLength >= country.min && phoneLength <= country.max;
+        }
+    }
+    return true;
+}, {
+    message: "Phone number does not match the required length for the selected country.",
+    path: ["phoneNumber"],
+});
 
 type ProfileFormValues = z.infer<typeof profileFormSchema>
 
@@ -60,6 +74,7 @@ export function ProfileForm() {
       name: '',
       email: '',
       photoURL: '',
+      phoneCountryCode: '+1',
       phoneNumber: '',
       currency: 'USD',
       monthlySalary: 0,
@@ -74,6 +89,7 @@ export function ProfileForm() {
       form.reset({
         ...userProfile,
         photoURL: userProfile.photoURL || '',
+        phoneCountryCode: userProfile.phoneCountryCode || '+1',
         phoneNumber: userProfile.phoneNumber || '',
       });
     }
@@ -198,19 +214,41 @@ export function ProfileForm() {
                         </FormItem>
                     )}
                 />
-                <FormField
-                    control={form.control}
-                    name="phoneNumber"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Phone Number</FormLabel>
-                        <FormControl>
-                            <Input type="tel" placeholder="(123) 456-7890" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
+                <FormItem>
+                    <FormLabel>Phone Number</FormLabel>
+                    <div className="flex gap-2">
+                        <FormField
+                            control={form.control}
+                            name="phoneCountryCode"
+                            render={({ field }) => (
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger className="w-[120px]">
+                                            <SelectValue placeholder="Code" />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {phoneCodes.map(code => (
+                                            <SelectItem key={code.value} value={code.value}>
+                                                {code.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="phoneNumber"
+                            render={({ field }) => (
+                                <FormControl>
+                                    <Input type="tel" placeholder="555-1234" {...field} />
+                                </FormControl>
+                            )}
+                        />
+                    </div>
+                     <FormMessage>{form.formState.errors.phoneNumber?.message}</FormMessage>
+                </FormItem>
                  <FormField
                   control={form.control}
                   name="currency"
