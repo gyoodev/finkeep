@@ -148,7 +148,7 @@ export function ProfileForm() {
                   <FormLabel>Profile Picture</FormLabel>
                   <div className="flex items-center gap-4">
                     <Avatar className="h-20 w-20">
-                      <AvatarImage src={field.value || `https://avatar.vercel.sh/${userProfile.email}.png`} alt={userProfile.name} />
+                      <AvatarImage src={userProfile.photoURL} alt={userProfile.name} />
                       <AvatarFallback>{userProfile.name?.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div className="flex-grow space-y-2">
