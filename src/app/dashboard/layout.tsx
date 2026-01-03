@@ -108,7 +108,7 @@ export default function DashboardLayout({
                          <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
                     </div>
                     <div className="flex items-center gap-4">
-                        {isClient && isAdmin && (
+                        {isClient && !isUserLoading && isAdmin && (
                           <Button asChild variant="outline" size="sm">
                             <Link href="/admin">
                               <Shield className="mr-2 h-4 w-4" />
