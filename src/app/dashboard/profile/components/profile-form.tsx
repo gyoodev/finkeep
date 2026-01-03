@@ -47,7 +47,7 @@ import { Badge } from "@/components/ui/badge"
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   email: z.string().email(),
-  photoURL: z.string().url("Please enter a valid URL.").optional().or(z.literal('')),
+  photoURL: z.string().url("Please enter a valid URL.").or(z.literal('')).optional(),
   phoneCountryCode: z.string().optional(),
   phoneNumber: z.string().optional(),
   currency: z.string().min(3).max(3),
@@ -129,12 +129,20 @@ export function ProfileForm() {
         setDocumentNonBlocking(userProfileRef, updateData, { merge: true });
 
         // Update Firebase Auth profile as well (non-blocking)
-        if (user && user.displayName !== data.name) {
-            updateProfile(user, {
-                displayName: data.name,
-            }).catch(error => {
-                console.error("Error updating Firebase Auth profile:", error);
-            });
+        if (user) {
+            const authUpdateData: { displayName?: string; photoURL?: string } = {};
+            if (user.displayName !== data.name) {
+                authUpdateData.displayName = data.name;
+            }
+            if (data.photoURL && user.photoURL !== data.photoURL) {
+                authUpdateData.photoURL = data.photoURL;
+            }
+
+            if (Object.keys(authUpdateData).length > 0) {
+                 updateProfile(user, authUpdateData).catch(error => {
+                    console.error("Error updating Firebase Auth profile:", error);
+                });
+            }
         }
 
 
@@ -220,7 +228,7 @@ export function ProfileForm() {
                   <FormLabel>Profile Picture</FormLabel>
                   <div className="flex items-center gap-4">
                     <Avatar className="h-20 w-20">
-                      <AvatarImage src={user.photoURL ?? undefined} alt={userProfile.name} />
+                      <AvatarImage src={field.value || user.photoURL || undefined} alt={userProfile.name} />
                       <AvatarFallback>{userProfile.name?.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <div className="flex-grow space-y-2">
@@ -431,5 +439,7 @@ export function ProfileForm() {
     </Card>
   )
 }
+
+    
 
     
