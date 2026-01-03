@@ -1,3 +1,4 @@
+
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -39,7 +40,8 @@ import { useData } from "@/context/data-context"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
-import { Check, ChevronsUpDown } from "lucide-react"
+import { Check, ChevronsUpDown, Copy } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 
 const profileFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
@@ -155,6 +157,16 @@ export function ProfileForm() {
     }
   }
 
+  const copyUidToClipboard = () => {
+    if (user) {
+        navigator.clipboard.writeText(user.uid);
+        toast({
+            title: "Copied to clipboard!",
+            description: "Your User ID has been copied.",
+        });
+    }
+  }
+
   if (isLoading || !userProfile || !user) {
     return (
         <Card>
@@ -183,8 +195,21 @@ export function ProfileForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Your Profile</CardTitle>
-        <CardDescription>Manage your personal and financial information.</CardDescription>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <CardTitle>Your Profile</CardTitle>
+                <CardDescription>Manage your personal and financial information.</CardDescription>
+            </div>
+            <div className="flex items-center gap-2 mt-2 sm:mt-0">
+                <Badge variant={userProfile.isAdmin ? 'default' : 'secondary'}>
+                    {userProfile.isAdmin ? 'Admin' : 'User'}
+                </Badge>
+                <Badge variant="outline" className="flex items-center gap-2">
+                    <span className="font-mono text-xs">{user.uid}</span>
+                    <Copy className="h-3 w-3 cursor-pointer" onClick={copyUidToClipboard} />
+                </Badge>
+            </div>
+        </div>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -408,3 +433,5 @@ export function ProfileForm() {
     </Card>
   )
 }
+
+  
