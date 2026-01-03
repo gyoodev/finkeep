@@ -1,4 +1,3 @@
-
 'use client';
 import { MainNav } from '@/components/main-nav';
 import { UserNav } from '@/components/user-nav';
@@ -18,12 +17,9 @@ import { AssistantWidget } from '@/components/assistant-widget';
 import { useState, useEffect } from 'react';
 import { useAdmin } from '@/hooks/use-admin';
 import { useRouter } from 'next/navigation';
+import { DataProvider, AssetPriceProvider } from '@/context/';
 
-export default function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const { user } = useUser();
   const { isAdmin, isLoading } = useAdmin();
   const router = useRouter();
@@ -34,10 +30,10 @@ export default function AdminLayout({
   }, []);
 
   useEffect(() => {
-    if (!isLoading && !isAdmin) {
+    if (isClient && !isLoading && !isAdmin) {
       router.push('/dashboard');
     }
-  }, [isAdmin, isLoading, router]);
+  }, [isAdmin, isLoading, router, isClient]);
 
   const displayName = user?.displayName || MOCK_USER.name;
   const displayEmail = user?.email || MOCK_USER.email;
@@ -83,5 +79,19 @@ export default function AdminLayout({
         <AssistantWidget />
       </SidebarInset>
     </SidebarProvider>
+  );
+}
+
+export default function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <AssetPriceProvider>
+      <DataProvider>
+        <AdminLayoutContent>{children}</AdminLayoutContent>
+      </DataProvider>
+    </AssetPriceProvider>
   );
 }

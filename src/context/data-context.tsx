@@ -40,19 +40,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     </div>
   );
 
-  // While data is loading for the first time, show loading skeleton inside the main content area.
-  // The layout itself (sidebar, header) should still render.
-  // Let child components decide if they need to show their own loading state
-  // if data is being refetched.
   return (
     <DataContext.Provider value={{ userData: data, isLoading, error }}>
       {isLoading && !data.userProfile ? (
-        // Pass a loading state as children if we are loading and have no data at all
         <main className="flex-1 p-4 sm:p-6">
             {LoadingComponent}
         </main>
       ) : error ? (
-        // Pass an error state if something went wrong
          <main className="flex-1 p-4 sm:p-6">
             {ErrorComponent}
         </main>
