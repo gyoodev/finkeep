@@ -99,3 +99,12 @@ export type ContactMessage = {
     message: string;
     createdAt: string;
 }
+
+export type Plan = {
+    id: string;
+    name: string;
+    description: string;
+    price: number;
+    features: string[];
+    isPopular: boolean;
+}

@@ -1,31 +1,32 @@
 
 'use client';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { FileText } from "lucide-react";
+import { columns } from "./columns";
+import { DataTable } from "./data-table";
+import { useLiveCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { collection, query, orderBy } from "firebase/firestore";
+import type { Plan } from "@/lib/types";
+import { useAdmin } from "@/hooks/use-admin";
 
 export default function AdminPlansPage() {
-    return (
-        <div className="space-y-6">
-            <div>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Manage Plans</h1>
-                <p className="text-muted-foreground">
-                    View, create, and edit subscription plans.
-                </p>
-            </div>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Plans</CardTitle>
-                    <CardDescription>
-                        This section is under development.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col items-center justify-center h-48 gap-2 text-center">
-                    <FileText className="h-12 w-12 text-muted-foreground" />
-                    <p className="text-muted-foreground">
-                        Functionality for managing plans will be implemented here.
-                    </p>
-                </CardContent>
-            </Card>
-        </div>
-    );
+  const firestore = useFirestore();
+  const { isAdmin } = useAdmin();
+
+  const plansQuery = useMemoFirebase(() => {
+    if (!firestore || !isAdmin) return null;
+    return query(collection(firestore, "plans"), orderBy("price", "asc"));
+  }, [firestore, isAdmin]);
+
+  const { data: plans, isLoading } = useLiveCollection<Plan>(plansQuery);
+
+  return (
+    <div className="space-y-6">
+       <div>
+        <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Manage Plans</h1>
+        <p className="text-muted-foreground">
+          View, create, and edit subscription plans for your application.
+        </p>
+      </div>
+      <DataTable columns={columns} data={plans ?? []} isLoading={isLoading} />
+    </div>
+  )
 }

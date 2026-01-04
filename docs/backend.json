@@ -177,6 +177,20 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "email", "message", "createdAt"]
+    },
+    "Plan": {
+        "title": "Plan",
+        "type": "object",
+        "description": "Represents a pricing plan for the application.",
+        "properties": {
+            "id": { "type": "string" },
+            "name": { "type": "string" },
+            "description": { "type": "string" },
+            "price": { "type": "number" },
+            "features": { "type": "array", "items": { "type": "string" } },
+            "isPopular": { "type": "boolean" }
+        },
+        "required": ["name", "price", "description", "features"]
     }
   },
   "auth": {
@@ -221,6 +235,10 @@
     "/contactMessages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
       "description": "Stores messages submitted from the public contact form."
+    },
+    "/plans/{planId}": {
+        "schema": { "$ref": "#/entities/Plan" },
+        "description": "Stores pricing plans for the application."
     }
   }
 }
