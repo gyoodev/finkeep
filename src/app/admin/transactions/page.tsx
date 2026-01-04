@@ -5,14 +5,16 @@ import { collectionGroup, query } from "firebase/firestore";
 import type { Transaction } from "@/lib/types";
 import { DataTable } from "./data-table";
 import { columns } from "./columns";
+import { useAdmin } from "@/hooks/use-admin";
 
 export default function AdminTransactionsPage() {
   const firestore = useFirestore();
+  const { isAdmin } = useAdmin();
 
   const transactionsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !isAdmin) return null;
     return query(collectionGroup(firestore, "transactions"));
-  }, [firestore]);
+  }, [firestore, isAdmin]);
 
   const { data: transactions, isLoading } = useLiveCollection<Transaction>(transactionsQuery);
 

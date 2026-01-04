@@ -5,14 +5,16 @@ import { collectionGroup, query } from "firebase/firestore";
 import type { Budget } from "@/lib/types";
 import { DataTable } from "./data-table";
 import { columns } from "./columns";
+import { useAdmin } from "@/hooks/use-admin";
 
 export default function AdminBudgetsPage() {
   const firestore = useFirestore();
+  const { isAdmin } = useAdmin();
 
   const budgetsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !isAdmin) return null;
     return query(collectionGroup(firestore, "budgets"));
-  }, [firestore]);
+  }, [firestore, isAdmin]);
 
   const { data: budgets, isLoading } = useLiveCollection<Budget>(budgetsQuery);
 
