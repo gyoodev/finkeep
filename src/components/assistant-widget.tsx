@@ -22,6 +22,7 @@ import { collection, query, orderBy, limit, getDocs, addDoc, serverTimestamp, up
 import type { FinKeepChat, UserProfile, Transaction } from '@/lib/types';
 import { doc } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
+import { getSpendingSummary } from '@/app/dashboard/assistant/actions';
 
 
 interface Message {
@@ -184,9 +185,41 @@ export function AssistantWidget() {
     }
   };
   
-  const handleOptionClick = (option: string) => {
-    const fakeEvent = { preventDefault: () => {} } as React.FormEvent;
-    handleSendMessage(fakeEvent, option);
+  const handleOptionClick = async (option: string) => {
+    if (option === 'Summarize my spending') {
+        if (!userData.userProfile || !userData.transactions) {
+            console.error("User data not available for summary.");
+            return;
+        }
+
+        const userMessage: Message = {
+            id: Date.now().toString(),
+            text: option,
+            sender: 'user',
+            timestamp: new Date().toISOString(),
+        };
+        setMessages(prev => [...prev, userMessage]);
+        setIsBotLoading(true);
+        
+        const { message, error } = await getSpendingSummary(
+            userData.userProfile.monthlySalary, 
+            userData.transactions
+        );
+
+        const botMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            text: error || message || "I couldn't generate a summary.",
+            sender: 'bot',
+            timestamp: new Date().toISOString(),
+        };
+
+        setMessages(prev => [...prev, botMessage]);
+        setIsBotLoading(false);
+
+    } else {
+        const fakeEvent = { preventDefault: () => {} } as React.FormEvent;
+        handleSendMessage(fakeEvent, option);
+    }
   };
 
 

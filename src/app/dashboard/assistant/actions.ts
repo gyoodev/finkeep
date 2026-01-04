@@ -1,8 +1,10 @@
+
 'use server';
 
 import { generateBudgetPlan } from "@/ai/flows/generate-budget-plan";
 import { getInvestmentSuggestions } from "@/ai/flows/get-investment-suggestions";
 import { summarizeSpendingHabits } from "@/ai/flows/summarize-spending-habits";
+import type { Transaction } from "@/lib/types";
 
 export async function handleGenerateBudgetPlan(prevState: any, formData: FormData) {
     try {
@@ -37,23 +39,36 @@ export async function handleGetInvestmentSuggestions(prevState: any, formData: F
 }
 
 
-export async function handleSummarizeSpending(prevState: any, formData: FormData) {
+export async function getSpendingSummary(monthlyIncome: number, transactions: Transaction[]): Promise<{ message: string | null, error: string | null }> {
     try {
-        // This is a simplified version. A real app would fetch transaction data.
-        const input = {
-            monthlyIncome: 5750,
-            totalExpenses: 1546.24,
-            categoryExpenses: {
-                "Food": 230.75,
-                "Transport": 45.50,
-                "Housing": 1200,
-                "Entertainment": 45.99,
-                "Shopping": 25.00
+        const now = new Date();
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+        
+        const monthlyTransactions = transactions.filter(t => t.date >= startOfMonth);
+
+        const categoryExpenses: Record<string, number> = {};
+        let totalExpenses = 0;
+
+        monthlyTransactions.forEach(transaction => {
+            if (transaction.type === 'Expense') {
+                totalExpenses += transaction.amount;
+                if (categoryExpenses[transaction.category]) {
+                    categoryExpenses[transaction.category] += transaction.amount;
+                } else {
+                    categoryExpenses[transaction.category] = transaction.amount;
+                }
             }
-        };
-        const result = await summarizeSpendingHabits(input);
+        });
+
+        const result = await summarizeSpendingHabits({
+            monthlyIncome,
+            totalExpenses,
+            categoryExpenses,
+        });
+
         return { message: result.spendingSummary, error: null };
     } catch (e: any) {
-        return { message: null, error: e.message };
+        console.error("Error summarizing spending:", e);
+        return { message: null, error: e.message || "Failed to get spending summary." };
     }
 }
