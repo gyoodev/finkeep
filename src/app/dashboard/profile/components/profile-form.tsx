@@ -41,6 +41,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { Check, ChevronsUpDown, Copy } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { updateProfile } from "firebase/auth"
 
 const profileFormSchema = z.object({
   name: z.string().optional(),
@@ -108,34 +109,25 @@ export function ProfileForm() {
   }, [userProfile, form]);
 
   async function onSubmit(data: ProfileFormValues) {
-    if (!user || !firestore) {
-        toast({
-            title: "Connection not ready",
-            description: "Please wait a moment and try again.",
-            variant: "destructive",
-        });
-        return;
-    }
-
+    if (!user || !firestore) return;
+  
     try {
-        const userProfileRef = doc(firestore, "users", user.uid);
-        
-        // Directly update with all form data. Firestore handles the diff.
-        updateDocumentNonBlocking(userProfileRef, data);
-
-        toast({
-            title: "Profile Updated",
-            description: "Your financial profile has been saved successfully.",
-        });
+      const userProfileRef = doc(firestore, 'users', user.uid);
+      updateDocumentNonBlocking(userProfileRef, data);
+  
+      toast({
+        title: 'Profile Updated',
+        description: 'Your financial profile has been saved successfully.',
+      });
     } catch (error) {
-        console.error("Error submitting profile:", error);
-        toast({
-            title: "Update Failed",
-            description: "There was an error updating your profile.",
-            variant: "destructive",
-        });
+      console.error('Error submitting profile:', error);
+      toast({
+        title: 'Update Failed',
+        description: 'There was an error updating your profile.',
+        variant: 'destructive',
+      });
     }
-}
+  }
 
 
   const copyUidToClipboard = () => {
@@ -404,3 +396,5 @@ export function ProfileForm() {
     </Card>
   )
 }
+
+    
