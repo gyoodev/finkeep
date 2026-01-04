@@ -3,7 +3,6 @@
 import { z } from 'zod';
 import { initializeFirebase } from './firebase-admin';
 import { collection, addDoc, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
-import { getAuth } from 'firebase-admin/auth';
 
 const contactSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -64,7 +63,6 @@ export async function updateUserProfile(userId: string, data: unknown) {
     const validatedFields = profileFormSchema.safeParse(data);
 
     if (!validatedFields.success) {
-        // This should not happen if client-side validation is working
         throw new Error("Invalid data provided to server action.");
     }
     
@@ -73,15 +71,10 @@ export async function updateUserProfile(userId: string, data: unknown) {
     }
 
     try {
-        const { db, app } = initializeFirebase();
+        const { db } = initializeFirebase();
         const userProfileRef = doc(db, 'users', userId);
         
         await updateDoc(userProfileRef, validatedFields.data);
-
-        // Also update the display name in Firebase Auth
-        await getAuth(app).updateUser(userId, {
-          displayName: validatedFields.data.name
-        });
 
         return { success: true, message: "Profile updated successfully." };
     } catch (error) {
