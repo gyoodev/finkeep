@@ -1,10 +1,9 @@
-
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
-import { useState } from "react"
+import { useState, useTransition } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Form,
@@ -27,19 +26,17 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
-import { useFirestore, updateDocumentNonBlocking, useUser } from "@/firebase"
-import { doc } from "firebase/firestore"
 import { useEffect } from "react"
 import { currencies } from "@/lib/currencies"
 import { phoneCodes } from "@/lib/phone-codes"
 import { Skeleton } from "@/components/ui/skeleton"
-import type { UserProfile } from "@/lib/types"
 import { useData } from "@/context/data-context"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { Check, ChevronsUpDown, Copy } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { updateUserProfile } from "@/app/actions"
 
 const profileFormSchema = z.object({
   name: z.string().optional(),
@@ -73,10 +70,10 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>
 
 export function ProfileForm() {
   const { toast } = useToast()
-  const { firestore } = useFirestore();
   const { userData, isLoading: isDataLoading } = useData();
   const userProfile = userData.userProfile;
   const [openCombobox, setOpenCombobox] = useState(false)
+  const [isPending, startTransition] = useTransition();
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
@@ -103,32 +100,35 @@ export function ProfileForm() {
   }, [userProfile, form]);
 
   async function onSubmit(data: ProfileFormValues) {
-    if (!userProfile || !firestore) {
+    if (!userProfile) {
       toast({
         title: 'Error',
-        description: 'Connection not ready. Please try again.',
+        description: 'User data not available. Please refresh the page.',
         variant: 'destructive',
       });
       return;
     }
   
-    try {
-      const userProfileRef = doc(firestore, 'users', userProfile.id);
-      
-      updateDocumentNonBlocking(userProfileRef, data);
-  
-      toast({
-        title: 'Profile Updated',
-        description: 'Your financial profile has been saved successfully.',
-      });
-    } catch (error) {
-      console.error('Error submitting profile:', error);
-      toast({
-        title: 'Update Failed',
-        description: 'There was an error updating your profile.',
-        variant: 'destructive',
-      });
-    }
+    startTransition(async () => {
+      try {
+        const result = await updateUserProfile(userProfile.id, data);
+        if (result.success) {
+            toast({
+                title: 'Profile Updated',
+                description: 'Your financial profile has been saved successfully.',
+            });
+        } else {
+            throw new Error(result.message);
+        }
+      } catch (error) {
+        console.error('Error submitting profile:', error);
+        toast({
+          title: 'Update Failed',
+          description: error instanceof Error ? error.message : "There was an error updating your profile.",
+          variant: 'destructive',
+        });
+      }
+    });
   }
 
 
@@ -373,8 +373,8 @@ export function ProfileForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={isDataLoading || form.formState.isSubmitting}>
-              {form.formState.isSubmitting ? 'Saving...' : 'Update Profile'}
+            <Button type="submit" disabled={isDataLoading || isPending}>
+              {isPending ? "Saving..." : "Update Profile"}
             </Button>
           </form>
         </Form>
@@ -382,7 +382,3 @@ export function ProfileForm() {
     </Card>
   )
 }
-
-    
-
-    
