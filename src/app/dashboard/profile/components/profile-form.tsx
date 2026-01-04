@@ -116,10 +116,8 @@ export function ProfileForm() {
     try {
         const userProfileRef = doc(firestore, "users", user.uid);
         
-        const updateData: Partial<UserProfile> = { ...data };
-
         // Use a non-blocking update for Firestore
-        updateDocumentNonBlocking(userProfileRef, updateData);
+        updateDocumentNonBlocking(userProfileRef, data);
 
         // Update Firebase Auth profile as well (non-blocking)
         const authUpdateData: { displayName?: string; photoURL?: string } = {};
