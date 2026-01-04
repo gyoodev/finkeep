@@ -28,7 +28,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useToast } from "@/hooks/use-toast"
-import { useFirestore, setDocumentNonBlocking, useUser } from "@/firebase"
+import { useFirestore, updateDocumentNonBlocking, useUser } from "@/firebase"
 import { doc } from "firebase/firestore"
 import { updateProfile } from "firebase/auth"
 import { useEffect } from "react"
@@ -119,7 +119,7 @@ export function ProfileForm() {
         const updateData: Partial<UserProfile> = { ...data };
 
         // Use a non-blocking update for Firestore
-        setDocumentNonBlocking(userProfileRef, updateData, { merge: true });
+        updateDocumentNonBlocking(userProfileRef, updateData);
 
         // Update Firebase Auth profile as well (non-blocking)
         const authUpdateData: { displayName?: string; photoURL?: string } = {};
