@@ -1,4 +1,3 @@
-
 import admin from "firebase-admin";
 import { getApps, getApp } from "firebase-admin/app";
 import { getFirestore } from 'firebase-admin/firestore';
@@ -35,7 +34,22 @@ const firebaseAdminConfig = serviceAccount
     ? { credential: admin.credential.cert(serviceAccount) }
     : {};
 
-const app = !getApps().length ? admin.initializeApp(firebaseAdminConfig) : getApp();
+let app;
+try {
+    app = !getApps().length ? admin.initializeApp(firebaseAdminConfig) : getApp();
+} catch (e) {
+    console.error("Firebase Admin SDK Initialization Error:", e);
+    // In a serverless environment, sometimes re-initialization can be an issue.
+    // If it's already initialized, just get the app.
+    if (getApps().length) {
+        app = getApp();
+    } else {
+        // If it fails and there's no app, we re-throw or handle as critical.
+        // For now, let's assume getApp() will work if initialization fails due to "already exists".
+        throw new Error("Could not initialize Firebase Admin SDK.");
+    }
+}
+
 const db = getFirestore(app);
 
 export function initializeFirebase() {
