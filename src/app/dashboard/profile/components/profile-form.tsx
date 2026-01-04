@@ -115,7 +115,6 @@ export function ProfileForm() {
         
         const updateData: { [key: string]: any } = {};
         for (const [key, value] of Object.entries(data)) {
-            // Only include fields that are not undefined
             if (value !== undefined) {
                 updateData[key] = value;
             }
@@ -325,7 +324,7 @@ export function ProfileForm() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Currency</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select a currency" />
