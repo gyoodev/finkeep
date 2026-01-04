@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -9,6 +10,7 @@ import {
   Users,
   AreaChart,
   MessageSquare,
+  CreditCard,
 } from 'lucide-react';
 import type { NavItem } from '@/lib/types';
 import { useAdmin } from '@/hooks/use-admin';
@@ -20,6 +22,7 @@ const navItems: NavItem[] = [
   { href: '/dashboard/transactions', label: 'Transactions', icon: ArrowRightLeft },
   { href: '/dashboard/budgets', label: 'Budgets', icon: PiggyBank },
   { href: '/dashboard/investments', label: 'Investments', icon: AreaChart },
+  { href: '/dashboard/pricing', label: 'Pricing', icon: CreditCard },
 ];
 
 const adminNavItems: NavItem[] = [

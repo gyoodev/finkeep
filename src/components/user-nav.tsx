@@ -54,7 +54,9 @@ export function UserNav() {
                 <Link href="/admin">Admin Panel</Link>
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem>Settings</DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/dashboard/pricing">Pricing</Link>
+          </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
