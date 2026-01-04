@@ -77,7 +77,7 @@ export function ProfileForm() {
   const { toast } = useToast()
   const { firestore } = useFirestore();
   const { user } = useUser();
-  const { userData, isLoading } = useData();
+  const { userData, isLoading: isDataLoading } = useData();
   const userProfile = userData.userProfile;
   const [openCombobox, setOpenCombobox] = useState(false)
 
@@ -109,19 +109,24 @@ export function ProfileForm() {
 
   async function onSubmit(data: ProfileFormValues) {
     if (!user || !firestore) {
-      return;
-    };
-    
+        toast({
+            title: "Connection not ready",
+            description: "Please wait a moment and try again.",
+            variant: "destructive",
+        });
+        return;
+    }
+
     try {
         const userProfileRef = doc(firestore, "users", user.uid);
         
-        // Use a non-blocking update for Firestore. This is the source of truth.
+        // Directly update with all form data. Firestore handles the diff.
         updateDocumentNonBlocking(userProfileRef, data);
 
         toast({
-        title: "Profile Updated",
-        description: "Your financial profile has been saved successfully.",
-        })
+            title: "Profile Updated",
+            description: "Your financial profile has been saved successfully.",
+        });
     } catch (error) {
         console.error("Error submitting profile:", error);
         toast({
@@ -130,7 +135,8 @@ export function ProfileForm() {
             variant: "destructive",
         });
     }
-  }
+}
+
 
   const copyUidToClipboard = () => {
     if (user) {
@@ -142,7 +148,7 @@ export function ProfileForm() {
     }
   }
 
-  if (isLoading) {
+  if (isDataLoading) {
     return (
         <Card>
             <CardHeader>
@@ -389,7 +395,7 @@ export function ProfileForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={form.formState.isSubmitting}>
+            <Button type="submit" disabled={isDataLoading || form.formState.isSubmitting}>
               {form.formState.isSubmitting ? 'Saving...' : 'Update Profile'}
             </Button>
           </form>
