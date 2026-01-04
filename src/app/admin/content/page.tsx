@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useLiveCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
@@ -10,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
@@ -42,30 +41,39 @@ export default function AdminContentPage() {
 
   const form = useForm<ContentFormValues>({
     resolver: zodResolver(contentFormSchema),
+    defaultValues: {
+      contentItems: []
+    }
   });
 
-  const { fields } = useFieldArray({
+  const { fields, replace } = useFieldArray({
     control: form.control,
     name: 'contentItems',
   });
 
   useEffect(() => {
     if (legalContent) {
-      form.reset({ contentItems: legalContent });
+      // 'replace' is safer than 'reset' when working with field arrays
+      // as it correctly manages the array fields state.
+      replace(legalContent);
     }
-  }, [legalContent, form]);
+  }, [legalContent, replace]);
 
   async function onSubmit(data: ContentFormValues) {
     if (!firestore) return;
 
     try {
-        for (const item of data.contentItems) {
+        const updatePromises = data.contentItems.map(item => {
             const docRef = doc(firestore, 'legalContent', item.id);
-            updateDocumentNonBlocking(docRef, {
+            // Use updateDocumentNonBlocking for optimistic UI updates
+            return updateDocumentNonBlocking(docRef, {
                 title: item.title,
                 content: item.content
             });
-        }
+        });
+        
+        await Promise.all(updatePromises);
+
         toast({
             title: 'Content Updated',
             description: 'All legal content pages have been updated successfully.',
@@ -83,8 +91,12 @@ export default function AdminContentPage() {
   if (isLoading) {
     return (
         <div className="space-y-6">
-            <Skeleton className="h-10 w-1/3" />
-            <Skeleton className="h-8 w-2/3" />
+            <div className="space-y-2">
+                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Manage Page Content</h1>
+                <p className="text-muted-foreground">
+                    Edit the content for the FAQ, Terms of Use, and Privacy Policy pages.
+                </p>
+            </div>
             <div className="space-y-4">
                 <Skeleton className="h-64 w-full" />
                 <Skeleton className="h-64 w-full" />
@@ -108,8 +120,8 @@ export default function AdminContentPage() {
           {fields.map((field, index) => (
             <Card key={field.id}>
               <CardHeader>
-                <CardTitle className="capitalize">{field.id}</CardTitle>
-                <CardDescription>Edit content for the {field.id} page.</CardDescription>
+                <CardTitle className="capitalize">{field.id.replace(/([A-Z])/g, ' $1')}</CardTitle>
+                <CardDescription>Edit content for the {field.title} page.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <FormField
