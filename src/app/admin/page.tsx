@@ -1,7 +1,7 @@
 
 'use client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Users, MessageSquare, Wallet, Landmark, AreaChart, FileText, Repeat, Package } from 'lucide-react';
+import { Users, MessageSquare, Wallet, Landmark, AreaChart, FileText, Repeat, Package, NotepadText } from 'lucide-react';
 import Link from 'next/link';
 import { useFirestore } from '@/firebase';
 import { collection, collectionGroup, query, getDocs } from 'firebase/firestore';
@@ -17,6 +17,7 @@ const adminLinks = [
     { href: '/admin/budgets', title: 'Budgets', description: 'View all user-created budgets.', icon: Landmark, collectionName: 'budgets' },
     { href: '/admin/investments', title: 'Investments', description: 'Oversee all user investments.', icon: AreaChart, collectionName: 'investments' },
     { href: '/admin/plans', title: 'Plans', description: 'Manage subscription plans.', icon: FileText },
+    { href: '/admin/content', title: 'Content', description: 'Edit legal & FAQ pages.', icon: NotepadText },
     { href: '/admin/subscriptions', title: 'Subscriptions', description: 'View all active subscriptions.', icon: Repeat },
     { href: '/admin/payments', title: 'Payments', description: 'Review payment history.', icon: Package },
 ]

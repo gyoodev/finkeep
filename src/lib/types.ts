@@ -14,8 +14,8 @@ export type UserProfile = {
     id: string;
     name: string;
     email: string;
-    phoneCountryCode?: string;
-    phoneNumber?: string;
+    phoneCountryCode?: string | null;
+    phoneNumber?: string | null;
     currency: string;
     monthlySalary: number;
     riskTolerance: 'Low' | 'Medium' | 'High';
@@ -106,4 +106,10 @@ export type Plan = {
     price: number;
     features: string[];
     isPopular: boolean;
+}
+
+export type LegalContent = {
+    id: string;
+    title: string;
+    content: string;
 }

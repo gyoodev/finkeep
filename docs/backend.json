@@ -186,6 +186,17 @@
             "isPopular": { "type": "boolean" }
         },
         "required": ["name", "price", "description", "features"]
+    },
+    "LegalContent": {
+        "title": "LegalContent",
+        "type": "object",
+        "description": "Stores content for legal/info pages like FAQ, Terms, Privacy.",
+        "properties": {
+            "id": { "type": "string" },
+            "title": { "type": "string" },
+            "content": { "type": "string" }
+        },
+        "required": ["title", "content"]
     }
   },
   "auth": {
@@ -234,6 +245,10 @@
     "/plans/{planId}": {
         "schema": { "$ref": "#/entities/Plan" },
         "description": "Stores pricing plans for the application."
+    },
+    "/legalContent/{docId}": {
+        "schema": { "$ref": "#/entities/LegalContent" },
+        "description": "Stores content for legal/info pages."
     }
   }
 }

@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -15,6 +16,7 @@ import {
   FileText,
   Repeat,
   Package,
+  NotepadText,
 } from 'lucide-react';
 import type { NavItem } from '@/lib/types';
 import { useAdmin } from '@/hooks/use-admin';
@@ -36,6 +38,7 @@ const adminNavItems: NavItem[] = [
     { href: '/admin/budgets', label: 'Budgets', icon: Landmark },
     { href: '/admin/investments', label: 'Investments', icon: AreaChart },
     { href: '/admin/plans', label: 'Plans', icon: FileText },
+    { href: '/admin/content', label: 'Content', icon: NotepadText },
     { href: '/admin/subscriptions', label: 'Subscriptions', icon: Repeat },
     { href: '/admin/payments', label: 'Payments', icon: Package },
 ]

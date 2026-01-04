@@ -110,8 +110,8 @@ export default function LandingPage() {
         {/* Contact Section */}
         <section id="contact" className="w-full py-12 md:py-24 lg:py-32">
           <div className="container px-4 md:px-6">
-            <div className="grid gap-12">
-              <div className="space-y-4 text-center">
+            <div className="grid gap-12 text-center">
+              <div className="space-y-4">
                 <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm">Contact Us</div>
                 <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Get in Touch</h2>
                 <p className="mx-auto max-w-[600px] text-muted-foreground md:text-xl/relaxed">
@@ -132,18 +132,17 @@ export default function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="flex items-center justify-center p-6 border-t">
-        <p className="text-sm text-muted-foreground">
-          &copy; {new Date().getFullYear()} FinKeep. All rights reserved. Developed by{' '}
-          <a
-            href="https://gkdev.org"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline"
-          >
-            GKDEV
-          </a>
-        </p>
+      <footer className="border-t">
+        <div className="container mx-auto py-8 px-4 md:px-6 flex flex-col md:flex-row items-center justify-between gap-4">
+            <p className="text-sm text-muted-foreground">
+            &copy; {new Date().getFullYear()} FinKeep. All rights reserved.
+            </p>
+            <div className="flex gap-4 text-sm">
+                <Link href="/terms" className="text-muted-foreground hover:text-primary">Terms of Use</Link>
+                <Link href="/privacy" className="text-muted-foreground hover:text-primary">Privacy Policy</Link>
+                <Link href="/faq" className="text-muted-foreground hover:text-primary">FAQ</Link>
+            </div>
+        </div>
       </footer>
     </div>
   );
