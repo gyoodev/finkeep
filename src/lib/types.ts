@@ -1,4 +1,5 @@
 
+
 import { LucideIcon } from "lucide-react";
 
 export type User = {
@@ -112,4 +113,15 @@ export type LegalContent = {
     id: string;
     title: string;
     content: string;
+}
+
+export type FaqQuestion = {
+    question: string;
+    answer: string;
+}
+
+export type FaqContent = {
+    id: string;
+    title: string;
+    questions: FaqQuestion[];
 }

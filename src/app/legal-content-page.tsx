@@ -1,3 +1,4 @@
+
 'use client';
 import { useLiveDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { doc } from 'firebase/firestore';
@@ -9,19 +10,18 @@ import ReactMarkdown from 'react-markdown';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ReactNode } from 'react';
 
-export function LegalContentPage({ pageId }: { pageId: string }) {
+export function LegalContentPage({ pageId, content }: { pageId: string, content?: ReactNode }) {
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
 
   const contentRef = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || pageId === 'faq') return null; // Don't fetch for FAQ page as it has its own logic
     return doc(firestore, 'legalContent', pageId);
   }, [firestore, pageId]);
 
   const { data, isLoading } = useLiveDoc<LegalContent>(contentRef);
-  
-  const pageTitle = pageId.charAt(0).toUpperCase() + pageId.slice(1);
   
   const Header = () => (
       <header className="fixed top-0 left-0 right-0 z-50 flex justify-center p-4">
@@ -67,21 +67,53 @@ export function LegalContentPage({ pageId }: { pageId: string }) {
       </footer>
   );
 
-  if (isLoading) {
+  const renderContent = () => {
+    if (content) return content; // Render custom content if provided (for FAQ page)
+
+    if (isLoading) {
+      return (
+          <div className="container mx-auto max-w-4xl">
+              <Skeleton className="h-12 w-1/2 mb-8" />
+              <div className="space-y-4">
+                  <Skeleton className="h-6 w-full" />
+                  <Skeleton className="h-6 w-full" />
+                  <Skeleton className="h-6 w-5/6" />
+                  <Skeleton className="h-6 w-full mt-4" />
+                  <Skeleton className="h-6 w-2/3" />
+              </div>
+          </div>
+      );
+    }
+
+    if (!data) {
+        return (
+            <div className="container mx-auto max-w-4xl">
+                 <Alert>
+                    <FileText className="h-4 w-4" />
+                    <AlertTitle>Content Not Available</AlertTitle>
+                    <AlertDescription>
+                      The content for this page has not been added yet. Please check back later.
+                    </AlertDescription>
+                </Alert>
+            </div>
+        );
+    }
+    
     return (
-        <div className="flex flex-col min-h-screen">
-            <Header />
-            <main className="flex-1 container py-32 md:py-40 max-w-4xl mx-auto">
-                <Skeleton className="h-12 w-1/2 mb-8" />
-                <div className="space-y-4">
-                    <Skeleton className="h-6 w-full" />
-                    <Skeleton className="h-6 w-full" />
-                    <Skeleton className="h-6 w-5/6" />
-                    <Skeleton className="h-6 w-full mt-4" />
-                    <Skeleton className="h-6 w-2/3" />
-                </div>
-            </main>
-            <Footer />
+        <div className="container mx-auto max-w-4xl">
+            <article className="prose dark:prose-invert max-w-none">
+                <ReactMarkdown
+                    components={{
+                        h1: ({node, ...props}) => <h1 className="text-3xl md:text-4xl font-bold tracking-tight mb-4" {...props} />,
+                        h2: ({node, ...props}) => <h2 className="text-2xl font-bold mt-8 mb-4" {...props} />,
+                        p: ({node, ...props}) => <p className="leading-7" {...props} />,
+                        ul: ({node, ...props}) => <ul className="list-disc pl-5 space-y-2" {...props} />,
+                        a: ({node, ...props}) => <a className="text-primary hover:underline" {...props} />,
+                    }}
+                >
+                    {`# ${data.title}\n\n${data.content}`}
+                </ReactMarkdown>
+            </article>
         </div>
     );
   }
@@ -90,31 +122,7 @@ export function LegalContentPage({ pageId }: { pageId: string }) {
     <div className="flex flex-col min-h-screen bg-background">
         <Header />
         <main className="flex-1 pt-32 pb-16 md:pt-40 md:pb-24">
-            <div className="container mx-auto max-w-4xl">
-                 {!data ? (
-                    <Alert>
-                        <FileText className="h-4 w-4" />
-                        <AlertTitle>{pageTitle} Content Not Available</AlertTitle>
-                        <AlertDescription>
-                          The content for this page has not been added yet. Please check back later.
-                        </AlertDescription>
-                    </Alert>
-                ) : (
-                    <article className="prose dark:prose-invert max-w-none">
-                        <ReactMarkdown
-                            components={{
-                                h1: ({node, ...props}) => <h1 className="text-3xl md:text-4xl font-bold tracking-tight mb-4" {...props} />,
-                                h2: ({node, ...props}) => <h2 className="text-2xl font-bold mt-8 mb-4" {...props} />,
-                                p: ({node, ...props}) => <p className="leading-7 text-muted-foreground" {...props} />,
-                                ul: ({node, ...props}) => <ul className="list-disc pl-5 space-y-2" {...props} />,
-                                a: ({node, ...props}) => <a className="text-primary hover:underline" {...props} />,
-                            }}
-                        >
-                            {`# ${data.title}\n\n${data.content}`}
-                        </ReactMarkdown>
-                    </article>
-                )}
-            </div>
+            {renderContent()}
         </main>
         <Footer />
     </div>

@@ -190,13 +190,34 @@
     "LegalContent": {
         "title": "LegalContent",
         "type": "object",
-        "description": "Stores content for legal/info pages like FAQ, Terms, Privacy.",
+        "description": "Stores content for legal/info pages like Terms, Privacy.",
         "properties": {
             "id": { "type": "string" },
             "title": { "type": "string" },
             "content": { "type": "string" }
         },
         "required": ["title", "content"]
+    },
+    "FaqContent": {
+        "title": "FaqContent",
+        "type": "object",
+        "description": "Stores content for the FAQ page as a list of questions and answers.",
+        "properties": {
+            "id": { "type": "string" },
+            "title": { "type": "string" },
+            "questions": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "question": { "type": "string" },
+                        "answer": { "type": "string" }
+                    },
+                    "required": ["question", "answer"]
+                }
+            }
+        },
+        "required": ["title", "questions"]
     }
   },
   "auth": {
@@ -246,9 +267,17 @@
         "schema": { "$ref": "#/entities/Plan" },
         "description": "Stores pricing plans for the application."
     },
-    "/legalContent/{docId}": {
+    "/legalContent/terms": {
         "schema": { "$ref": "#/entities/LegalContent" },
-        "description": "Stores content for legal/info pages."
+        "description": "Stores content for the Terms of Use page."
+    },
+    "/legalContent/privacy": {
+        "schema": { "$ref": "#/entities/LegalContent" },
+        "description": "Stores content for the Privacy Policy page."
+    },
+    "/legalContent/faq": {
+        "schema": { "$ref": "#/entities/FaqContent" },
+        "description": "Stores content for the FAQ page."
     }
   }
 }
