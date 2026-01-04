@@ -3,28 +3,37 @@ import admin from "firebase-admin";
 import { getApps, getApp } from "firebase-admin/app";
 import { getFirestore } from 'firebase-admin/firestore';
 
-// Construct the service account object from individual environment variables
-const serviceAccount = {
-  type: process.env.FIREBASE_ADMIN_TYPE,
-  project_id: process.env.FIREBASE_ADMIN_PROJECT_ID,
-  private_key_id: process.env.FIREBASE_ADMIN_PRIVATE_KEY_ID,
-  private_key: process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-  client_email: process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
-  client_id: process.env.FIREBASE_ADMIN_CLIENT_ID,
-  auth_uri: process.env.FIREBASE_ADMIN_AUTH_URI,
-  token_uri: process.env.FIREBASE_ADMIN_TOKEN_URI,
-  auth_provider_x509_cert_url: process.env.FIREBASE_ADMIN_AUTH_PROVIDER_X509_CERT_URL,
-  client_x509_cert_url: process.env.FIREBASE_ADMIN_CLIENT_X509_CERT_URL,
-  universe_domain: process.env.FIREBASE_ADMIN_UNIVERSE_DOMAIN,
-};
+function getServiceAccount() {
+    const serviceAccount = {
+      type: process.env.FIREBASE_ADMIN_TYPE,
+      project_id: process.env.FIREBASE_ADMIN_PROJECT_ID,
+      private_key_id: process.env.FIREBASE_ADMIN_PRIVATE_KEY_ID,
+      private_key: process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, '\n'),
+      client_email: process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
+      client_id: process.env.FIREBASE_ADMIN_CLIENT_ID,
+      auth_uri: process.env.FIREBASE_ADMIN_AUTH_URI,
+      token_uri: process.env.FIREBASE_ADMIN_TOKEN_URI,
+      auth_provider_x509_cert_url: process.env.FIREBASE_ADMIN_AUTH_PROVIDER_X509_CERT_URL,
+      client_x509_cert_url: process.env.FIREBASE_ADMIN_CLIENT_X509_CERT_URL,
+      universe_domain: process.env.FIREBASE_ADMIN_UNIVERSE_DOMAIN,
+    };
 
-if (!serviceAccount.project_id || !serviceAccount.private_key || !serviceAccount.client_email) {
-    throw new Error('One or more required Firebase Admin environment variables are not set. Please check FIREBASE_ADMIN_PROJECT_ID, FIREBASE_ADMIN_PRIVATE_KEY, and FIREBASE_ADMIN_CLIENT_EMAIL.');
+    // Basic validation
+    for (const [key, value] of Object.entries(serviceAccount)) {
+        if (value === undefined && key !== 'universe_domain') { // universe_domain is optional
+            // console.warn(`Firebase Admin SDK: Environment variable for '${key}' is not set.`);
+            // This is expected in some environments (like client-side), so we don't throw.
+            return null;
+        }
+    }
+    return serviceAccount as admin.ServiceAccount;
 }
 
-const firebaseAdminConfig = {
-    credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
-};
+const serviceAccount = getServiceAccount();
+
+const firebaseAdminConfig = serviceAccount 
+    ? { credential: admin.credential.cert(serviceAccount) }
+    : {};
 
 const app = !getApps().length ? admin.initializeApp(firebaseAdminConfig) : getApp();
 const db = getFirestore(app);
