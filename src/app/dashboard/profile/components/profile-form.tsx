@@ -41,7 +41,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { Check, ChevronsUpDown, Copy } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { updateProfile } from "firebase/auth"
 
 const profileFormSchema = z.object({
   name: z.string().optional(),
@@ -109,10 +108,20 @@ export function ProfileForm() {
   }, [userProfile, form]);
 
   async function onSubmit(data: ProfileFormValues) {
-    if (!user || !firestore) return;
+    if (!user || !firestore) {
+      toast({
+        title: 'Error',
+        description: 'Connection not ready. Please try again.',
+        variant: 'destructive',
+      });
+      return;
+    }
   
     try {
       const userProfileRef = doc(firestore, 'users', user.uid);
+      
+      // Directly update the document with all form data.
+      // This is the simplest and most reliable approach.
       updateDocumentNonBlocking(userProfileRef, data);
   
       toast({
