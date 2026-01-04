@@ -41,8 +41,7 @@ service cloud.firestore {
     }
 
     match /legalContent/{docId} {
-      allow read: if true;
-      allow list: if true;
+      allow read, list: if request.auth != null;
       allow write: if isAdmin();
     }
 
