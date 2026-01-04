@@ -30,7 +30,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { useToast } from "@/hooks/use-toast"
 import { useFirestore, updateDocumentNonBlocking, useUser } from "@/firebase"
 import { doc } from "firebase/firestore"
-import { updateProfile } from "firebase/auth"
 import { useEffect } from "react"
 import { currencies } from "@/lib/currencies"
 import { phoneCodes } from "@/lib/phone-codes"
@@ -109,31 +108,15 @@ export function ProfileForm() {
   }, [userProfile, form]);
 
   async function onSubmit(data: ProfileFormValues) {
-    if (!user || !firestore || !userProfile) {
+    if (!user || !firestore) {
       return;
     };
     
     try {
         const userProfileRef = doc(firestore, "users", user.uid);
         
-        // Use a non-blocking update for Firestore
+        // Use a non-blocking update for Firestore. This is the source of truth.
         updateDocumentNonBlocking(userProfileRef, data);
-
-        // Update Firebase Auth profile as well (non-blocking)
-        const authUpdateData: { displayName?: string; photoURL?: string } = {};
-        if (data.name && userProfile.name !== data.name) {
-            authUpdateData.displayName = data.name;
-        }
-        if (data.photoURL !== undefined && userProfile.photoURL !== data.photoURL) {
-            authUpdateData.photoURL = data.photoURL;
-        }
-
-        if (Object.keys(authUpdateData).length > 0) {
-              updateProfile(user, authUpdateData).catch(error => {
-                console.error("Error updating Firebase Auth profile:", error);
-            });
-        }
-
 
         toast({
         title: "Profile Updated",
@@ -406,7 +389,7 @@ export function ProfileForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={form.formState.isSubmitting || isLoading}>
+            <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? 'Saving...' : 'Update Profile'}
             </Button>
           </form>
