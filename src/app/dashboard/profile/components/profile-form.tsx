@@ -110,12 +110,6 @@ export function ProfileForm() {
 
   async function onSubmit(data: ProfileFormValues) {
     if (!user || !firestore) {
-      // This is a safeguard, the button should be disabled if this is the case.
-      toast({
-        title: "Update Failed",
-        description: "Connection not ready. Please try again.",
-        variant: "destructive",
-      });
       return;
     };
     
@@ -414,7 +408,7 @@ export function ProfileForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={form.formState.isSubmitting}>
+            <Button type="submit" disabled={form.formState.isSubmitting || !user || !firestore}>
               {form.formState.isSubmitting ? 'Saving...' : 'Update Profile'}
             </Button>
           </form>
