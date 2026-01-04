@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
-import { useState, useTransition } from "react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Form,
@@ -36,16 +36,17 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { Check, ChevronsUpDown, Copy } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { updateUserProfile } from "@/app/actions"
+import { useFirebase, updateDocumentNonBlocking } from "@/firebase"
+import { doc } from "firebase/firestore"
 
 const profileFormSchema = z.object({
-  name: z.string().optional(),
-  email: z.string().email().optional(),
-  phoneCountryCode: z.string().optional(),
-  phoneNumber: z.string().optional(),
-  currency: z.string().optional(),
+  name: z.string().min(2, 'Name must be at least 2 characters.'),
+  email: z.string().email(),
+  phoneCountryCode: z.string().optional().transform(e => e === "" ? null : e),
+  phoneNumber: z.string().optional().transform(e => e === "" ? null : e),
+  currency: z.string(),
   monthlySalary: z.coerce.number().optional(),
-  riskTolerance: z.enum(["Low", "Medium", "High"]).optional(),
+  riskTolerance: z.enum(["Low", "Medium", "High"]),
 }).refine(data => {
     if (data.phoneCountryCode && data.phoneNumber) {
         const country = phoneCodes.find(c => c.value === data.phoneCountryCode);
@@ -71,9 +72,9 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>
 export function ProfileForm() {
   const { toast } = useToast()
   const { userData, isLoading: isDataLoading } = useData();
+  const { firestore, user } = useFirebase();
   const userProfile = userData.userProfile;
   const [openCombobox, setOpenCombobox] = useState(false)
-  const [isPending, startTransition] = useTransition();
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
@@ -99,36 +100,42 @@ export function ProfileForm() {
     }
   }, [userProfile, form]);
 
-  async function onSubmit(data: ProfileFormValues) {
-    if (!userProfile) {
-      toast({
-        title: 'Error',
-        description: 'User data not available. Please refresh the page.',
-        variant: 'destructive',
-      });
-      return;
+  function onSubmit(data: ProfileFormValues) {
+    if (!user || !firestore) {
+        toast({
+            title: "Connection not ready",
+            description: "Please wait a moment and try again.",
+            variant: "destructive",
+        });
+        return;
     }
-  
-    startTransition(async () => {
-      try {
-        const result = await updateUserProfile(userProfile.id, data);
-        if (result.success) {
-            toast({
-                title: 'Profile Updated',
-                description: 'Your financial profile has been saved successfully.',
-            });
-        } else {
-            throw new Error(result.message);
+
+    try {
+        const userProfileRef = doc(firestore, 'users', user.uid);
+        
+        const updateData: { [key: string]: any } = {};
+        for (const [key, value] of Object.entries(data)) {
+            if (value !== undefined) {
+                updateData[key] = value;
+            }
         }
-      } catch (error) {
+
+        if (Object.keys(updateData).length > 0) {
+            updateDocumentNonBlocking(userProfileRef, updateData);
+        }
+
+        toast({
+            title: 'Profile Updated',
+            description: 'Your financial profile has been saved successfully.',
+        });
+    } catch (error) {
         console.error('Error submitting profile:', error);
         toast({
-          title: 'Update Failed',
-          description: error instanceof Error ? error.message : "There was an error updating your profile.",
-          variant: 'destructive',
+            title: 'Update Failed',
+            description: error instanceof Error ? error.message : "There was an error updating your profile.",
+            variant: 'destructive',
         });
-      }
-    });
+    }
   }
 
 
@@ -304,7 +311,7 @@ export function ProfileForm() {
                             name="phoneNumber"
                             render={({ field }) => (
                                 <FormControl>
-                                    <Input type="tel" placeholder="555-1234" {...field} />
+                                    <Input type="tel" placeholder="555-1234" {...field} value={field.value || ''} />
                                 </FormControl>
                             )}
                         />
@@ -373,8 +380,8 @@ export function ProfileForm() {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={isDataLoading || isPending}>
-              {isPending ? "Saving..." : "Update Profile"}
+            <Button type="submit" disabled={isDataLoading || form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? "Saving..." : "Update Profile"}
             </Button>
           </form>
         </Form>
