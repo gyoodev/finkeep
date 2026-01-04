@@ -75,15 +75,16 @@ export async function updateUserProfile(userId: string, data: unknown) {
         const { db } = initializeFirebase();
         const userProfileRef = doc(db, 'users', userId);
         
-        // Clean the data to remove undefined fields before sending to Firestore.
         const updateData: { [key: string]: any } = {};
         for (const [key, value] of Object.entries(validatedFields.data)) {
-            if (value !== undefined && value !== '') {
+            if (value !== undefined) {
                 updateData[key] = value;
             }
         }
         
-        await updateDoc(userProfileRef, updateData);
+        if (Object.keys(updateData).length > 0) {
+            await updateDoc(userProfileRef, updateData);
+        }
 
         return { success: true, message: "Profile updated successfully." };
     } catch (error) {
