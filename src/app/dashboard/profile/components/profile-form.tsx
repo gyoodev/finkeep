@@ -77,7 +77,7 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>
 export function ProfileForm() {
   const { toast } = useToast()
   const { firestore } = useFirestore();
-  const { user, isUserLoading } = useUser();
+  const { user } = useUser();
   const { userData, isLoading } = useData();
   const userProfile = userData.userProfile;
   const [openCombobox, setOpenCombobox] = useState(false)
@@ -109,7 +109,7 @@ export function ProfileForm() {
   }, [userProfile, form]);
 
   async function onSubmit(data: ProfileFormValues) {
-    if (!user || !firestore) {
+    if (!user || !firestore || !userProfile) {
       return;
     };
     
@@ -123,10 +123,10 @@ export function ProfileForm() {
 
         // Update Firebase Auth profile as well (non-blocking)
         const authUpdateData: { displayName?: string; photoURL?: string } = {};
-        if (data.name && user.displayName !== data.name) {
+        if (data.name && userProfile.name !== data.name) {
             authUpdateData.displayName = data.name;
         }
-        if (data.photoURL !== undefined && user.photoURL !== data.photoURL) {
+        if (data.photoURL !== undefined && userProfile.photoURL !== data.photoURL) {
             authUpdateData.photoURL = data.photoURL;
         }
 
@@ -161,7 +161,7 @@ export function ProfileForm() {
     }
   }
 
-  if (isLoading || isUserLoading) {
+  if (isLoading) {
     return (
         <Card>
             <CardHeader>
