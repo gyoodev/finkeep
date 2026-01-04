@@ -7,6 +7,8 @@ import { useAdmin } from '@/hooks/use-admin';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ContentEditForm } from './content-edit-form';
 
+const LEGAL_DOC_IDS = ['faq', 'terms', 'privacy'];
+
 export default function AdminContentPage() {
   const firestore = useFirestore();
   const { isAdmin } = useAdmin();
@@ -35,6 +37,8 @@ export default function AdminContentPage() {
         </div>
     )
   }
+  
+  const contentMap = new Map(legalContent?.map(item => [item.id, item]));
 
   return (
     <div className="space-y-6">
@@ -46,9 +50,10 @@ export default function AdminContentPage() {
       </div>
 
       <div className="space-y-6">
-        {legalContent?.sort((a, b) => a.id.localeCompare(b.id)).map((item) => (
-            <ContentEditForm key={item.id} contentItem={item} />
-        ))}
+        {LEGAL_DOC_IDS.map((id) => {
+            const contentItem = contentMap.get(id) || { id, title: '', content: '' };
+            return <ContentEditForm key={id} contentItem={contentItem} />
+        })}
       </div>
     </div>
   );

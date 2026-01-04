@@ -9,10 +9,11 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useFirebase, setDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import type { LegalContent } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
+import { useEffect } from 'react';
 
 const contentFormSchema = z.object({
   title: z.string().min(3, 'Title must be at least 3 characters.'),
@@ -37,6 +38,13 @@ export function ContentEditForm({ contentItem }: ContentEditFormProps) {
         },
     });
 
+    useEffect(() => {
+        form.reset({
+            title: contentItem.title || '',
+            content: contentItem.content || '',
+        });
+    }, [contentItem, form]);
+
     async function onSubmit(data: ContentFormValues) {
         if (!firestore) {
             toast({
@@ -50,7 +58,7 @@ export function ContentEditForm({ contentItem }: ContentEditFormProps) {
         const docRef = doc(firestore, 'legalContent', contentItem.id);
         
         try {
-            updateDocumentNonBlocking(docRef, data);
+            setDocumentNonBlocking(docRef, data, { merge: true });
             toast({
                 title: "Content Updated",
                 description: `The "${data.title}" page has been updated successfully.`
@@ -72,7 +80,7 @@ export function ContentEditForm({ contentItem }: ContentEditFormProps) {
                 <Card>
                     <CardHeader>
                         <CardTitle className="capitalize">{contentItem.id.replace(/([A-Z])/g, ' $1')}</CardTitle>
-                        <CardDescription>Edit content for the {form.getValues('title')} page.</CardDescription>
+                        <CardDescription>Edit content for the {form.getValues('title') || contentItem.id} page.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <FormField
@@ -82,7 +90,7 @@ export function ContentEditForm({ contentItem }: ContentEditFormProps) {
                                 <FormItem>
                                     <FormLabel>Title</FormLabel>
                                     <FormControl>
-                                        <Input {...field} />
+                                        <Input {...field} placeholder={`Title for ${contentItem.id} page`} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -95,7 +103,7 @@ export function ContentEditForm({ contentItem }: ContentEditFormProps) {
                                 <FormItem>
                                     <FormLabel>Content</FormLabel>
                                     <FormControl>
-                                        <Textarea {...field} rows={12} />
+                                        <Textarea {...field} rows={12} placeholder="Enter your page content here..."/>
                                     </FormControl>
                                     <FormDescription>
                                         You can use basic markdown for formatting (e.g., # Title, ## Subtitle, * for lists).
