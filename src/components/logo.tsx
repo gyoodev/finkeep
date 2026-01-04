@@ -1,4 +1,4 @@
-import { PiggyBank } from "lucide-react";
+import { WalletCards } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Logo({ className }: { className?: string }) {
@@ -10,7 +10,7 @@ export function Logo({ className }: { className?: string }) {
       )}
     >
       <div className="bg-primary-foreground/10 p-2 rounded-lg">
-        <PiggyBank className="h-5 w-5 text-primary-foreground" />
+        <WalletCards className="h-5 w-5 text-primary-foreground" />
       </div>
     </div>
   );
