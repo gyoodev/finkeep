@@ -77,13 +77,14 @@ export async function updateUserProfile(userId: string, data: unknown) {
         
         const updateData: { [key: string]: any } = {};
         for (const [key, value] of Object.entries(validatedFields.data)) {
-            // Only include fields that have a meaningful value.
+            // Only include fields that have a meaningful, non-empty value.
             // This prevents writing empty strings or undefined to Firestore.
             if (value !== undefined && value !== '') {
                 updateData[key] = value;
             }
         }
         
+        // Only perform the update if there's actually data to update.
         if (Object.keys(updateData).length > 0) {
             await updateDoc(userProfileRef, updateData);
         }
