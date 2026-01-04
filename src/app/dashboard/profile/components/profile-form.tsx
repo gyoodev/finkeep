@@ -78,28 +78,17 @@ export function ProfileForm() {
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
-    defaultValues: {
-      name: '',
-      email: '',
-      phoneCountryCode: '+1',
-      phoneNumber: '',
-      currency: 'USD',
-      monthlySalary: 0,
-      riskTolerance: 'Medium',
+    values: {
+      name: userProfile?.name || '',
+      email: userProfile?.email || '',
+      phoneCountryCode: userProfile?.phoneCountryCode || '+1',
+      phoneNumber: userProfile?.phoneNumber || '',
+      currency: userProfile?.currency || 'USD',
+      monthlySalary: userProfile?.monthlySalary || 0,
+      riskTolerance: userProfile?.riskTolerance || 'Medium',
     },
     mode: "onChange",
   })
-
-  useEffect(() => {
-    if (userProfile) {
-      form.reset({
-        ...userProfile,
-        phoneCountryCode: userProfile.phoneCountryCode || '+1',
-        phoneNumber: userProfile.phoneNumber || '',
-        currency: userProfile.currency || 'USD',
-      });
-    }
-  }, [userProfile, form]);
 
   function onSubmit(data: ProfileFormValues) {
     if (!user || !firestore) {
@@ -150,7 +139,7 @@ export function ProfileForm() {
     }
   }
 
-  if (isDataLoading) {
+  if (isDataLoading || !userProfile) {
     return (
         <Card>
             <CardHeader>
@@ -365,7 +354,7 @@ export function ProfileForm() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Risk Tolerance</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select your risk tolerance" />
