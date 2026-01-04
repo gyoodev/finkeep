@@ -3,12 +3,12 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Users, MessageSquare, Wallet, Landmark, AreaChart, FileText, Repeat, Package } from 'lucide-react';
 import Link from 'next/link';
-import { useFirestore, useMemoFirebase, useLiveCollection } from '@/firebase';
-import { collection, collectionGroup, query } from 'firebase/firestore';
-import type { UserProfile, ContactMessage, Transaction, Budget, Investment } from '@/lib/types';
+import { useFirestore } from '@/firebase';
+import { collection, collectionGroup, query, getDocs } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAdmin } from '@/hooks/use-admin';
+import { useEffect, useState } from 'react';
 
 const adminLinks = [
     { href: '/admin/users', title: 'Users', description: 'Manage all registered users.', icon: Users, collectionName: 'users' },
@@ -21,36 +21,71 @@ const adminLinks = [
     { href: '/admin/payments', title: 'Payments', description: 'Review payment history.', icon: Package },
 ]
 
+type Counts = {
+    users: number;
+    messages: number;
+    transactions: number;
+    budgets: number;
+    investments: number;
+};
+
 export default function AdminPage() {
     const firestore = useFirestore();
     const { isAdmin, isLoading: isAdminLoading } = useAdmin();
+    const [counts, setCounts] = useState<Counts>({
+        users: 0,
+        messages: 0,
+        transactions: 0,
+        budgets: 0,
+        investments: 0,
+    });
+    const [countsLoading, setCountsLoading] = useState(true);
 
-    const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "users")) : null, [firestore]);
-    
-    const messagesQuery = useMemoFirebase(() => {
-        if (!firestore || !isAdmin) return null; // Only fetch if user is admin
-        return query(collection(firestore, "contactMessages"));
-    }, [firestore, isAdmin]);
+    useEffect(() => {
+        if (isAdmin && firestore) {
+            const fetchCounts = async () => {
+                setCountsLoading(true);
+                try {
+                    const usersQuery = query(collection(firestore, "users"));
+                    const messagesQuery = query(collection(firestore, "contactMessages"));
+                    const transactionsQuery = query(collectionGroup(firestore, "transactions"));
+                    const budgetsQuery = query(collectionGroup(firestore, "budgets"));
+                    const investmentsQuery = query(collectionGroup(firestore, "investments"));
 
-    const transactionsQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, "transactions")) : null, [firestore]);
-    const budgetsQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, "budgets")) : null, [firestore]);
-    const investmentsQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, "investments")) : null, [firestore]);
+                    const [
+                        usersSnapshot, 
+                        messagesSnapshot, 
+                        transactionsSnapshot, 
+                        budgetsSnapshot, 
+                        investmentsSnapshot
+                    ] = await Promise.all([
+                        getDocs(usersQuery),
+                        getDocs(messagesQuery),
+                        getDocs(transactionsQuery),
+                        getDocs(budgetsQuery),
+                        getDocs(investmentsQuery)
+                    ]);
+                    
+                    setCounts({
+                        users: usersSnapshot.size,
+                        messages: messagesSnapshot.size,
+                        transactions: transactionsSnapshot.size,
+                        budgets: budgetsSnapshot.size,
+                        investments: investmentsSnapshot.size,
+                    });
+                } catch (error) {
+                    console.error("Error fetching admin counts:", error);
+                } finally {
+                    setCountsLoading(false);
+                }
+            };
+            fetchCounts();
+        } else if (!isAdminLoading) {
+            setCountsLoading(false);
+        }
+    }, [isAdmin, isAdminLoading, firestore]);
 
-    const { data: users, isLoading: usersLoading } = useLiveCollection<UserProfile>(usersQuery);
-    const { data: messages, isLoading: messagesLoading } = useLiveCollection<ContactMessage>(messagesQuery);
-    const { data: transactions, isLoading: transactionsLoading } = useLiveCollection<Transaction>(transactionsQuery);
-    const { data: budgets, isLoading: budgetsLoading } = useLiveCollection<Budget>(budgetsQuery);
-    const { data: investments, isLoading: investmentsLoading } = useLiveCollection<Investment>(investmentsQuery);
-
-    const counts = {
-        users: users?.length ?? 0,
-        messages: messages?.length ?? 0,
-        transactions: transactions?.length ?? 0,
-        budgets: budgets?.length ?? 0,
-        investments: investments?.length ?? 0,
-    };
-
-    const isLoading = isAdminLoading || usersLoading || (isAdmin && messagesLoading) || transactionsLoading || budgetsLoading || investmentsLoading;
+    const isLoading = isAdminLoading || countsLoading;
 
     return (
         <div className="space-y-6">
@@ -63,12 +98,7 @@ export default function AdminPage() {
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                  {adminLinks.map((link) => {
                     const count = link.collectionName ? counts[link.collectionName as keyof typeof counts] : null;
-                    let showLoading = isLoading && link.collectionName;
                     
-                    if (link.collectionName === 'messages') {
-                        showLoading = isAdminLoading || (isAdmin && messagesLoading);
-                    }
-
                     return (
                         <Card key={link.href}>
                             <CardHeader>
@@ -85,7 +115,7 @@ export default function AdminPage() {
                                  View {link.title}
                                </Link>
                                {link.collectionName && (
-                                 showLoading ? <Skeleton className="h-6 w-10 rounded-full" /> : <Badge variant="secondary">{count}</Badge>
+                                 isLoading ? <Skeleton className="h-6 w-10 rounded-full" /> : <Badge variant="secondary">{count}</Badge>
                                )}
                             </CardContent>
                         </Card>
