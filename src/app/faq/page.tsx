@@ -21,41 +21,39 @@ export default function FAQPage() {
   const { data, isLoading } = useLiveDoc<FaqContent>(contentRef);
   
   const pageContent = (
-      <div className="container mx-auto max-w-4xl">
-           <Card className="bg-card/60 backdrop-blur-lg border-white/20">
-              <CardHeader>
-                  <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{data?.title || "Frequently Asked Questions"}</h1>
-              </CardHeader>
-              <CardContent>
-                {isLoading ? (
-                    <div className="space-y-4">
-                            <Skeleton className="h-12 w-full" />
-                            <Skeleton className="h-12 w-full" />
-                            <Skeleton className="h-12 w-full" />
-                    </div>
-                ) : !data || !data.questions || data.questions.length === 0 ? (
-                    <Alert>
-                        <FileText className="h-4 w-4" />
-                        <AlertTitle>Content Not Available</AlertTitle>
-                        <AlertDescription>
-                        The content for this page has not been added yet. Please check back later.
-                        </AlertDescription>
-                    </Alert>
-                ) : (
-                    <Accordion type="single" collapsible className="w-full">
-                        {data.questions.map((item, index) => (
-                            <AccordionItem value={`item-${index}`} key={index}>
-                                <AccordionTrigger className="text-left">{item.question}</AccordionTrigger>
-                                <AccordionContent>
-                                    {item.answer}
-                                </AccordionContent>
-                            </AccordionItem>
-                        ))}
-                    </Accordion>
-                )}
-              </CardContent>
-          </Card>
-      </div>
+    <Card className="bg-card/60 backdrop-blur-lg border-white/20">
+        <CardHeader>
+            <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{data?.title || "Frequently Asked Questions"}</h1>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+              <div className="space-y-4">
+                      <Skeleton className="h-12 w-full" />
+                      <Skeleton className="h-12 w-full" />
+                      <Skeleton className="h-12 w-full" />
+              </div>
+          ) : !data || !data.questions || data.questions.length === 0 ? (
+              <Alert>
+                  <FileText className="h-4 w-4" />
+                  <AlertTitle>Content Not Available</AlertTitle>
+                  <AlertDescription>
+                  The content for this page has not been added yet. Please check back later.
+                  </AlertDescription>
+              </Alert>
+          ) : (
+              <Accordion type="single" collapsible className="w-full">
+                  {data.questions.map((item, index) => (
+                      <AccordionItem value={`item-${index}`} key={index}>
+                          <AccordionTrigger className="text-left">{item.question}</AccordionTrigger>
+                          <AccordionContent>
+                              {item.answer}
+                          </AccordionContent>
+                      </AccordionItem>
+                  ))}
+              </Accordion>
+          )}
+        </CardContent>
+    </Card>
   )
 
   return <LegalContentPage pageId="faq" content={pageContent} />;

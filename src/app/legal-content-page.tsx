@@ -72,56 +72,54 @@ export function LegalContentPage({ pageId, content }: { pageId: string, content?
     if (content) return content; // Render custom content if provided (for FAQ page)
 
     return (
-        <div className="container mx-auto max-w-4xl">
-            <Card className="bg-card/60 backdrop-blur-lg border-white/20">
-                <CardHeader>
-                    {isLoading ? (
-                        <Skeleton className="h-12 w-1/2" />
-                    ) : (
-                        <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{data?.title}</h1>
-                    )}
-                </CardHeader>
-                <CardContent>
-                    {isLoading ? (
-                         <div className="space-y-4">
-                            <Skeleton className="h-6 w-full" />
-                            <Skeleton className="h-6 w-full" />
-                            <Skeleton className="h-6 w-5/6" />
-                            <Skeleton className="h-6 w-full mt-4" />
-                            <Skeleton className="h-6 w-2/3" />
-                        </div>
-                    ) : !data ? (
-                        <Alert>
-                            <FileText className="h-4 w-4" />
-                            <AlertTitle>Content Not Available</AlertTitle>
-                            <AlertDescription>
-                            The content for this page has not been added yet. Please check back later.
-                            </AlertDescription>
-                        </Alert>
-                    ) : (
-                         <article className="prose dark:prose-invert max-w-none">
-                            <ReactMarkdown
-                                components={{
-                                    h2: ({node, ...props}) => <h2 className="text-2xl font-bold mt-8 mb-4" {...props} />,
-                                    p: ({node, ...props}) => <p className="leading-7" {...props} />,
-                                    ul: ({node, ...props}) => <ul className="list-disc pl-5 space-y-2" {...props} />,
-                                    a: ({node, ...props}) => <a className="text-primary hover:underline" {...props} />,
-                                }}
-                            >
-                                {data.content}
-                            </ReactMarkdown>
-                        </article>
-                    )}
-                </CardContent>
-            </Card>
-        </div>
+      <Card className="bg-card/60 backdrop-blur-lg border-white/20">
+          <CardHeader>
+              {isLoading ? (
+                  <Skeleton className="h-12 w-1/2" />
+              ) : (
+                  <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{data?.title}</h1>
+              )}
+          </CardHeader>
+          <CardContent>
+              {isLoading ? (
+                    <div className="space-y-4">
+                      <Skeleton className="h-6 w-full" />
+                      <Skeleton className="h-6 w-full" />
+                      <Skeleton className="h-6 w-5/6" />
+                      <Skeleton className="h-6 w-full mt-4" />
+                      <Skeleton className="h-6 w-2/3" />
+                  </div>
+              ) : !data ? (
+                  <Alert>
+                      <FileText className="h-4 w-4" />
+                      <AlertTitle>Content Not Available</AlertTitle>
+                      <AlertDescription>
+                      The content for this page has not been added yet. Please check back later.
+                      </AlertDescription>
+                  </Alert>
+              ) : (
+                    <article className="prose dark:prose-invert max-w-none">
+                      <ReactMarkdown
+                          components={{
+                              h2: ({node, ...props}) => <h2 className="text-2xl font-bold mt-8 mb-4" {...props} />,
+                              p: ({node, ...props}) => <p className="leading-7" {...props} />,
+                              ul: ({node, ...props}) => <ul className="list-disc pl-5 space-y-2" {...props} />,
+                              a: ({node, ...props}) => <a className="text-primary hover:underline" {...props} />,
+                          }}
+                      >
+                          {data.content}
+                      </ReactMarkdown>
+                  </article>
+              )}
+          </CardContent>
+      </Card>
     );
   }
 
   return (
     <div className="flex flex-col min-h-screen bg-background">
         <Header />
-        <main className="flex-1 pt-32 pb-16 md:pt-40 md:pb-24">
+        <main className="flex-1 container mx-auto max-w-4xl pt-32 pb-16 md:pt-40 md:pb-24">
             {renderContent()}
         </main>
         <Footer />
