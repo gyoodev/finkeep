@@ -23,7 +23,7 @@ export default function FAQPage() {
   const pageContent = (
     <Card className="bg-card/60 backdrop-blur-lg border-white/20">
         <CardHeader>
-            <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{data?.title || "Frequently Asked Questions"}</h1>
+            <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-primary">{data?.title || "Frequently Asked Questions"}</h1>
         </CardHeader>
         <CardContent>
           {isLoading ? (

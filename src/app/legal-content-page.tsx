@@ -77,7 +77,7 @@ export function LegalContentPage({ pageId, content }: { pageId: string, content?
               {isLoading ? (
                   <Skeleton className="h-12 w-1/2" />
               ) : (
-                  <h1 className="text-3xl md:text-4xl font-bold tracking-tight">{data?.title}</h1>
+                  <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-primary">{data?.title}</h1>
               )}
           </CardHeader>
           <CardContent>
@@ -119,7 +119,7 @@ export function LegalContentPage({ pageId, content }: { pageId: string, content?
   return (
     <div className="flex flex-col min-h-screen bg-background">
         <Header />
-        <main className="flex-1 container mx-auto max-w-4xl pt-32 pb-16 px-4 md:pt-40 md:pb-24">
+        <main className="flex-1 max-w-4xl mx-auto w-full pt-32 pb-16 px-4 md:pt-40 md:pb-24">
             {renderContent()}
         </main>
         <Footer />
