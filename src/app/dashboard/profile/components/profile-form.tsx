@@ -96,6 +96,7 @@ export function ProfileForm() {
         ...userProfile,
         phoneCountryCode: userProfile.phoneCountryCode || '+1',
         phoneNumber: userProfile.phoneNumber || '',
+        currency: userProfile.currency || 'USD',
       });
     }
   }, [userProfile, form]);
@@ -325,9 +326,11 @@ export function ProfileForm() {
                     <FormItem>
                       <FormLabel>Currency</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select a currency" />
-                            </SelectTrigger>
+                           <FormControl>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select a currency" />
+                                </SelectTrigger>
+                           </FormControl>
                             <SelectContent>
                             {currencies.map(currency => (
                                 <SelectItem key={currency.value} value={currency.value}>
@@ -362,7 +365,7 @@ export function ProfileForm() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Risk Tolerance</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select your risk tolerance" />
