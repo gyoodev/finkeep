@@ -9,11 +9,12 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { useFirebase, setDocumentNonBlocking } from '@/firebase';
+import { useFirebase, setDocumentNonBlocking, useLiveDoc, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import type { LegalContent } from '@/lib/types';
 import { Loader2 } from 'lucide-react';
 import { useEffect } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const contentFormSchema = z.object({
   title: z.string().min(3, 'Title must be at least 3 characters.'),
@@ -23,27 +24,32 @@ const contentFormSchema = z.object({
 type ContentFormValues = z.infer<typeof contentFormSchema>;
 
 interface ContentEditFormProps {
-    contentItem: LegalContent;
+    contentId: 'terms' | 'privacy';
 }
 
-export function ContentEditForm({ contentItem }: ContentEditFormProps) {
+export function ContentEditForm({ contentId }: ContentEditFormProps) {
     const { firestore } = useFirebase();
     const { toast } = useToast();
+
+    const docRef = useMemoFirebase(() => firestore ? doc(firestore, 'legalContent', contentId) : null, [firestore, contentId]);
+    const { data: contentData, isLoading } = useLiveDoc<LegalContent>(docRef);
 
     const form = useForm<ContentFormValues>({
         resolver: zodResolver(contentFormSchema),
         defaultValues: {
-            title: contentItem.title || '',
-            content: contentItem.content || '',
+            title: '',
+            content: '',
         },
     });
 
     useEffect(() => {
-        form.reset({
-            title: contentItem.title || '',
-            content: contentItem.content || '',
-        });
-    }, [contentItem, form]);
+        if (contentData) {
+            form.reset({
+                title: contentData.title || '',
+                content: contentData.content || '',
+            });
+        }
+    }, [contentData, form]);
 
     async function onSubmit(data: ContentFormValues) {
         if (!firestore) {
@@ -55,7 +61,7 @@ export function ContentEditForm({ contentItem }: ContentEditFormProps) {
             return;
         };
 
-        const docRef = doc(firestore, 'legalContent', contentItem.id);
+        const docRef = doc(firestore, 'legalContent', contentId);
         
         try {
             setDocumentNonBlocking(docRef, data, { merge: true });
@@ -74,13 +80,31 @@ export function ContentEditForm({ contentItem }: ContentEditFormProps) {
         }
     }
 
+    if (isLoading) {
+        return (
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-6 w-1/4" />
+                    <Skeleton className="h-4 w-1/2" />
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-24 w-full" />
+                </CardContent>
+                <CardFooter>
+                    <Skeleton className="h-10 w-24" />
+                </CardFooter>
+            </Card>
+        )
+    }
+
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)}>
                 <Card>
                     <CardHeader>
-                        <CardTitle className="capitalize">{contentItem.id.replace(/([A-Z])/g, ' $1')}</CardTitle>
-                        <CardDescription>Edit content for the {form.getValues('title') || contentItem.id} page.</CardDescription>
+                        <CardTitle className="capitalize">{contentId.replace(/([A-Z])/g, ' $1')}</CardTitle>
+                        <CardDescription>Edit content for the {form.getValues('title') || contentId} page.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <FormField
@@ -90,7 +114,7 @@ export function ContentEditForm({ contentItem }: ContentEditFormProps) {
                                 <FormItem>
                                     <FormLabel>Title</FormLabel>
                                     <FormControl>
-                                        <Input {...field} placeholder={`Title for ${contentItem.id} page`} />
+                                        <Input {...field} placeholder={`Title for ${contentId} page`} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
