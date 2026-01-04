@@ -50,7 +50,7 @@ export default function AdminPage() {
         investments: investments?.length ?? 0,
     };
 
-    const isLoading = isAdminLoading || usersLoading || messagesLoading || transactionsLoading || budgetsLoading || investmentsLoading;
+    const isLoading = isAdminLoading || usersLoading || (isAdmin && messagesLoading) || transactionsLoading || budgetsLoading || investmentsLoading;
 
     return (
         <div className="space-y-6">
@@ -63,8 +63,12 @@ export default function AdminPage() {
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                  {adminLinks.map((link) => {
                     const count = link.collectionName ? counts[link.collectionName as keyof typeof counts] : null;
-                    const showLoading = isLoading && link.collectionName;
+                    let showLoading = isLoading && link.collectionName;
                     
+                    if (link.collectionName === 'messages') {
+                        showLoading = isAdminLoading || (isAdmin && messagesLoading);
+                    }
+
                     return (
                         <Card key={link.href}>
                             <CardHeader>
