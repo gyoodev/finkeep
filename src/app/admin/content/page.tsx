@@ -6,11 +6,19 @@ import type { LegalContent } from '@/lib/types';
 import { useAdmin } from '@/hooks/use-admin';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ContentEditForm } from './content-edit-form';
+import { useEffect } from 'react';
+import { seedLegalContent } from '@/lib/seed-legal';
 
 
 export default function AdminContentPage() {
   const firestore = useFirestore();
   const { isAdmin } = useAdmin();
+
+  useEffect(() => {
+    if (firestore && isAdmin) {
+      seedLegalContent(firestore);
+    }
+  }, [firestore, isAdmin]);
 
   const contentQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
@@ -47,7 +55,7 @@ export default function AdminContentPage() {
       </div>
 
       <div className="space-y-6">
-        {legalContent?.map((item) => (
+        {legalContent?.sort((a, b) => a.id.localeCompare(b.id)).map((item) => (
             <ContentEditForm key={item.id} contentItem={item} />
         ))}
       </div>
