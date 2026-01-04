@@ -45,7 +45,6 @@ import { Badge } from "@/components/ui/badge"
 const profileFormSchema = z.object({
   name: z.string().optional(),
   email: z.string().email().optional(),
-  photoURL: z.string().url("Please enter a valid URL.").or(z.literal("")).optional(),
   phoneCountryCode: z.string().optional(),
   phoneNumber: z.string().optional(),
   currency: z.string().optional(),
@@ -86,7 +85,6 @@ export function ProfileForm() {
     defaultValues: {
       name: '',
       email: '',
-      photoURL: '',
       phoneCountryCode: '+1',
       phoneNumber: '',
       currency: 'USD',
@@ -100,7 +98,6 @@ export function ProfileForm() {
     if (userProfile) {
       form.reset({
         ...userProfile,
-        photoURL: userProfile.photoURL || '',
         phoneCountryCode: userProfile.phoneCountryCode || '+1',
         phoneNumber: userProfile.phoneNumber || '',
       });
@@ -120,8 +117,6 @@ export function ProfileForm() {
     try {
       const userProfileRef = doc(firestore, 'users', user.uid);
       
-      // Directly update the document with all form data.
-      // This is the simplest and most reliable approach.
       updateDocumentNonBlocking(userProfileRef, data);
   
       toast({
@@ -201,30 +196,14 @@ export function ProfileForm() {
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            <FormField
-              control={form.control}
-              name="photoURL"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Profile Picture</FormLabel>
-                  {userProfile && (
-                  <div className="flex items-center gap-4">
-                    <Avatar className="h-20 w-20">
-                      <AvatarImage src={field.value || user?.photoURL || undefined} alt={userProfile.name} />
-                      <AvatarFallback>{userProfile.name?.charAt(0)}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-grow space-y-2">
-                      <FormControl>
-                        <Input placeholder="https://example.com/image.png" {...field} />
-                      </FormControl>
-                      <FormDescription>Enter the URL of your profile picture.</FormDescription>
-                    </div>
-                  </div>
-                  )}
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {userProfile && (
+              <div className="flex items-center gap-4">
+                <Avatar className="h-20 w-20">
+                  <AvatarFallback>{userProfile.name?.charAt(0)}</AvatarFallback>
+                </Avatar>
+                <p className="text-sm text-muted-foreground">Avatars are based on your initials. Change your name to update your avatar.</p>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <FormField
@@ -405,5 +384,3 @@ export function ProfileForm() {
     </Card>
   )
 }
-
-    

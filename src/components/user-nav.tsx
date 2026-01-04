@@ -12,7 +12,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { MOCK_USER } from '@/lib/data';
 import Link from 'next/link';
 import { useAdmin } from '@/hooks/use-admin';
 import { useData } from '@/context/data-context';
@@ -26,18 +25,16 @@ export function UserNav() {
     return <Skeleton className="h-8 w-8 rounded-full" />;
   }
 
-  const { name, email, photoURL } = userData.userProfile;
+  const { name, email } = userData.userProfile;
   
-  const displayName = name || MOCK_USER.name;
-  const displayEmail = email || MOCK_USER.email;
-  const displayImageUrl = photoURL || MOCK_USER.imageUrl;
+  const displayName = name || 'User';
+  const displayEmail = email || '';
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="relative h-8 w-8 rounded-full">
           <Avatar className="h-8 w-8">
-            <AvatarImage src={displayImageUrl} alt={displayName} />
             <AvatarFallback>{displayName.charAt(0)}</AvatarFallback>
           </Avatar>
         </Button>
