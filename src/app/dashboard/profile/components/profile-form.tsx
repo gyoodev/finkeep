@@ -74,7 +74,6 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>
 export function ProfileForm() {
   const { toast } = useToast()
   const { firestore } = useFirestore();
-  const { user } = useUser();
   const { userData, isLoading: isDataLoading } = useData();
   const userProfile = userData.userProfile;
   const [openCombobox, setOpenCombobox] = useState(false)
@@ -104,7 +103,7 @@ export function ProfileForm() {
   }, [userProfile, form]);
 
   async function onSubmit(data: ProfileFormValues) {
-    if (!user || !firestore) {
+    if (!userProfile || !firestore) {
       toast({
         title: 'Error',
         description: 'Connection not ready. Please try again.',
@@ -114,7 +113,7 @@ export function ProfileForm() {
     }
   
     try {
-      const userProfileRef = doc(firestore, 'users', user.uid);
+      const userProfileRef = doc(firestore, 'users', userProfile.id);
       
       updateDocumentNonBlocking(userProfileRef, data);
   
@@ -134,8 +133,8 @@ export function ProfileForm() {
 
 
   const copyUidToClipboard = () => {
-    if (user) {
-        navigator.clipboard.writeText(user.uid);
+    if (userProfile) {
+        navigator.clipboard.writeText(userProfile.id);
         toast({
             title: "Copied to clipboard!",
             description: "Your User ID has been copied.",
@@ -176,7 +175,7 @@ export function ProfileForm() {
                 <CardTitle>Your Profile</CardTitle>
                 <CardDescription>Manage your personal and financial information.</CardDescription>
             </div>
-            {userProfile && user && (
+            {userProfile && (
             <div className="flex flex-col items-center gap-2 mt-4 sm:mt-0">
                 <Badge variant={userProfile.role === 'admin' ? 'default' : 'secondary'} className="capitalize">
                     {userProfile.role}
@@ -184,7 +183,7 @@ export function ProfileForm() {
                 <div className="flex items-center gap-2">
                     <span className="text-sm text-muted-foreground">UID:</span>
                     <Badge variant="outline" className="flex items-center gap-2">
-                        <span className="font-mono text-xs">{user.uid}</span>
+                        <span className="font-mono text-xs">{userProfile.id}</span>
                         <Copy className="h-3 w-3 cursor-pointer" onClick={copyUidToClipboard} />
                     </Badge>
                 </div>
@@ -383,5 +382,7 @@ export function ProfileForm() {
     </Card>
   )
 }
+
+    
 
     
