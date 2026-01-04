@@ -19,6 +19,7 @@ import { doc, serverTimestamp, getDoc } from 'firebase/firestore';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export function DashboardLayoutContent({
   children,
@@ -124,15 +125,24 @@ export function DashboardLayoutContent({
         </div>
 
         <div className="flex items-center justify-end w-full gap-4">
-          {isClient && !isUserLoading && !isAdminLoading && isAdmin && (
-            <Button asChild variant="outline" size="sm">
-              <Link href="/admin">
-                <Shield className="mr-2 h-4 w-4" />
-                Admin Panel
-              </Link>
-            </Button>
+          {!isClient ? (
+            <div className="flex items-center gap-4">
+              <Skeleton className="h-8 w-28 rounded-md" />
+              <Skeleton className="h-8 w-8 rounded-full" />
+            </div>
+          ) : (
+            <>
+             {isAdmin && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/admin">
+                    <Shield className="mr-2 h-4 w-4" />
+                    Admin Panel
+                  </Link>
+                </Button>
+              )}
+              <UserNav />
+            </>
           )}
-          {isClient && <UserNav />}
         </div>
       </header>
       <div className="flex flex-1">
