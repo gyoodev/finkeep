@@ -63,18 +63,26 @@ export async function updateUserProfile(userId: string, data: unknown) {
     const validatedFields = profileFormSchema.safeParse(data);
 
     if (!validatedFields.success) {
-        throw new Error("Invalid data provided to server action.");
+        return { success: false, message: "Invalid data provided to server action." };
     }
     
     if (!userId) {
-        throw new Error("User not authenticated.");
+        return { success: false, message: "User not authenticated." };
     }
 
     try {
         const { db } = initializeFirebase();
         const userProfileRef = doc(db, 'users', userId);
         
-        await updateDoc(userProfileRef, validatedFields.data);
+        // Clean the data to remove undefined fields
+        const updateData: { [key: string]: any } = {};
+        for (const [key, value] of Object.entries(validatedFields.data)) {
+            if (value !== undefined) {
+                updateData[key] = value;
+            }
+        }
+        
+        await updateDoc(userProfileRef, updateData);
 
         return { success: true, message: "Profile updated successfully." };
     } catch (error) {
