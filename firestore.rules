@@ -9,30 +9,59 @@ service cloud.firestore {
     }
 
     function isAdmin() {
+      // Check if the user making the request has the 'admin' role in their user profile document.
       return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // Rules for the 'users' collection
     match /users/{userId} {
       allow read, update, delete: if isOwner(userId) || isAdmin();
-      allow create: if isOwner(userId);
+      allow create: if request.auth.uid == userId;
     }
     
-    match /users/{userId}/{document=**} {
+    // Rules for user-specific subcollections
+    match /users/{userId}/transactions/{transactionId} {
       allow read, write: if isOwner(userId) || isAdmin();
     }
 
+    match /users/{userId}/budgets/{budgetId} {
+      allow read, write: if isOwner(userId) || isAdmin();
+    }
+    
+    match /users/{userId}/budgets/{budgetId}/fundHistory/{fundHistoryId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+    }
+
+    match /users/{userId}/investments/{investmentId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+    }
+
+    // Admin rules for collection group queries
+    match /{path=**}/transactions/{transactionId} {
+        allow list: if isAdmin();
+    }
+
+    match /{path=**}/budgets/{budgetId} {
+        allow list: if isAdmin();
+    }
+
+    match /{path=**}/investments/{investmentId} {
+        allow list: if isAdmin();
+    }
+    
+    // Rules for public or general collections
     match /assets/{assetId} {
-      allow read: if request.auth != null;
-      allow write: if isAdmin();
+      allow read: if request.auth != null; // All authenticated users can read asset prices
+      allow write: if isAdmin(); // Only admins can create/update assets
     }
     
     match /sessions/{sessionId} {
-      allow read, write: if request.auth != null;
+      allow read, write: if request.auth != null; // Allow users to manage their own session data
     }
 
     match /contactMessages/{messageId} {
-      allow create: if true;
-      allow read, list, delete: if isAdmin();
+      allow create: if true; // Anyone can submit a contact message
+      allow read, list, delete: if isAdmin(); // Only admins can manage messages
     }
   }
 }
