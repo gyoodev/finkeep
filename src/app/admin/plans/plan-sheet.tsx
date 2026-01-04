@@ -15,6 +15,7 @@ import { collection, doc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import type { Plan } from "@/lib/types";
 import { Trash } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const planFormSchema = z.object({
     name: z.string().min(2, "Name must be at least 2 characters."),
@@ -107,7 +108,7 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
     return (
         <Sheet open={isOpen} onOpenChange={setIsOpen}>
             <SheetTrigger asChild>{children}</SheetTrigger>
-            <SheetContent className="sm:max-w-lg">
+            <SheetContent className="sm:max-w-lg flex flex-col">
                 <SheetHeader>
                     <SheetTitle>{plan ? 'Edit Plan' : 'Create New Plan'}</SheetTitle>
                     <SheetDescription>
@@ -115,100 +116,103 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
                     </SheetDescription>
                 </SheetHeader>
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-                        <FormField
-                            control={form.control}
-                            name="name"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Plan Name</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="e.g. Pro" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="description"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Description</FormLabel>
-                                    <FormControl>
-                                        <Textarea placeholder="A short description of the plan." {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="price"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Price (USD per month)</FormLabel>
-                                    <FormControl>
-                                        <Input type="number" placeholder="9.99" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <div>
-                            <FormLabel>Features</FormLabel>
-                            <div className="space-y-2 mt-2">
-                                {fields.map((field, index) => (
-                                    <FormField
-                                        key={field.id}
-                                        control={form.control}
-                                        name={`features.${index}.value`}
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <div className="flex items-center gap-2">
-                                                    <FormControl>
-                                                        <Input placeholder="e.g. Unlimited transactions" {...field} />
-                                                    </FormControl>
-                                                    <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
-                                                        <Trash className="h-4 w-4" />
-                                                    </Button>
-                                                </div>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                ))}
-                            </div>
-                             <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="mt-2"
-                                onClick={() => append({ value: "" })}
-                                >
-                                Add Feature
-                            </Button>
-                        </div>
-                        <FormField
-                            control={form.control}
-                            name="isPopular"
-                            render={({ field }) => (
-                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-                                <div className="space-y-0.5">
-                                    <FormLabel>Mark as Popular</FormLabel>
-                                    <FormMessage />
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col flex-grow overflow-hidden">
+                        <ScrollArea className="flex-grow pr-6">
+                            <div className="space-y-4 py-4">
+                                <FormField
+                                    control={form.control}
+                                    name="name"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Plan Name</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="e.g. Pro" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="description"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Description</FormLabel>
+                                            <FormControl>
+                                                <Textarea placeholder="A short description of the plan." {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="price"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Price (USD per month)</FormLabel>
+                                            <FormControl>
+                                                <Input type="number" placeholder="9.99" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                                <div>
+                                    <FormLabel>Features</FormLabel>
+                                    <div className="space-y-2 mt-2">
+                                        {fields.map((field, index) => (
+                                            <FormField
+                                                key={field.id}
+                                                control={form.control}
+                                                name={`features.${index}.value`}
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                        <div className="flex items-center gap-2">
+                                                            <FormControl>
+                                                                <Input placeholder="e.g. Unlimited transactions" {...field} />
+                                                            </FormControl>
+                                                            <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
+                                                                <Trash className="h-4 w-4" />
+                                                            </Button>
+                                                        </div>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                        ))}
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="mt-2"
+                                        onClick={() => append({ value: "" })}
+                                        >
+                                        Add Feature
+                                    </Button>
                                 </div>
-                                <FormControl>
-                                    <Switch
-                                        checked={field.value}
-                                        onCheckedChange={field.onChange}
-                                    />
-                                </FormControl>
-                                </FormItem>
-                            )}
-                            />
-
-                        <SheetFooter>
+                                <FormField
+                                    control={form.control}
+                                    name="isPopular"
+                                    render={({ field }) => (
+                                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                                        <div className="space-y-0.5">
+                                            <FormLabel>Mark as Popular</FormLabel>
+                                            <FormMessage />
+                                        </div>
+                                        <FormControl>
+                                            <Switch
+                                                checked={field.value}
+                                                onCheckedChange={field.onChange}
+                                            />
+                                        </FormControl>
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
+                        </ScrollArea>
+                        <SheetFooter className="pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting ? "Saving..." : "Save Plan"}
                             </Button>
