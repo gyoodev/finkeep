@@ -28,6 +28,19 @@ const FinkeepBotOutputSchema = z.object({
 });
 export type FinkeepBotOutput = z.infer<typeof FinkeepBotOutputSchema>;
 
+// Define a Zod schema for the Transaction type to be used in tools
+const TransactionSchema = z.object({
+    id: z.string(),
+    userId: z.string(),
+    description: z.string(),
+    amount: z.number(),
+    type: z.enum(["Income", "Expense"]),
+    category: z.string(),
+    date: z.string(),
+    paymentMethod: z.string(),
+});
+
+
 // Define tools for the bot
 const generateBudgetPlanTool = ai.defineTool(
   {
@@ -74,7 +87,7 @@ const summarizeSpendingHabitsTool = ai.defineTool(
         description: 'Provides a summary of the user\'s spending habits for the current month based on their transactions.',
         inputSchema: z.object({
             monthlyIncome: z.number().describe("The user's total monthly income."),
-            transactions: z.array(z.custom<Transaction>()).describe('An array of user transactions for the current month.'),
+            transactions: z.array(TransactionSchema).describe('An array of user transactions for the current month.'),
         }),
         outputSchema: z.object({
             spendingSummary: z.string().describe('A concise summary of the user\'s spending habits.'),
