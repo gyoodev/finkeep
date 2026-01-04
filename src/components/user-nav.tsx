@@ -14,16 +14,23 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { MOCK_USER } from '@/lib/data';
 import Link from 'next/link';
-import { useUser } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
+import { useData } from '@/context/data-context';
+import { Skeleton } from './ui/skeleton';
 
 export function UserNav() {
-  const { user } = useUser();
   const { isAdmin } = useAdmin();
+  const { userData, isLoading } = useData();
+
+  if (isLoading || !userData.userProfile) {
+    return <Skeleton className="h-8 w-8 rounded-full" />;
+  }
+
+  const { name, email, photoURL } = userData.userProfile;
   
-  const displayName = user?.displayName || MOCK_USER.name;
-  const displayEmail = user?.email || MOCK_USER.email;
-  const displayImageUrl = user?.photoURL || MOCK_USER.imageUrl;
+  const displayName = name || MOCK_USER.name;
+  const displayEmail = email || MOCK_USER.email;
+  const displayImageUrl = photoURL || MOCK_USER.imageUrl;
 
   return (
     <DropdownMenu>

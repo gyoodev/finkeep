@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/logo';
 import { useAuth, useFirestore, setDocumentNonBlocking } from '@/firebase';
-import { GoogleAuthProvider, signInWithPopup, updateProfile, createUserWithEmailAndPassword } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { doc } from 'firebase/firestore';
@@ -90,13 +90,13 @@ export default function SignupPage() {
     try {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         const user = userCredential.user;
-        await updateProfile(user, { displayName: fullName });
 
         const userProfileRef = doc(firestore, `users`, user.uid);
         setDocumentNonBlocking(userProfileRef, {
           id: user.uid,
           name: fullName,
           email: email,
+          photoURL: '',
           currency: 'USD',
           monthlySalary: 0,
           riskTolerance: 'Medium',
