@@ -18,6 +18,7 @@ import { useState, useEffect } from 'react';
 import { useAdmin } from '@/hooks/use-admin';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 export function AdminLayoutContent({
   children,
@@ -79,7 +80,9 @@ export function AdminLayoutContent({
                 Navigation menu with main application links
               </SheetDescription>
             </SheetHeader>
-            <MainNav />
+            <ScrollArea>
+              <MainNav />
+            </ScrollArea>
           </SheetContent>
         </Sheet>
         <div className="hidden md:flex h-14 items-center px-4 lg:h-16 lg:px-6">

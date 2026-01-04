@@ -18,6 +18,7 @@ import { useState, useEffect } from 'react';
 import { doc, serverTimestamp, getDoc } from 'firebase/firestore';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 export function DashboardLayoutContent({
   children,
@@ -109,7 +110,9 @@ export function DashboardLayoutContent({
                 Navigation menu with main application links
               </SheetDescription>
             </SheetHeader>
-            <MainNav />
+            <ScrollArea>
+              <MainNav />
+            </ScrollArea>
           </SheetContent>
         </Sheet>
 
