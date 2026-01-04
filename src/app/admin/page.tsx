@@ -8,6 +8,7 @@ import { collection, collectionGroup, query } from 'firebase/firestore';
 import type { UserProfile, ContactMessage, Transaction, Budget, Investment } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAdmin } from '@/hooks/use-admin';
 
 const adminLinks = [
     { href: '/admin/users', title: 'Users', description: 'Manage all registered users.', icon: Users, collectionName: 'users' },
@@ -22,9 +23,15 @@ const adminLinks = [
 
 export default function AdminPage() {
     const firestore = useFirestore();
+    const { isAdmin, isLoading: isAdminLoading } = useAdmin();
 
     const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "users")) : null, [firestore]);
-    const messagesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, "contactMessages")) : null, [firestore]);
+    
+    const messagesQuery = useMemoFirebase(() => {
+        if (!firestore || !isAdmin) return null; // Only fetch if user is admin
+        return query(collection(firestore, "contactMessages"));
+    }, [firestore, isAdmin]);
+
     const transactionsQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, "transactions")) : null, [firestore]);
     const budgetsQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, "budgets")) : null, [firestore]);
     const investmentsQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, "investments")) : null, [firestore]);
@@ -43,7 +50,7 @@ export default function AdminPage() {
         investments: investments?.length ?? 0,
     };
 
-    const isLoading = usersLoading || messagesLoading || transactionsLoading || budgetsLoading || investmentsLoading;
+    const isLoading = isAdminLoading || usersLoading || messagesLoading || transactionsLoading || budgetsLoading || investmentsLoading;
 
     return (
         <div className="space-y-6">
@@ -56,6 +63,8 @@ export default function AdminPage() {
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                  {adminLinks.map((link) => {
                     const count = link.collectionName ? counts[link.collectionName as keyof typeof counts] : null;
+                    const showLoading = isLoading && link.collectionName;
+                    
                     return (
                         <Card key={link.href}>
                             <CardHeader>
@@ -71,8 +80,8 @@ export default function AdminPage() {
                                <Link href={link.href} className="text-sm font-medium text-primary hover:underline">
                                  View {link.title}
                                </Link>
-                               {count !== null && (
-                                 isLoading ? <Skeleton className="h-6 w-10 rounded-full" /> : <Badge variant="secondary">{count}</Badge>
+                               {link.collectionName && (
+                                 showLoading ? <Skeleton className="h-6 w-10 rounded-full" /> : <Badge variant="secondary">{count}</Badge>
                                )}
                             </CardContent>
                         </Card>
