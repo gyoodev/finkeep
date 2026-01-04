@@ -1,5 +1,4 @@
 
-
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -36,7 +35,7 @@ import { phoneCodes } from "@/lib/phone-codes"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { UserProfile } from "@/lib/types"
 import { useData } from "@/context/data-context"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { Check, ChevronsUpDown, Copy } from "lucide-react"
