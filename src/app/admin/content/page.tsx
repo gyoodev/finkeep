@@ -6,9 +6,6 @@ import type { LegalContent } from '@/lib/types';
 import { useAdmin } from '@/hooks/use-admin';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ContentEditForm } from './content-edit-form';
-import { useEffect } from 'react';
-import { seedLegalContent } from '@/lib/seed-legal';
-
 
 export default function AdminContentPage() {
   const firestore = useFirestore();
@@ -21,13 +18,6 @@ export default function AdminContentPage() {
 
   const { data: legalContent, isLoading } = useLiveCollection<LegalContent>(contentQuery);
 
-  useEffect(() => {
-    // Only seed content if loading is complete, user is an admin, and no content exists.
-    if (!isLoading && firestore && isAdmin && legalContent && legalContent.length === 0) {
-      seedLegalContent(firestore);
-    }
-  }, [firestore, isAdmin, isLoading, legalContent]);
-  
   if (isLoading) {
     return (
         <div className="space-y-6">
