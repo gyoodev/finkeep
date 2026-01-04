@@ -36,25 +36,14 @@ service cloud.firestore {
     }
 
     match /plans/{planId} {
-        allow list, read: if request.auth != null;
+        allow list, read: if true;
         allow write, create, delete, update: if isAdmin();
     }
 
     match /legalContent/{docId} {
-      allow read, list: if request.auth != null;
+      allow read, list: if true;
       allow write: if isAdmin();
     }
 
-    match /{path=**}/transactions/{transactionId} {
-        allow list: if isAdmin();
-    }
-
-    match /{path=**}/budgets/{budgetId} {
-        allow list: if isAdmin();
-    }
-
-    match /{path=**}/investments/{investmentId} {
-        allow list: if isAdmin();
-    }
   }
 }

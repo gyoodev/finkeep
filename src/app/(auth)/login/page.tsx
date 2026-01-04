@@ -17,6 +17,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
+import { z } from 'zod';
 
 function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
     return (
@@ -47,6 +48,11 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
     );
 }
 
+const LoginSchema = z.object({
+  email: z.string().email({ message: 'Please enter a valid email address.' }),
+  password: z.string().min(1, { message: 'Password is required.' }),
+});
+
 export default function LoginPage() {
   const auth = useAuth();
   const router = useRouter();
@@ -69,6 +75,14 @@ export default function LoginPage() {
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    const validation = LoginSchema.safeParse({ email, password });
+    if (!validation.success) {
+      const firstError = validation.error.errors[0].message;
+      setError(firstError);
+      return;
+    }
+
     try {
         await signInWithEmailAndPassword(auth, email, password);
         router.push('/dashboard');

@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { doc } from 'firebase/firestore';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
+import { z } from 'zod';
 
 function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
     return (
@@ -48,6 +49,12 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
       </svg>
     );
 }
+
+const SignupSchema = z.object({
+  fullName: z.string().min(2, { message: "Full name must be at least 2 characters." }),
+  email: z.string().email({ message: "Please enter a valid email address." }),
+  password: z.string().min(6, { message: "Password must be at least 6 characters long." }),
+});
 
 export default function SignupPage() {
   const auth = useAuth();
@@ -86,6 +93,14 @@ export default function SignupPage() {
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    const validation = SignupSchema.safeParse({ fullName, email, password });
+    if (!validation.success) {
+      const firstError = validation.error.errors[0].message;
+      setError(firstError);
+      return;
+    }
+
     try {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         const user = userCredential.user;

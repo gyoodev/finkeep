@@ -5,9 +5,9 @@ import { initializeFirebase } from './firebase-admin';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 const contactSchema = z.object({
-  name: z.string().min(2, { message: "Name must be at least 2 characters." }),
-  email: z.string().email({ message: "Please enter a valid email." }),
-  message: z.string().min(10, { message: "Message must be at least 10 characters." }),
+  name: z.string().trim().min(2, { message: "Name must be at least 2 characters." }),
+  email: z.string().trim().email({ message: "Please enter a valid email." }),
+  message: z.string().trim().min(10, { message: "Message must be at least 10 characters." }),
 });
 
 export async function handleContactForm(prevState: any, formData: FormData) {
