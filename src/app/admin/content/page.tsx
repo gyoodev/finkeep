@@ -14,18 +14,19 @@ export default function AdminContentPage() {
   const firestore = useFirestore();
   const { isAdmin } = useAdmin();
 
-  useEffect(() => {
-    if (firestore && isAdmin) {
-      seedLegalContent(firestore);
-    }
-  }, [firestore, isAdmin]);
-
   const contentQuery = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
     return query(collection(firestore, 'legalContent'));
   }, [firestore, isAdmin]);
 
   const { data: legalContent, isLoading } = useLiveCollection<LegalContent>(contentQuery);
+
+  useEffect(() => {
+    // Only seed content if loading is complete, user is an admin, and no content exists.
+    if (!isLoading && firestore && isAdmin && legalContent && legalContent.length === 0) {
+      seedLegalContent(firestore);
+    }
+  }, [firestore, isAdmin, isLoading, legalContent]);
   
   if (isLoading) {
     return (
