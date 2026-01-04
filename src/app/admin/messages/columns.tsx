@@ -4,9 +4,11 @@
 import { ColumnDef } from "@tanstack/react-table"
 import type { ContactMessage } from "@/lib/types"
 import { Checkbox } from "@/components/ui/checkbox"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { MoreHorizontal } from "lucide-react"
+import { MessageDetailsDialog } from "./message-details-dialog"
+import { MessageActions } from "./message-actions"
 
 export const columns: ColumnDef<ContactMessage>[] = [
   {
@@ -75,7 +77,11 @@ export const columns: ColumnDef<ContactMessage>[] = [
             >
               Copy message ID
             </DropdownMenuItem>
-            <DropdownMenuItem>View full message</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <MessageDetailsDialog message={message}>
+                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>View message</DropdownMenuItem>
+            </MessageDetailsDialog>
+            <MessageActions message={message} />
           </DropdownMenuContent>
         </DropdownMenu>
       )
