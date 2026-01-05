@@ -1,6 +1,5 @@
 'use client';
 import { useState } from 'react';
-import { getInvestmentSuggestions } from '@/ai/flows/get-investment-suggestions';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -10,6 +9,8 @@ import { AssistantCard } from './assistant-card';
 import { Lightbulb, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { useData } from '@/context/data-context';
+import type { GetInvestmentSuggestionsInput, GetInvestmentSuggestionsOutput } from '@/ai/flows/get-investment-suggestions';
+
 
 export function InvestmentSuggester() {
   const [state, setState] = useState<{ message: string | null; error: string | null }>({
@@ -27,13 +28,25 @@ export function InvestmentSuggester() {
     
     const formData = new FormData(event.currentTarget);
     try {
-        const input = {
+        const input: GetInvestmentSuggestionsInput = {
             savingsGoals: formData.get('savingsGoals') as string,
             riskTolerance: formData.get('riskTolerance') as string,
             monthlyBudget: Number(formData.get('monthlyBudget')),
             currentSavings: Number(formData.get('currentSavings')),
         };
-        const result = await getInvestmentSuggestions(input);
+        
+        const response = await fetch('/api/genkit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ flow: 'getInvestmentSuggestions', input }),
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || 'Failed to get investment suggestions.');
+        }
+
+        const result: GetInvestmentSuggestionsOutput = await response.json();
         setState({ message: result.investmentSuggestions, error: null });
     } catch (e: any) {
         setState({ message: null, error: e.message || "An unexpected error occurred." });

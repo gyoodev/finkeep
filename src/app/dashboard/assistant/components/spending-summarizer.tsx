@@ -1,11 +1,11 @@
 'use client';
 import { useState } from 'react';
-import { summarizeSpendingHabits } from '@/ai/flows/summarize-spending-habits';
 import { Button } from '@/components/ui/button';
 import { AssistantCard } from './assistant-card';
 import { PieChart, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { useData } from '@/context/data-context';
+import type { SummarizeSpendingHabitsInput, SummarizeSpendingHabitsOutput } from '@/ai/flows/summarize-spending-habits';
 
 export function SpendingSummarizer() {
   const [state, setState] = useState<{ message: string | null; error: string | null }>({
@@ -44,11 +44,24 @@ export function SpendingSummarizer() {
             }
         });
 
-        const result = await summarizeSpendingHabits({
+        const input: SummarizeSpendingHabitsInput = {
             monthlyIncome: userData.userProfile.monthlySalary,
             totalExpenses,
             categoryExpenses,
+        };
+
+        const response = await fetch('/api/genkit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ flow: 'summarizeSpendingHabits', input }),
         });
+
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || 'Failed to get spending summary.');
+        }
+
+        const result: SummarizeSpendingHabitsOutput = await response.json();
 
         setState({ message: result.spendingSummary, error: null });
     } catch (e: any) {

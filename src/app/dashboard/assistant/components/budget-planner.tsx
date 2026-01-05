@@ -1,7 +1,5 @@
 'use client';
 import { useState } from 'react';
-import { useFormStatus } from 'react-dom';
-import { generateBudgetPlan } from '@/ai/flows/generate-budget-plan';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -11,6 +9,8 @@ import { AssistantCard } from './assistant-card';
 import { FileText, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { useData } from '@/context/data-context';
+import type { GenerateBudgetPlanInput, GenerateBudgetPlanOutput } from '@/ai/flows/generate-budget-plan';
+
 
 export function BudgetPlanner() {
   const [state, setState] = useState<{ message: string | null; error: string | null }>({
@@ -28,14 +28,26 @@ export function BudgetPlanner() {
 
     const formData = new FormData(event.currentTarget);
     try {
-        const input = {
+        const input: GenerateBudgetPlanInput = {
             income: Number(formData.get('income')),
             expenses: Number(formData.get('expenses')),
             savingsGoals: formData.get('savingsGoals') as string,
             riskTolerance: formData.get('riskTolerance') as string,
             currency: formData.get('currency') as string,
         };
-        const result = await generateBudgetPlan(input);
+
+        const response = await fetch('/api/genkit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ flow: 'generateBudgetPlan', input }),
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || 'Failed to generate budget plan.');
+        }
+        
+        const result: GenerateBudgetPlanOutput = await response.json();
         setState({ message: result.budgetPlan, error: null });
     } catch (e: any) {
         setState({ message: null, error: e.message || "An unexpected error occurred." });

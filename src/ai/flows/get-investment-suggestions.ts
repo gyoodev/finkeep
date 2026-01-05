@@ -1,4 +1,3 @@
-'use server';
 
 /**
  * @fileOverview Provides investment suggestions based on user's savings goals, risk tolerance, and budget.

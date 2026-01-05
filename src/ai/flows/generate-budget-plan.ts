@@ -1,4 +1,3 @@
-'use server';
 
 /**
  * @fileOverview A flow for generating a personalized budget plan based on user data.

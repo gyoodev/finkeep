@@ -13,7 +13,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useFirebase, useUser } from '@/firebase';
-import { finkeepBot } from '@/ai/flows/finkeep-bot-flow';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { MOCK_USER } from '@/lib/data';
@@ -22,7 +21,8 @@ import { collection, query, orderBy, limit, getDocs, addDoc, serverTimestamp, up
 import type { FinKeepChat, UserProfile, Transaction } from '@/lib/types';
 import { doc } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
-import { summarizeSpendingHabits } from '@/ai/flows/summarize-spending-habits';
+import type { FinkeepBotInput, FinkeepBotOutput } from '@/ai/flows/finkeep-bot-flow';
+import type { SummarizeSpendingHabitsOutput } from '@/ai/flows/summarize-spending-habits';
 
 
 interface Message {
@@ -152,11 +152,24 @@ export function AssistantWidget() {
       }
 
       // Call the bot AI
-      const result = await finkeepBot({ 
+      const botInput: FinkeepBotInput = { 
         message: currentInput, 
         userProfile: userData.userProfile,
         transactions: userData.transactions,
+      };
+
+      const response = await fetch('/api/genkit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ flow: 'finkeepBot', input: botInput }),
       });
+
+      if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || 'Failed to get a response from the bot.');
+      }
+
+      const result: FinkeepBotOutput = await response.json();
 
       const botMessage: Message = {
         id: (Date.now() + 1).toString(),
@@ -222,11 +235,25 @@ export function AssistantWidget() {
                     }
                 }
             });
-            const result = await summarizeSpendingHabits({
+
+            const input = {
                 monthlyIncome: userData.userProfile.monthlySalary,
                 totalExpenses,
                 categoryExpenses,
+            };
+
+            const response = await fetch('/api/genkit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ flow: 'summarizeSpendingHabits', input }),
             });
+            
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || 'Failed to get spending summary.');
+            }
+    
+            const result: SummarizeSpendingHabitsOutput = await response.json();
             message = result.spendingSummary;
         } catch (e: any) {
             console.error("Error summarizing spending:", e);

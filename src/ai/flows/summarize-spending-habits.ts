@@ -1,4 +1,4 @@
-'use server';
+
 /**
  * @fileOverview Provides a summary of the user's spending habits for the current month.
  *

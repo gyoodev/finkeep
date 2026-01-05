@@ -1,5 +1,4 @@
 
-'use server';
 /**
  * @fileOverview A conversational AI agent for financial advice.
  *
