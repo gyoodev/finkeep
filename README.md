@@ -12,6 +12,7 @@ This project is built with a modern, robust, and scalable tech stack:
 - **UI Components**: [ShadCN UI](https://ui.shadcn.com/)
 - **AI/Generative**: [Google Genkit](https://firebase.google.com/docs/genkit)
 - **Backend & Database**: [Firebase](https://firebase.google.com/) (Firestore, Firebase Auth)
+- **Mobile**: [Capacitor](https://capacitorjs.com/) for iOS and Android builds.
 - **State Management**: React Context API
 - **Form Handling**: [React Hook Form](https://react-hook-form.com/) with [Zod](https://zod.dev/) for validation
 
@@ -32,6 +33,8 @@ To get the project up and running on your local machine, follow these steps.
 
 - [Node.js](https://nodejs.org/) (v18 or later recommended)
 - [npm](https://www.npmjs.com/) or [yarn](https://yarnpkg.com/)
+- [Android Studio](https://developer.android.com/studio) (for Android development)
+- [Xcode](https://developer.apple.com/xcode/) (for iOS development, requires macOS)
 
 ### Installation & Setup
 
@@ -79,3 +82,69 @@ To run the Genkit flows locally for AI development, use:
 ```bash
 npm run genkit:dev
 ```
+
+---
+
+## Mobile Development with Capacitor
+
+This project uses Capacitor to build native iOS and Android applications from the same web codebase.
+
+### Initial Setup
+
+Before you can build the mobile apps, you need to add the native platforms to your project. **You only need to do this once.**
+
+```bash
+# Add Android platform
+npx cap add android
+
+# Add iOS platform
+npx cap add ios
+```
+
+### Development Workflow
+
+1.  **Build the Web App:**
+    First, create a static build of your Next.js application.
+
+    ```bash
+    npm run build:mobile
+    ```
+
+2.  **Sync with Capacitor:**
+    This command copies the web build (`out/` directory) into the native projects.
+
+    ```bash
+    npm run sync:mobile
+    ```
+
+3.  **Run on a Device/Emulator:**
+    Open the native project in its respective IDE and run it from there.
+
+    *   **For Android:**
+        ```bash
+        npm run android
+        ```
+        This command will open your project in Android Studio. From there, you can run the app on an emulator or a connected physical device.
+
+    *   **For iOS:**
+        ```bash
+        npm run ios
+        ```
+        This command will open your project in Xcode. From there, you can run the app on an emulator or a connected physical device.
+
+### Live Reload (Hot Reload) for Mobile Development
+
+For a faster development experience, you can use live reload to see your web code changes instantly on your mobile device or emulator without needing to rebuild the native app.
+
+1.  **Find your computer's local IP address.** On macOS, you can run `ipconfig getifaddr en0`. On Windows, use `ipconfig`.
+
+2.  **Update `capacitor.config.ts`:**
+    Change the `url` property under `server` to point to your computer's IP address and port (e.g., `http://192.168.1.100:9002`).
+
+3.  **Run the Next.js dev server:**
+    ```bash
+    npm run dev
+    ```
+
+4.  **Run the app from the native IDE:**
+    Open Android Studio or Xcode (using `npm run android` or `npm run ios`) and run the app. It will now load from your development server, and any changes you make to the web code will be reflected instantly.
