@@ -8,8 +8,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { MoreHorizontal } from "lucide-react"
-import Link from "next/link"
 import { UserActions } from "./user-actions"
+import { UserDetailsDialog } from "./user-details-dialog"
 
 
 export const columns: ColumnDef<UserProfile>[] = [
@@ -72,9 +72,11 @@ export const columns: ColumnDef<UserProfile>[] = [
               Copy user ID
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-                <Link href={`/admin/users/${user.id}`}>View profile</Link>
-            </DropdownMenuItem>
+            <UserDetailsDialog user={user}>
+              <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                View details
+              </DropdownMenuItem>
+            </UserDetailsDialog>
             <UserActions user={user} />
           </DropdownMenuContent>
         </DropdownMenu>
