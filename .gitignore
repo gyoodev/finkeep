@@ -28,6 +28,7 @@ yarn-error.log*
 
 # local env files
 .env
+.env.copy
 .env.local
 .env.development.local
 .env.test.local
