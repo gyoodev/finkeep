@@ -22,7 +22,7 @@ import { collection, query, orderBy, limit, getDocs, addDoc, serverTimestamp, up
 import type { FinKeepChat, UserProfile, Transaction } from '@/lib/types';
 import { doc } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
-import { getSpendingSummary } from '@/app/dashboard/assistant/actions';
+import { summarizeSpendingHabits } from '@/ai/flows/summarize-spending-habits';
 
 
 interface Message {
@@ -201,10 +201,38 @@ export function AssistantWidget() {
         setMessages(prev => [...prev, userMessage]);
         setIsBotLoading(true);
         
-        const { message, error } = await getSpendingSummary(
-            userData.userProfile.monthlySalary, 
-            userData.transactions
-        );
+        let message = '';
+        let error = '';
+
+        try {
+            const now = new Date();
+            const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+            const monthlyTransactions = userData.transactions.filter(t => t.date >= startOfMonth);
+
+            const categoryExpenses: Record<string, number> = {};
+            let totalExpenses = 0;
+
+            monthlyTransactions.forEach(transaction => {
+                if (transaction.type === 'Expense') {
+                    totalExpenses += transaction.amount;
+                    if (categoryExpenses[transaction.category]) {
+                        categoryExpenses[transaction.category] += transaction.amount;
+                    } else {
+                        categoryExpenses[transaction.category] = transaction.amount;
+                    }
+                }
+            });
+            const result = await summarizeSpendingHabits({
+                monthlyIncome: userData.userProfile.monthlySalary,
+                totalExpenses,
+                categoryExpenses,
+            });
+            message = result.spendingSummary;
+        } catch (e: any) {
+            console.error("Error summarizing spending:", e);
+            error = e.message || "Failed to get spending summary.";
+        }
+
 
         const botMessage: Message = {
             id: (Date.now() + 1).toString(),
