@@ -1,7 +1,6 @@
-
 'use client';
 import { useState } from 'react';
-import { getSpendingSummary } from '../actions';
+import { summarizeSpendingHabits } from '@/ai/flows/summarize-spending-habits';
 import { Button } from '@/components/ui/button';
 import { AssistantCard } from './assistant-card';
 import { PieChart, Loader2 } from 'lucide-react';
@@ -25,13 +24,39 @@ export function SpendingSummarizer() {
     setIsLoading(true);
     setState({ message: null, error: null });
 
-    const result = await getSpendingSummary(
-      userData.userProfile.monthlySalary,
-      userData.transactions
-    );
+    try {
+        const now = new Date();
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+        
+        const monthlyTransactions = userData.transactions.filter(t => t.date >= startOfMonth);
 
-    setState(result);
-    setIsLoading(false);
+        const categoryExpenses: Record<string, number> = {};
+        let totalExpenses = 0;
+
+        monthlyTransactions.forEach(transaction => {
+            if (transaction.type === 'Expense') {
+                totalExpenses += transaction.amount;
+                if (categoryExpenses[transaction.category]) {
+                    categoryExpenses[transaction.category] += transaction.amount;
+                } else {
+                    categoryExpenses[transaction.category] = transaction.amount;
+                }
+            }
+        });
+
+        const result = await summarizeSpendingHabits({
+            monthlyIncome: userData.userProfile.monthlySalary,
+            totalExpenses,
+            categoryExpenses,
+        });
+
+        setState({ message: result.spendingSummary, error: null });
+    } catch (e: any) {
+        console.error("Error summarizing spending:", e);
+        setState({ message: null, error: e.message || "Failed to get spending summary." });
+    } finally {
+        setIsLoading(false);
+    }
   };
 
   return (

@@ -1,7 +1,7 @@
 'use client';
-import { useActionState } from 'react';
+import { useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { handleGenerateBudgetPlan } from '../actions';
+import { generateBudgetPlan } from '@/ai/flows/generate-budget-plan';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -12,25 +12,37 @@ import { FileText, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { useData } from '@/context/data-context';
 
-const initialState = {
-  message: null,
-  error: null,
-};
-
-function SubmitButton() {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" disabled={pending}>
-      {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-      Generate Plan
-    </Button>
-  );
-}
-
 export function BudgetPlanner() {
-  const [state, formAction] = useActionState(handleGenerateBudgetPlan, initialState);
+  const [state, setState] = useState<{ message: string | null; error: string | null }>({
+    message: null,
+    error: null,
+  });
+  const [isPending, setIsPending] = useState(false);
   const { userData } = useData();
   const user = userData.userProfile;
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsPending(true);
+    setState({ message: null, error: null });
+
+    const formData = new FormData(event.currentTarget);
+    try {
+        const input = {
+            income: Number(formData.get('income')),
+            expenses: Number(formData.get('expenses')),
+            savingsGoals: formData.get('savingsGoals') as string,
+            riskTolerance: formData.get('riskTolerance') as string,
+            currency: formData.get('currency') as string,
+        };
+        const result = await generateBudgetPlan(input);
+        setState({ message: result.budgetPlan, error: null });
+    } catch (e: any) {
+        setState({ message: null, error: e.message || "An unexpected error occurred." });
+    } finally {
+        setIsPending(false);
+    }
+  };
 
   if (!user) return null;
 
@@ -40,7 +52,7 @@ export function BudgetPlanner() {
       description="Get a budget plan tailored to your finances and goals."
       icon={<FileText className="h-6 w-6 text-muted-foreground" />}
     >
-      <form action={formAction} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className='space-y-2'>
                 <Label htmlFor="income">Monthly Income ({user.currency})</Label>
@@ -75,7 +87,10 @@ export function BudgetPlanner() {
             </div>
         </div>
         
-        <SubmitButton />
+        <Button type="submit" disabled={isPending}>
+            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Generate Plan
+        </Button>
       </form>
       {state.message && (
         <Card className="mt-4 bg-muted/50">

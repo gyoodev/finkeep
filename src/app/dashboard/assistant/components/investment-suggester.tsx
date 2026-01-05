@@ -1,7 +1,6 @@
 'use client';
-import { useActionState } from 'react';
-import { useFormStatus } from 'react-dom';
-import { handleGetInvestmentSuggestions } from '../actions';
+import { useState } from 'react';
+import { getInvestmentSuggestions } from '@/ai/flows/get-investment-suggestions';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -12,25 +11,36 @@ import { Lightbulb, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { useData } from '@/context/data-context';
 
-const initialState = {
-  message: null,
-  error: null,
-};
-
-function SubmitButton() {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" disabled={pending}>
-      {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-      Get Suggestions
-    </Button>
-  );
-}
-
 export function InvestmentSuggester() {
-  const [state, formAction] = useActionState(handleGetInvestmentSuggestions, initialState);
+  const [state, setState] = useState<{ message: string | null; error: string | null }>({
+    message: null,
+    error: null,
+  });
+  const [isPending, setIsPending] = useState(false);
   const { userData } = useData();
   const user = userData.userProfile;
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsPending(true);
+    setState({ message: null, error: null });
+    
+    const formData = new FormData(event.currentTarget);
+    try {
+        const input = {
+            savingsGoals: formData.get('savingsGoals') as string,
+            riskTolerance: formData.get('riskTolerance') as string,
+            monthlyBudget: Number(formData.get('monthlyBudget')),
+            currentSavings: Number(formData.get('currentSavings')),
+        };
+        const result = await getInvestmentSuggestions(input);
+        setState({ message: result.investmentSuggestions, error: null });
+    } catch (e: any) {
+        setState({ message: null, error: e.message || "An unexpected error occurred." });
+    } finally {
+        setIsPending(false);
+    }
+  };
 
   if (!user) return null;
 
@@ -40,7 +50,7 @@ export function InvestmentSuggester() {
       description="Discover investment opportunities based on your profile."
       icon={<Lightbulb className="h-6 w-6 text-muted-foreground" />}
     >
-      <form action={formAction} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="savingsGoals">Savings Goals</Label>
           <Textarea name="savingsGoals" id="savingsGoals" placeholder="e.g. Retirement, buying a house." required />
@@ -69,7 +79,10 @@ export function InvestmentSuggester() {
             </Select>
         </div>
         
-        <SubmitButton />
+        <Button type="submit" disabled={isPending}>
+          {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Get Suggestions
+        </Button>
       </form>
       {state.message && (
         <Card className="mt-4 bg-muted/50">
