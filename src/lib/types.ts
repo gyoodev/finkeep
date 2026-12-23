@@ -24,6 +24,10 @@ export type UserProfile = {
 }
 
 export type Transaction = {
+  accountId?: string;
+  recurringId?: string;
+  debtId?: string;
+  principal?: number;
   id: string;
   date: string;
   description: string;

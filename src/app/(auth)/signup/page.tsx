@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/logo';
 import { useAuth, useFirestore, setDocumentNonBlocking } from '@/firebase';
+import {getDoc} from 'firebase/firestore'
 import { GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -73,7 +74,7 @@ export default function SignupPage() {
       const user = result.user;
       
       const userProfileRef = doc(firestore, `users`, user.uid);
-      setDocumentNonBlocking(userProfileRef, {
+      if(!(await getDoc(userProfileRef)).exists())setDocumentNonBlocking(userProfileRef, {
         id: user.uid,
         name: user.displayName || 'New User',
         email: user.email,

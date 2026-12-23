@@ -41,7 +41,7 @@ export function BudgetCard({ budget }: BudgetCardProps) {
             </CardHeader>
             <CardContent>
                 <div className="space-y-2">
-                    <Progress value={progress} className={cn(budget.isCompleted && "[&>div]:bg-green-500")} />
+                    <Progress value={Math.min(100,progress)} className={cn(progress>100 && "[&>div]:bg-red-500")} />
                     <div className="flex justify-between text-sm text-muted-foreground">
                         <span>{formatCurrency(budget.spent)}</span>
                         <span>{formatCurrency(budget.allocated)}</span>

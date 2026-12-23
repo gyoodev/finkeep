@@ -1,4 +1,6 @@
 'use client';
+import {authenticatedFetch} from '@/lib/api';
+import {useWorkspace} from '../../workspace';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { AssistantCard } from './assistant-card';
@@ -8,6 +10,7 @@ import { useData } from '@/context/data-context';
 import type { SummarizeSpendingHabitsInput, SummarizeSpendingHabitsOutput } from '@/ai/flows/summarize-spending-habits';
 
 export function SpendingSummarizer() {
+  const {f}=useWorkspace()
   const [state, setState] = useState<{ message: string | null; error: string | null }>({
     message: null,
     error: null,
@@ -28,7 +31,7 @@ export function SpendingSummarizer() {
         const now = new Date();
         const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
         
-        const monthlyTransactions = userData.transactions.filter(t => t.date >= startOfMonth);
+        const monthlyTransactions = f.rows;
 
         const categoryExpenses: Record<string, number> = {};
         let totalExpenses = 0;
@@ -45,12 +48,13 @@ export function SpendingSummarizer() {
         });
 
         const input: SummarizeSpendingHabitsInput = {
-            monthlyIncome: userData.userProfile.monthlySalary,
+            monthlyIncome: f.stats.income,
+            period: 'Selected month in '+userData.userProfile.currency,
             totalExpenses,
             categoryExpenses,
         };
 
-        const response = await fetch('/api/genkit', {
+        const response = await authenticatedFetch('/api/genkit', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ flow: 'summarizeSpendingHabits', input }),
@@ -75,7 +79,7 @@ export function SpendingSummarizer() {
   return (
     <AssistantCard
       title="Spending Habits Summary"
-      description="Get an AI-powered summary of your spending for the current month."
+      description="Get an AI-powered summary of spending for the selected month."
       icon={<PieChart className="h-6 w-6 text-muted-foreground" />}
     >
       <div className="space-y-4">

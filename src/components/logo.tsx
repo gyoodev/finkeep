@@ -9,7 +9,7 @@ export function Logo({ className }: { className?: string }) {
         className
       )}
     >
-      <div className="bg-primary-foreground/10 p-2 rounded-lg">
+      <div className="bg-primary p-2 rounded-xl">
         <WalletCards className="h-5 w-5 text-primary-foreground" />
       </div>
     </div>

@@ -1,5 +1,7 @@
 # FinKeep - Your Personal Finance Companion
 
+See [Finance workspace setup](docs/FINANCE.md) for dashboard tools, ledger conventions, tests, AI, mobile integrations and optional billing.
+
 FinKeep is a modern, AI-powered personal finance application designed to help you take control of your financial life. Track your income and expenses, create budgets, manage investments, and get smart financial advice from our integrated AI assistant, FinKeepBot.
 
 ## Tech Stack

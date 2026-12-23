@@ -1,4 +1,6 @@
 'use client';
+import {authenticatedFetch} from '@/lib/api';
+import {useWorkspace} from '../../workspace';
 import { useState } from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -13,6 +15,7 @@ import type { GenerateBudgetPlanInput, GenerateBudgetPlanOutput } from '@/ai/flo
 
 
 export function BudgetPlanner() {
+  const {f}=useWorkspace()
   const [state, setState] = useState<{ message: string | null; error: string | null }>({
     message: null,
     error: null,
@@ -36,7 +39,7 @@ export function BudgetPlanner() {
             currency: formData.get('currency') as string,
         };
 
-        const response = await fetch('/api/genkit', {
+        const response = await authenticatedFetch('/api/genkit', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ flow: 'generateBudgetPlan', input }),
@@ -72,12 +75,12 @@ export function BudgetPlanner() {
             </div>
             <div className='space-y-2'>
                 <Label htmlFor="expenses">Monthly Expenses ({user.currency})</Label>
-                <Input name="expenses" id="expenses" type="number" placeholder='1500' required />
+                <Input name="expenses" id="expenses" type="number" step=".01" defaultValue={f.stats.expenses} required />
             </div>
         </div>
         <div className="space-y-2">
           <Label htmlFor="savingsGoals">Savings Goals</Label>
-          <Textarea name="savingsGoals" id="savingsGoals" placeholder="e.g. Save for a down payment, build an emergency fund." required />
+          <Textarea name="savingsGoals" id="savingsGoals" defaultValue={f.goals.map(i=>`${i.name}: ${i.amount-i.progress} remaining by ${i.date}`).join('\n')} placeholder="e.g. Save for a down payment, build an emergency fund." required />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">

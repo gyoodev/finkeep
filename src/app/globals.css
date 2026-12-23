@@ -4,27 +4,27 @@
 
 @layer base {
   :root {
-    --background: 200 52% 96%;
+    --background: 216 45% 98%;
     --foreground: 224 71% 4%;
     --card: 0 0% 100%;
     --card-foreground: 224 71% 4%;
     --popover: 0 0% 100%;
     --popover-foreground: 224 71% 4%;
-    --primary: 120 60% 65%;
-    --primary-foreground: 120 90% 10%;
+    --primary: 162 94% 24%;
+    --primary-foreground: 0 0% 100%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 224 71% 4%;
     --muted: 210 40% 96.1%;
     --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 33 100% 64%;
-    --accent-foreground: 24 80% 15%;
+    --accent: 155 60% 94%;
+    --accent-foreground: 164 90% 18%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 33 100% 64%;
-    --radius: 0.5rem;
-    --chart-1: 120 60% 65%;
+    --ring: var(--primary);
+    --radius: 1rem;
+    --chart-1: var(--primary);
     --chart-2: 33 100% 64%;
     --chart-3: 200 60% 65%;
     --chart-4: 43 74% 66%;
@@ -40,26 +40,26 @@
   }
 
   .dark {
-    --background: 220 20% 8%;
+    --background: 223 49% 8%;
     --foreground: 210 40% 98%;
-    --card: 220 20% 12%;
+    --card: 218 42% 13%;
     --card-foreground: 210 40% 98%;
     --popover: 220 20% 12%;
     --popover-foreground: 210 40% 98%;
-    --primary: 120 60% 65%;
+    --primary: 158 64% 52%;
     --primary-foreground: 120 90% 10%;
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
     --muted: 217.2 32.6% 17.5%;
     --muted-foreground: 215.4 16.3% 56.9%;
-    --accent: 33 100% 64%;
-    --accent-foreground: 24 80% 15%;
+    --accent: 165 44% 17%;
+    --accent-foreground: 155 60% 91%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 33 100% 64%;
-    --chart-1: 120 60% 65%;
+    --ring: var(--primary);
+    --chart-1: var(--primary);
     --chart-2: 33 100% 64%;
     --chart-3: 200 60% 65%;
     --chart-4: 43 74% 66%;
@@ -81,5 +81,24 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-variant-numeric: tabular-nums;
   }
+}
+.panel { @apply rounded-2xl bg-card border p-5 shadow-sm min-w-0 space-y-4; }
+.line { @apply flex items-center justify-between gap-3; }
+.hint { @apply text-sm text-muted-foreground leading-relaxed; }
+.field { @apply block w-full min-w-0 border bg-background rounded-xl p-2.5 text-sm font-normal; }
+.field:focus { @apply outline-primary; }
+.entry { @apply flex flex-col gap-1 text-sm font-medium min-w-0; }
+.workspace h2 { @apply font-semibold tracking-tight text-lg; }
+.workspace h1 { @apply text-2xl font-bold tracking-tight; }
+.workspace { overflow-wrap:anywhere; }
+.workspace button, .workspace a { @apply transition-colors duration-150; }
+.dark { color-scheme: dark; }
+@media print {
+  body header, body aside, body nav, body button, .no-print {display:none!important}
+  .panel {break-inside:avoid}
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {animation-duration: .01ms!important;transition-duration:.01ms!important}
 }

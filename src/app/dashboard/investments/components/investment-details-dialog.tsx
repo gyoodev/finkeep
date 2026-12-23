@@ -78,9 +78,9 @@ export function InvestmentDetailsDialog({ investment, children }: InvestmentDeta
                     <DetailRow label="Purchase Date" value={formattedDate} />
                     <DetailRow label="Purchase Price" value={formatCurrency(investment.purchasePrice)} />
                     <DetailRow label="Purchase Value" value={formatCurrency(purchaseValue)} />
-                    <DetailRow label="Current Price" value={formatCurrency(currentPrice)} />
-                    <DetailRow label="Market Value" value={formatCurrency(marketValue)} />
-                    <DetailRow label="Profit/Loss" value={
+                    <DetailRow label="Reference price" value={prices[investment.symbol] == null ? 'Unavailable' : formatCurrency(currentPrice)} />
+                    <DetailRow label="Market Value" value={prices[investment.symbol] == null ? 'Unavailable' : formatCurrency(marketValue)} />
+                    <DetailRow label="Profit/Loss" value={prices[investment.symbol] == null || !purchaseValue ? 'Unavailable' :
                         <div className={`flex flex-col items-end ${isProfit ? 'text-green-600' : 'text-red-600'}`}>
                             <span className="font-medium">{formatCurrency(profitLoss)}</span>
                             <div className="flex items-center text-xs">

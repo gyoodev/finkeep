@@ -1,0 +1,39 @@
+# FinKeep workspace
+
+## Running and testing
+
+Use Node 22 LTS, `npm ci`, then `npm run dev`. Configure Firebase client variables from the README and deploy `firestore.rules` to a test project first. Enable Google or email sign-in. `npm test` covers ledger calculations. `npm run typecheck` and `npm run build` check the Next.js application.
+
+The web build runs server routes. Use Application Default Credentials on App Hosting, or supply the Firebase Admin service-account environment variables in `src/app/firebase-admin.ts`. The admin app must belong to the same Firebase project as the browser client. Keep credentials and `GEMINI_API_KEY` on the server. Confirm the configured Gemini model is enabled before testing. The assistant sends financial context and up to 100 selected-period transactions. Receipt extraction sends the chosen image and text only after review is requested. Voice processing depends on browser speech recognition. Confirming a draft is the only step that saves it.
+
+## Ledger conventions
+
+- `users/{uid}/planner` holds one document per account, transfer, schedule, goal, debt, split, symbol or snapshot. Older transactions lacking `accountId` appear under Unassigned. Amounts are positive, with an explicit Income or Expense type. New dates are local calendar dates; older ISO timestamps use local time.
+- Enter opening balances before all recorded activity. Transactions and transfers are in profile currency. An account's manually entered rate converts its opening balance to base currency; changing it revalues the opening balance. This is a planning tool, without historical exchange-rate accounting.
+- Transfers have no impact on total cash. Goals reserve existing cash. Splits track settlements separately. Investment holdings are valued at purchase cost, with no automatic cash leg. Exclude invested funds from opening cash. Debt installments reduce cash by the full payment and outstanding debt by principal only. Enter interest manually. Avoid recording the same liability twice.
+- Schedules generate expected entries. Confirming an occurrence uses a stable transaction ID to suppress that occurrence. Past unpaid bills can be recorded through Calendar. Forecasts include scheduled and future transactions. Use the schedule's Record action to avoid duplicate projections. Net worth history uses explicit snapshots. The monthly score is an estimate; see Net worth for its inputs.
+- Active budgets derive spending from dated transactions. Old manual funding remains in budget history. The `spent` field is retained for compatibility with older clients; it is not the selected-month total.
+- CSV: `date,description,amount,category` with optional `currency`. Use ISO dates and negative expenses. Import up to 350 lines, 1 MB per file. Identical date, description and signed amount matches are skipped; review before confirming. Exports contain transaction data, not a backup of all account metadata. Use the browser print dialog for PDF.
+- Layout and theme preferences are local. Privacy mode obscures displayed dashboard amounts; it is not an access control. Firestore queues pending writes in memory while offline by default. Settings can opt a trusted device into persistent IndexedDB caching on restart; clear browser site data after syncing to erase that cache. Weekly AI summaries are opt-in and run when the dashboard is opened.
+
+## Administration
+
+Deploy the updated `firestore.rules` before using `/admin`. Provision the first administrator by assigning `role: "admin"` to a trusted existing profile with the Firebase console. The admin panel verifies the current role online. Profile changes cannot grant access to the caller. Only grant the role to people authorized to see all financial records. Avoid enabling persistent offline caching on shared admin devices.
+
+- Overview uses server aggregates. Missing counts appear as dashes. The Sessions list shows last recorded dashboard activity per user, not active login tokens.
+- Lists initially subscribe to 100 records. Search, filters, sorting and CSV export apply to loaded rows. Load more to expand the selection. In Users, use **Exact email / ID** to query across profiles, or open a profile from a financial record. Role changes require confirmation. Account deletion through Firebase Auth and recursive cleanup are outside this panel.
+- Inbox treats legacy messages without a status as New. Select up to 200 messages for a status change. Reply opens the device's email application.
+- Asset prices are shared numeric reference values. There is no conversion between portfolio currencies. Verify units before publishing. Changing the public plan descriptions does not change Stripe prices.
+- Each panel mutation writes an `adminEvents` entry with the actor, target path, action and server timestamp in the same commit. This log covers panel actions. Direct console, SDK, and billing webhook changes are outside its scope.
+
+## Optional billing
+
+Billing defaults to off, with all tools available. Use Stripe test mode first. Configure `NEXT_PUBLIC_BILLING=true`, `SITE_URL` (HTTPS web origin), `STRIPE_SECRET_KEY`, `STRIPE_PRO_PRICE` (recurring price ID), and `STRIPE_WEBHOOK_SECRET`. Enable Stripe's customer portal. Configure `/api/billing` for `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, and `invoice.paid`. Keep Firestore marketing plans in sync with the Checkout price. Verify sign-in, purchase, renewal, cancellation and portal access in sandbox before launch.
+
+Stripe webhooks write `subscriptions/{uid}` and `payments/{invoiceId}`. Clients have no write permission for these collections. The server counts monthly AI attempts in `usage`. The Free/Pro controls on client-side planning tools are interface limits; a client with direct Firestore access can bypass them. Add server-enforced quotas before relying on them for revenue. Validate store purchase policies before enabling billing in native apps.
+
+## Mobile
+
+Use `npm run build:mobile` to generate `out` for Capacitor. Set `NEXT_PUBLIC_API_ORIGIN` to your hosted HTTPS API origin when building the client. On the server set `MOBILE_ORIGIN` to the allowed WebView origin (e.g. `https://localhost` for Android or `capacitor://localhost` for iOS); configure an allowlist at a reverse proxy for multiple origins. Never include a service account in the client. Add the desired platform with Capacitor, run `npm run sync:mobile`, then use Android Studio or Xcode. Add `NSFaceIDUsageDescription` on iOS, verify biometric permissions on Android, and test background/resume, sign-out and disabled biometric enrollment on real devices. The lock protects the interface; it does not encrypt local data.
+
+Settings offers local bill reminders and foreground browser notifications. Optional Android FCM: install the project's `google-services.json` in the Android app, enable `NEXT_PUBLIC_ANDROID_PUSH=true` for the native build, set a private `REMINDER_SECRET` on the server, and configure a daily authenticated `POST /api/reminders` with `Authorization: Bearer <secret>`. The job uses server time and one token per user. It scans enabled accounts, so partition the job before scaling. Test with one device first. iOS uses local notifications. Notification text omits financial details.

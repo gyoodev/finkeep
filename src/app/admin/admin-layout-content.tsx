@@ -1,110 +1,172 @@
 'use client';
-import { MainNav } from '@/components/main-nav';
+import { useEffect, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import Link from 'next/link';
+import { PanelLeft, Search, Sun, Moon, ArrowUpRight, ShieldCheck, Inbox } from 'lucide-react';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { useFirebase } from '@/firebase';
+import { MainNav, adminGroups } from '@/components/main-nav';
 import { UserNav } from '@/components/user-nav';
 import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
-import { Menu } from 'lucide-react';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
-import { useUser } from '@/firebase';
-import { AssistantWidget } from '@/components/assistant-widget';
-import { useState, useEffect } from 'react';
+import { Sheet, SheetTitle, SheetContent, SheetDescription } from '@/components/ui/sheet';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useAdmin } from '@/hooks/use-admin';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { ScrollArea } from '@/components/ui/scroll-area';
 
-export function AdminLayoutContent({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const { user } = useUser();
+export function AdminLayoutContent({ children }: { children: ReactNode }) {
+  const { user, firestore } = useFirebase();
   const { isAdmin, isLoading } = useAdmin();
-  const router = useRouter();
-  const [isClient, setIsClient] = useState(false);
-
+  const [access, set] = useState<'checking' | 'offline' | 'allowed' | 'denied'>('checking');
   useEffect(() => {
-    setIsClient(true);
-  }, []);
-
-  useEffect(() => {
-    if (isClient && !isLoading && !isAdmin) {
-      router.push('/dashboard');
-    }
-  }, [isAdmin, isLoading, router, isClient]);
-
-  if (isLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <div>Loading...</div>
-      </div>
+    if (!user) return;
+    // Never open the admin workspace from a cached role on a shared device.
+    return onSnapshot(
+      doc(firestore, 'users', user.uid),
+      { includeMetadataChanges: true },
+      (snap) => {
+        set(
+          snap.metadata.fromCache || snap.metadata.hasPendingWrites
+            ? 'offline'
+            : snap.data()?.role === 'admin'
+              ? 'allowed'
+              : 'denied',
+        );
+      },
+      () => set('denied'),
     );
-  }
+  }, [firestore, user]);
+  if (isLoading || access === 'checking')
+    return <main className="panel m-6 animate-pulse">Verifying admin access…</main>;
+  if (!isAdmin || access !== 'allowed')
+    return (
+      <main className="panel max-w-lg mx-auto mt-20">
+        <h1>{access === 'offline' ? 'Connect to verify your role.' : 'Administrator access required'}</h1>
+        <Link className="text-primary" href="/dashboard">
+          Return to dashboard →
+        </Link>
+      </main>
+    );
+  return <AdminFrame>{children}</AdminFrame>;
+}
 
-  if (!isAdmin) {
-    return null;
-  }
-
+function AdminFrame({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  const [collapsed, toggle] = useState(false);
+  const [menu, open] = useState(false);
+  const [search, show] = useState(false);
+  const [query, find] = useState('');
+  const [dark, theme] = useState(() => localStorage.theme === 'dark');
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+  }, [dark]);
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        show(true);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+  const options = Object.values(adminGroups).flat();
+  const links = options.filter((i) =>
+    `${i.label} ${i.href}`.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   return (
-    <div className="flex min-h-screen w-full flex-col">
-      <header className="sticky top-0 flex h-14 items-center gap-4 border-b bg-background px-4 md:px-6 z-50">
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              className="shrink-0 md:hidden"
-            >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Toggle navigation menu</span>
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="flex flex-col p-0">
-            <SheetHeader className="h-14 items-center border-b px-4 lg:h-16 lg:px-6">
-              <Link
-                href="/"
-                className="flex items-center gap-2 font-semibold"
-              >
-                <Logo />
-                <span className="font-bold">FinKeep</span>
-              </Link>
-              <SheetTitle className="sr-only">Menu</SheetTitle>
-              <SheetDescription className="sr-only">
-                Navigation menu with main application links
-              </SheetDescription>
-            </SheetHeader>
-            <ScrollArea>
-              <MainNav />
-            </ScrollArea>
-          </SheetContent>
-        </Sheet>
-        <div className="hidden md:flex h-14 items-center px-4 lg:h-16 lg:px-6">
-          <Link
-            href="/admin"
-            className="flex items-center gap-2 font-semibold"
-          >
-            <Logo />
-            <span className="font-bold">FinKeep Admin</span>
+    <div className="workspace min-h-screen">
+      <header className="sticky top-0 z-30 bg-card border-b flex items-center h-16 px-3 md:px-5 gap-2">
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label="Toggle navigation"
+          onClick={() => (matchMedia('(min-width:768px)').matches ? toggle(!collapsed) : open(true))}
+        >
+          <PanelLeft size={18} />
+        </Button>
+        <Link href="/admin" className="flex items-center gap-2 font-bold tracking-tight">
+          <Logo />
+          <span className="hidden sm:inline">FinKeep</span>
+          <span className="text-xs px-2 py-1 bg-accent text-primary rounded-lg">Admin</span>
+        </Link>
+        <span className="hidden lg:block pl-5 text-muted-foreground text-sm">
+          /　{options.find((i) => i.href === path)?.label}
+        </span>
+        <button
+          aria-label="Find admin tools"
+          className="ml-auto flex gap-2 items-center text-sm text-muted-foreground hover:text-primary p-2"
+          onClick={() => show(true)}
+        >
+          <Search size={17} />
+          <span className="hidden md:block">Find tools　⌘ / Ctrl K</span>
+        </button>
+        <Button size="icon" variant="ghost" asChild>
+          <Link href="/admin/messages" aria-label="Open inbox">
+            <Inbox size={18} />
           </Link>
-        </div>
-        <div className="flex justify-end items-center w-full">
-          <UserNav />
-        </div>
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label="Switch theme"
+          onClick={() => {
+            localStorage.theme = dark ? 'light' : 'dark';
+            theme(!dark);
+          }}
+        >
+          {dark ? <Sun size={18} /> : <Moon size={18} />}
+        </Button>
+        <UserNav />
       </header>
-      <div className="flex flex-1">
-        <aside className="hidden border-r bg-muted/40 md:flex md:flex-col md:w-64">
-          <MainNav />
-        </aside>
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+      <Sheet open={menu} onOpenChange={open}>
+        <SheetContent side="left" className="p-0 overflow-y-auto">
+          <SheetTitle className="flex items-center gap-2 p-5">
+            <ShieldCheck size={18} /> Administration
+          </SheetTitle>
+          <SheetDescription className="sr-only">Navigate admin tools</SheetDescription>
+          <MainNav onNavigate={() => open(false)} />
+        </SheetContent>
+      </Sheet>
+      <Dialog open={search} onOpenChange={show}>
+        <DialogContent className="max-h-[80dvh] overflow-auto">
+          <DialogTitle>Find admin tools</DialogTitle>
+          <DialogDescription>Jump to a section or search user profiles.</DialogDescription>
+          <input
+            className="field"
+            placeholder="Tool, user name or email"
+            value={query}
+            onChange={(e) => find(e.target.value)}
+          />
+          {query.trim() && (
+            <Link
+              className="text-primary"
+              href={`/admin/users?q=${encodeURIComponent(query.trim())}`}
+              onClick={() => show(false)}
+            >
+              Search users for “{query}” →
+            </Link>
+          )}
+          {links.map((i) => (
+            <Link className="line hover:text-primary" key={i.href} onClick={() => show(false)} href={i.href}>
+              <span className="flex gap-2 items-center">
+                <i.icon className="h-4 w-4" />
+                {i.label}
+              </span>
+              <ArrowUpRight size={16} />
+            </Link>
+          ))}
+        </DialogContent>
+      </Dialog>
+      <div className="flex">
+        {!collapsed && (
+          <aside className="hidden md:block bg-card border-r shrink-0 w-56 sticky top-16 h-[calc(100dvh-4rem)] overflow-auto">
+            <MainNav />
+          </aside>
+        )}
+        <main className="flex-1 min-w-0 p-4 md:p-6 xl:p-8">
+          <div className="max-w-[1440px] mx-auto">{children}</div>
+        </main>
       </div>
-      <AssistantWidget />
     </div>
   );
 }

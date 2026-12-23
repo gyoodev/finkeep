@@ -91,6 +91,11 @@ export function ProfileForm() {
   })
 
   function onSubmit(data: ProfileFormValues) {
+    if(userProfile?.currency&&data.currency!==userProfile.currency&&
+      (userData.transactions.length||userData.items.length||userData.investments.length||userData.budgets.length)){
+      toast({title:'Base currency is locked while financial records exist. Add a foreign currency account instead.',variant:'destructive'})
+      return
+    }
     if (!user || !firestore) {
         toast({
             title: "Connection not ready",

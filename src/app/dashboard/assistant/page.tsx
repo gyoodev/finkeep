@@ -1,5 +1,6 @@
 
 import { BudgetPlanner } from "./components/budget-planner";
+import {Capture} from '../plan/capture'
 import { InvestmentSuggester } from "./components/investment-suggester";
 import { SpendingSummarizer } from "./components/spending-summarizer";
 
@@ -13,6 +14,7 @@ export default function AssistantPage() {
             </p>
         </div>
 
+        <Capture/>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <BudgetPlanner />
             <InvestmentSuggester />

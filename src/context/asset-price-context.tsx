@@ -4,7 +4,6 @@ import React, { createContext, useContext, ReactNode, useState, useEffect } from
 import { useFirestore } from '@/firebase';
 import { collection, query, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import type { Asset } from '@/lib/types';
-import { seedAssets } from '@/lib/seed-assets';
 
 type Prices = Record<string, number>;
 
@@ -17,7 +16,6 @@ interface AssetPriceContextValue {
 
 const AssetPriceContext = createContext<AssetPriceContextValue | undefined>(undefined);
 
-const UPDATE_INTERVAL = 60000; // 1 minute
 
 export function AssetPriceProvider({ children }: { children: ReactNode }) {
   const firestore = useFirestore();
@@ -26,12 +24,6 @@ export function AssetPriceProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
-  // Seed data on initial load
-  useEffect(() => {
-    if (firestore) {
-      seedAssets(firestore);
-    }
-  }, [firestore]);
 
   // Listen for initial asset data
   useEffect(() => {
@@ -66,27 +58,6 @@ export function AssetPriceProvider({ children }: { children: ReactNode }) {
     return () => unsubscribe();
   }, [firestore]);
 
-  // Simulate price fluctuations
-  useEffect(() => {
-    if (assets.length === 0) return;
-
-    const interval = setInterval(() => {
-      setPrices(currentPrices => {
-        const newPrices: Prices = {};
-        for (const symbol in currentPrices) {
-          const oldPrice = currentPrices[symbol];
-          const volatility = oldPrice * 0.02; // +/- 2%
-          const change = (Math.random() - 0.5) * 2 * volatility;
-          let newPrice = oldPrice + change;
-          newPrice = Math.max(newPrice, 0.01); // Ensure price doesn't go to zero or negative
-          newPrices[symbol] = newPrice;
-        }
-        return newPrices;
-      });
-    }, UPDATE_INTERVAL);
-
-    return () => clearInterval(interval);
-  }, [assets]); // Depend on assets to start simulation after they are loaded
 
   const value = { assets, prices, isLoading, error };
 

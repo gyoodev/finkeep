@@ -2,6 +2,7 @@
 
 import { ContentEditForm } from './content-edit-form';
 import { FaqEditForm } from './faq-edit-form';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function AdminContentPage() {
   return (
@@ -13,11 +14,26 @@ export default function AdminContentPage() {
         </p>
       </div>
 
-      <div className="space-y-6">
-        <FaqEditForm />
-        <ContentEditForm contentId="terms" />
-        <ContentEditForm contentId="privacy" />
-      </div>
+      <Tabs defaultValue="faq">
+        <TabsList>
+          <TabsTrigger value="faq">FAQ</TabsTrigger>
+          <TabsTrigger value="terms">Terms</TabsTrigger>
+          <TabsTrigger value="privacy">Privacy</TabsTrigger>
+        </TabsList>
+        {(['faq', 'terms', 'privacy'] as const).map((page) => (
+          <TabsContent key={page} className="space-y-3 data-[state=inactive]:hidden" forceMount value={page}>
+            <a
+              className="inline-block text-sm text-primary mt-2"
+              href={`/${page}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open published page ↗
+            </a>
+            {page === 'faq' ? <FaqEditForm /> : <ContentEditForm contentId={page} />}
+          </TabsContent>
+        ))}
+      </Tabs>
     </div>
   );
 }

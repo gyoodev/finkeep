@@ -56,14 +56,10 @@ export function AddInvestmentSheet() {
         }
         
         const selectedAsset = assets.find(a => a.symbol === data.symbol);
-        if (!selectedAsset) {
-            toast({ title: "Error", description: "Invalid asset selected.", variant: "destructive" });
-            return;
-        }
 
         const investmentData = {
             ...data,
-            name: selectedAsset.name,
+            name: selectedAsset?.name || data.symbol,
             purchaseDate: data.purchaseDate.toISOString(),
             userId: user.uid
         };
@@ -139,18 +135,8 @@ export function AddInvestmentSheet() {
                             render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Asset</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select an asset" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {filteredAssets.map(asset => (
-                                                <SelectItem key={asset.symbol} value={asset.symbol}>{asset.name} ({asset.symbol})</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                    <FormControl><Input {...field} list="investment-options" placeholder="Enter symbol" /></FormControl>
+                                    <datalist id="investment-options">{filteredAssets.map(asset=><option key={asset.id} value={asset.symbol}>{asset.name}</option>)}</datalist>
                                     <FormMessage />
                                 </FormItem>
                             )}

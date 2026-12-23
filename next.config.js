@@ -2,7 +2,7 @@
 const nextConfig = {
   /* config options here */
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   eslint: {
     ignoreDuringBuilds: true,
@@ -30,7 +30,24 @@ const nextConfig = {
       },
     ],
   },
-  output: 'export',
+  devIndicators: false,
+  experimental: { cpus: 2 },
+  ...(process.env.npm_lifecycle_event === 'build:mobile' ? { output: 'export' } : {}),
+  async headers() {
+    return process.env.MOBILE_ORIGIN
+      ? [
+          {
+            source: '/api/:path*',
+            headers: [
+              { key: 'Access-Control-Allow-Origin', value: process.env.MOBILE_ORIGIN },
+              { key: 'Access-Control-Allow-Headers', value: 'Content-Type, Authorization' },
+              { key: 'Access-Control-Allow-Methods', value: 'POST, OPTIONS' },
+            ],
+          },
+        ]
+      : [];
+  },
 };
 
+if (nextConfig.output === 'export') delete nextConfig.headers;
 module.exports = nextConfig;

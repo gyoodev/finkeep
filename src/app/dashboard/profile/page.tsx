@@ -2,6 +2,7 @@
 import { ProfileForm } from "./components/profile-form";
 import { SecuritySettings } from "./components/security-settings";
 import { DataProvider } from "@/context";
+import {DeviceSettings} from '../device'
 
 export default function ProfilePage() {
   return (
@@ -18,6 +19,7 @@ export default function ProfilePage() {
         </div>
         <div>
             <SecuritySettings />
+            <DeviceSettings/>
         </div>
       </div>
     </div>

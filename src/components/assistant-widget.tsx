@@ -15,7 +15,8 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useFirebase, useUser } from '@/firebase';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
-import { MOCK_USER } from '@/lib/data';
+import { authenticatedFetch } from '@/lib/api';
+import { useWorkspace } from '@/app/dashboard/workspace';
 import { ScrollArea } from './ui/scroll-area';
 import { collection, query, orderBy, limit, getDocs, addDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import type { FinKeepChat, UserProfile, Transaction } from '@/lib/types';
@@ -46,6 +47,7 @@ const initialMessage: Message = {
 
 
 export function AssistantWidget() {
+  const {f,month}=useWorkspace()
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -58,8 +60,8 @@ export function AssistantWidget() {
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   
-  const displayName = user?.displayName || MOCK_USER.name;
-  const displayImageUrl = user?.photoURL || MOCK_USER.imageUrl;
+  const displayName = user?.displayName || 'You';
+  const displayImageUrl = user?.photoURL || '';
 
   const loadChatHistory = useCallback(async () => {
     if (!user || !firestore) return;
@@ -153,12 +155,12 @@ export function AssistantWidget() {
 
       // Call the bot AI
       const botInput: FinkeepBotInput = { 
-        message: currentInput, 
-        userProfile: userData.userProfile,
-        transactions: userData.transactions,
+        message: `${currentInput}\nVerified figures (${month}): ${JSON.stringify(f.stats)}. Scheduled cash forecasts (30/60/90 days): ${[30,60,90].map(f.forecast)}. Goals reserved: ${f.reserved}. Seven-day expenses: ${f.weekly.expenses}.`,
+        userProfile: {...userData.userProfile,email:'',phoneNumber:null,id:''},
+        transactions: f.rows.slice(0,100).map(t=>({...t,userId:'',id:''})),
       };
 
-      const response = await fetch('/api/genkit', {
+      const response = await authenticatedFetch('/api/genkit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ flow: 'finkeepBot', input: botInput }),
@@ -220,7 +222,7 @@ export function AssistantWidget() {
         try {
             const now = new Date();
             const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-            const monthlyTransactions = userData.transactions.filter(t => t.date >= startOfMonth);
+            const monthlyTransactions = f.rows;
 
             const categoryExpenses: Record<string, number> = {};
             let totalExpenses = 0;
@@ -237,12 +239,13 @@ export function AssistantWidget() {
             });
 
             const input = {
-                monthlyIncome: userData.userProfile.monthlySalary,
+                monthlyIncome: f.stats.income,
+                period: month,
                 totalExpenses,
                 categoryExpenses,
             };
 
-            const response = await fetch('/api/genkit', {
+            const response = await authenticatedFetch('/api/genkit', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ flow: 'summarizeSpendingHabits', input }),
@@ -282,13 +285,14 @@ export function AssistantWidget() {
     <>
       <div
         className={cn(
-          'fixed bottom-4 right-4 z-50 transition-transform duration-300 ease-in-out',
-          isOpen ? 'translate-x-[500px]' : 'translate-x-0'
+          'no-print md:fixed bottom-4 right-4 z-40',
+          isOpen && 'invisible'
         )}
       >
         <Button
           size="icon"
-          className="rounded-full w-14 h-14 shadow-lg"
+          className="rounded-full w-9 h-9 md:w-14 md:h-14 shadow-lg"
+          aria-label="Open FinKeep AI"
           onClick={() => setIsOpen(true)}
           disabled={isUserLoading}
         >
@@ -298,13 +302,13 @@ export function AssistantWidget() {
 
       <div
         className={cn(
-          'fixed bottom-4 right-4 z-50 w-full max-w-sm transition-all duration-300 ease-in-out',
+          'no-print fixed bottom-20 md:bottom-4 right-2 md:right-4 z-40 w-[calc(100%-1rem)] max-w-sm transition-all duration-300 ease-in-out',
           isOpen
             ? 'opacity-100 translate-x-0'
-            : 'opacity-0 translate-x-full pointer-events-none'
+            : 'invisible opacity-0 translate-x-full pointer-events-none'
         )}
       >
-        <Card className="flex flex-col h-[600px]">
+        <Card className="flex flex-col h-[min(600px,75dvh)]">
           <CardHeader className="flex flex-row items-center justify-between">
             <div className="flex items-center gap-3">
               <Bot className="w-6 h-6" />
@@ -314,6 +318,7 @@ export function AssistantWidget() {
               variant="ghost"
               size="icon"
               onClick={() => setIsOpen(false)}
+              aria-label="Close assistant"
             >
               <X className="w-4 h-4" />
             </Button>

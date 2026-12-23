@@ -9,7 +9,7 @@ export default function InvestmentsPage() {
 
   const investments = useMemo(() => {
     if (!userData.investments) return [];
-    return userData.investments.sort((a, b) => new Date(b.purchaseDate).getTime() - new Date(a.purchaseDate).getTime());
+    return [...userData.investments].sort((a, b) => new Date(b.purchaseDate).getTime() - new Date(a.purchaseDate).getTime());
   }, [userData.investments]);
 
   return (
@@ -17,7 +17,7 @@ export default function InvestmentsPage() {
        <div>
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Investments</h1>
         <p className="text-muted-foreground">
-          Track your stocks, crypto, and metal investments. Current prices are updated every minute.
+          Reference prices are manually maintained and may be stale. Check currency and price before making decisions.
         </p>
       </div>
       <DataTable columns={columns} data={investments ?? []} isLoading={isLoading} />

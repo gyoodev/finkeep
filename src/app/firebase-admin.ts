@@ -34,7 +34,7 @@ const firebaseAdminConfig = serviceAccount
     ? { credential: admin.credential.cert(serviceAccount) }
     : {};
 
-let app;
+let app: ReturnType<typeof getApp>;
 try {
     app = !getApps().length ? admin.initializeApp(firebaseAdminConfig) : getApp();
 } catch (e) {

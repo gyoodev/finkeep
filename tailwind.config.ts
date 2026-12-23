@@ -10,8 +10,8 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        body: ['Inter', 'sans-serif'],
-        headline: ['Inter', 'sans-serif'],
+        body: ['Inter Variable', 'sans-serif'],
+        headline: ['Inter Variable', 'sans-serif'],
         code: ['monospace'],
       },
       colors: {

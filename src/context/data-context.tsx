@@ -12,8 +12,8 @@ interface DataContextValue {
 
 const DataContext = createContext<DataContextValue | undefined>(undefined);
 
-export function DataProvider({ children }: { children: ReactNode }) {
-  const { data, isLoading, error } = useUserData();
+export function DataProvider({ children, profileOnly=false }: { children: ReactNode; profileOnly?:boolean }) {
+  const { data, isLoading, error } = useUserData(profileOnly);
 
   const ErrorComponent = (
     <div className="flex items-center justify-center h-screen">

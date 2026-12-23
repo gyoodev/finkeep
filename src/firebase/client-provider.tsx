@@ -4,7 +4,13 @@ import React, { type ReactNode, useState, useEffect } from 'react';
 import { FirebaseProvider } from '@/firebase/provider';
 import { initializeApp, getApp, getApps, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from 'firebase/firestore';
 import { firebaseConfig } from '@/firebase/config';
 
 interface FirebaseClientProviderProps {
@@ -12,10 +18,11 @@ interface FirebaseClientProviderProps {
 }
 
 interface FirebaseServices {
-    app: FirebaseApp;
-    auth: Auth;
-    firestore: Firestore;
+  app: FirebaseApp;
+  auth: Auth;
+  firestore: Firestore;
 }
+let cached: FirebaseServices | undefined;
 
 export function FirebaseClientProvider({ children }: FirebaseClientProviderProps) {
   const [firebaseServices, setFirebaseServices] = useState<FirebaseServices | null>(null);
@@ -23,13 +30,28 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
   useEffect(() => {
     // Ensure this code runs only in the browser
     if (typeof window !== 'undefined') {
+      if (!firebaseConfig.apiKey || !firebaseConfig.projectId) return;
+      if (cached) return setFirebaseServices(cached);
       const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
       const auth = getAuth(app);
-      const firestore = getFirestore(app);
-      setFirebaseServices({ app, auth, firestore });
+      const firestore = localStorage.getItem('trusted-device')
+        ? initializeFirestore(app, {
+            localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+          })
+        : getFirestore(app);
+      cached = { app, auth, firestore };
+      setFirebaseServices(cached);
     }
   }, []); // Empty dependency array ensures this runs only once on mount
 
+  if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+    return (
+      <main className="panel m-8">
+        <h1>Finish setting up FinKeep</h1>
+        <p>Configure Firebase in .env.local using the README, then restart the app.</p>
+      </main>
+    );
+  }
   if (!firebaseServices) {
     // Render nothing on the server and during the initial client-side render
     // until Firebase is initialized.

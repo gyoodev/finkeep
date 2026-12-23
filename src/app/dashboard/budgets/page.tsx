@@ -4,18 +4,20 @@ import { BudgetCard } from "./components/budget-card";
 import { useData } from "@/context/data-context";
 import { AddBudgetSheet } from "./components/add-budget-sheet";
 import { useMemo } from "react";
+import {useWorkspace} from '../workspace'
 
 export default function BudgetsPage() {
   const { userData, isLoading } = useData();
+  const {f,month,pro}=useWorkspace()
   
   const budgetItems = useMemo(() => {
     if (!userData.budgets) return [];
-    return [...userData.budgets].sort((a, b) => {
+    return [...f.spending(month),...userData.budgets.filter(b=>b.isCompleted)].sort((a, b) => {
         if (a.isCompleted && !b.isCompleted) return 1;
         if (!a.isCompleted && b.isCompleted) return -1;
         return 0;
     });
-  }, [userData.budgets]);
+  }, [userData.budgets,f,month]);
 
 
   return (
@@ -24,10 +26,10 @@ export default function BudgetsPage() {
         <div>
             <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Budgets</h1>
             <p className="text-muted-foreground">
-                Manage your monthly budgets and track your spending.
+                {month} · Active budgets show recorded expenses by category. Prior manual funding remains in History.
             </p>
         </div>
-        <AddBudgetSheet />
+        {pro||budgetItems.length<5?<AddBudgetSheet />:<a href="/dashboard/pricing">Upgrade for more budgets</a>}
       </div>
 
         {isLoading ? (
@@ -37,7 +39,7 @@ export default function BudgetsPage() {
         ) : !budgetItems || budgetItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-48 gap-2 text-center border-2 border-dashed rounded-lg">
                 <DatabaseZap className="h-8 w-8 text-muted-foreground" />
-                <span className="text-muted-foreground">Nothing found in the database.</span>
+                <span className="text-muted-foreground">Add a category budget to start tracking expenses.</span>
             </div>
         ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

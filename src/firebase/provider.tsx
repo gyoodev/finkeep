@@ -5,6 +5,7 @@ import { FirebaseApp } from 'firebase/app';
 import { Firestore } from 'firebase/firestore';
 import { Auth, User, onAuthStateChanged } from 'firebase/auth';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener'
+import {DeviceLock} from '@/app/dashboard/device'
 
 interface FirebaseProviderProps {
   children: ReactNode;
@@ -106,7 +107,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
   return (
     <FirebaseContext.Provider value={contextValue}>
       <FirebaseErrorListener />
-      {children}
+      {userAuthState.user?<DeviceLock key={userAuthState.user.uid}>{children}</DeviceLock>:children}
     </FirebaseContext.Provider>
   );
 };

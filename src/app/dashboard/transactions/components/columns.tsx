@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button"
 import { MoreHorizontal } from "lucide-react"
 import { useData } from "@/context/data-context"
 import { TransactionDetailsDialog } from "./transaction-details-dialog"
+import {useWorkspace} from '../../workspace'
+import {parseISO} from 'date-fns'
 
 const CurrencyCell: React.FC<{ row: any }> = ({ row }) => {
     const { userData } = useData();
@@ -71,7 +73,7 @@ export const columns: ColumnDef<Transaction>[] = [
     accessorKey: "date",
     header: "Date",
     cell: ({ row }) => {
-        const date = new Date(row.getValue("date"))
+        const date = parseISO(row.getValue("date"))
         return new Intl.DateTimeFormat('en-US').format(date)
     }
   },
@@ -84,6 +86,7 @@ export const columns: ColumnDef<Transaction>[] = [
     id: "actions",
     cell: ({ row }) => {
       const transaction = row.original
+      const {edit,write}=useWorkspace()
  
       return (
         <DropdownMenu>
@@ -104,9 +107,9 @@ export const columns: ColumnDef<Transaction>[] = [
             <TransactionDetailsDialog transaction={transaction}>
                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>View details</DropdownMenuItem>
             </TransactionDetailsDialog>
-            <DropdownMenuItem>Edit transaction</DropdownMenuItem>
+            <DropdownMenuItem onSelect={()=>edit(transaction)}>Edit transaction</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-red-500">Delete transaction</DropdownMenuItem>
+            <DropdownMenuItem onSelect={()=>{if(confirm("Remove transaction?"))write([transaction],true)}} className="text-red-500">Delete transaction</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )

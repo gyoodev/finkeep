@@ -16,8 +16,10 @@ import Link from 'next/link';
 import { useAdmin } from '@/hooks/use-admin';
 import { useData } from '@/context/data-context';
 import { Skeleton } from './ui/skeleton';
+import { useFirebase } from '@/firebase';
 
 export function UserNav() {
+  const {auth}=useFirebase();
   const { isAdmin } = useAdmin();
   const { userData, isLoading } = useData();
 
@@ -63,8 +65,8 @@ export function UserNav() {
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-            <Link href="/login">Log out</Link>
+          <DropdownMenuItem onSelect={()=>auth.signOut()}>
+            Log out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

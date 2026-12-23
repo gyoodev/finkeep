@@ -26,7 +26,6 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { AddTransactionSheet } from "./add-transaction-sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DatabaseZap } from "lucide-react"
 
@@ -69,7 +68,6 @@ export function DataTable<TData, TValue>({
   return (
     <div>
         <div className="flex items-center justify-end py-4 space-x-2">
-            <AddTransactionSheet />
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="outline">

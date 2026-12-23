@@ -1,4 +1,5 @@
 'use client';
+import {authenticatedFetch} from '@/lib/api';
 import { useState } from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -35,7 +36,7 @@ export function InvestmentSuggester() {
             currentSavings: Number(formData.get('currentSavings')),
         };
         
-        const response = await fetch('/api/genkit', {
+        const response = await authenticatedFetch('/api/genkit', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ flow: 'getInvestmentSuggestions', input }),

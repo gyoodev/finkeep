@@ -11,7 +11,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/logo';
-import { useAuth } from '@/firebase';
+import { useAuth,useFirestore } from '@/firebase';
+import {doc,getDoc,setDoc} from 'firebase/firestore';
 import { GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -56,6 +57,7 @@ const LoginSchema = z.object({
 export default function LoginPage() {
   const auth = useAuth();
   const router = useRouter();
+  const firestore=useFirestore()
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +66,9 @@ export default function LoginPage() {
     const provider = new GoogleAuthProvider();
     try {
       setError(null);
-      await signInWithPopup(auth, provider);
+      const {user}=await signInWithPopup(auth, provider);
+      const ref=doc(firestore,'users',user.uid)
+      if(!(await getDoc(ref)).exists())await setDoc(ref,{id:user.uid,name:user.displayName||'New User',email:user.email,currency:'USD',monthlySalary:0,riskTolerance:'Medium',role:'user'})
       router.push('/dashboard');
     } catch (error: any) {
       console.error("Error signing in with Google", error);

@@ -20,15 +20,41 @@ import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useSearchParams, usePathname } from 'next/navigation';
+import { useWorkspace } from './workspace';
+import { groups } from '@/components/main-nav';
+import { Bell, Search, Moon, Sun, PanelLeft, Plus, Home, ArrowLeftRight, PiggyBank } from 'lucide-react';
+import { Dialog, DialogTitle, DialogContent } from '@/components/ui/dialog';
+import { EntrySheet } from './entry';
+import { DeviceAlerts } from './device';
 
-export function DashboardLayoutContent({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const { firestore } = useFirebase();
   const [isClient, setIsClient] = useState(false);
+  const [menu, openMenu] = useState(false);
+  const [collapsed, collapse] = useState(false);
+  const [dark, setDark] = useState(false);
+  const [modal, show] = useState('');
+  const [search, find] = useState('');
+  const { f, month, setMonth, data, edit, offline } = useWorkspace();
+  const view = useSearchParams().get('view') || 'accounts';
+  const path = usePathname();
+  const matches = (s: string) => s.toLowerCase().includes(search.trim().toLowerCase());
+  useEffect(() => {
+    setDark(localStorage.theme === 'dark');
+    const key = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        show('Search');
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+  }, [dark]);
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
 
   useEffect(() => {
@@ -55,7 +81,7 @@ export function DashboardLayoutContent({
             lastSeenAt: serverTimestamp(),
             expiresAt: expiresAt.toISOString(),
           },
-          {}
+          {},
         );
       } else {
         setDocumentNonBlocking(
@@ -63,46 +89,39 @@ export function DashboardLayoutContent({
           {
             lastSeenAt: serverTimestamp(),
           },
-          { merge: true }
+          { merge: true },
         );
       }
     };
 
-    manageSession();
+    manageSession().catch(() => {
+      /* The next heartbeat will retry after reconnect. */
+    });
 
-    const interval = setInterval(() => {
-      setDocumentNonBlocking(
-        sessionRef,
-        {
-          lastSeenAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-    }, 5 * 60 * 1000); // 5 minutes
+    const interval = setInterval(
+      () => {
+        setDocumentNonBlocking(
+          sessionRef,
+          {
+            lastSeenAt: serverTimestamp(),
+          },
+          { merge: true },
+        );
+      },
+      5 * 60 * 1000,
+    ); // 5 minutes
 
     return () => clearInterval(interval);
   }, [user, isUserLoading, firestore]);
 
   return (
-    <div className="flex min-h-screen w-full flex-col">
-      <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:h-16 sm:px-6">
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              className="shrink-0 md:hidden"
-            >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Toggle navigation menu</span>
-            </Button>
-          </SheetTrigger>
+    <div className="workspace flex min-h-screen w-full flex-col">
+      <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b bg-card px-2 sm:px-5">
+        <AssistantWidget />
+        <Sheet open={menu} onOpenChange={openMenu}>
           <SheetContent side="left" className="flex flex-col p-0">
             <SheetHeader className="flex h-14 items-center border-b px-4 lg:h-16 lg:px-6">
-              <Link
-                href="/"
-                className="flex items-center gap-2 font-semibold"
-              >
+              <Link href="/" className="flex items-center gap-2 font-semibold">
                 <Logo />
                 <span className="font-bold">FinKeep</span>
               </Link>
@@ -111,20 +130,61 @@ export function DashboardLayoutContent({
                 Navigation menu with main application links
               </SheetDescription>
             </SheetHeader>
-            <ScrollArea>
-              <MainNav />
+            <ScrollArea className="min-h-0 flex-1">
+              <MainNav view={view} onNavigate={() => openMenu(false)} />
             </ScrollArea>
           </SheetContent>
         </Sheet>
 
-        <div className="hidden md:flex h-14 items-center px-4 lg:h-16 lg:px-6">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
+        <div className="hidden md:flex items-center gap-3">
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Toggle sidebar"
+            onClick={() => collapse(!collapsed)}
+          >
+            <PanelLeft size={18} />
+          </Button>
+          <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
             <Logo />
             <span className="font-bold">FinKeep</span>
           </Link>
         </div>
 
-        <div className="flex items-center justify-end w-full gap-4">
+        <div className="flex items-center justify-end flex-1 min-w-0 gap-1 sm:gap-2">
+          <button
+            className="line text-sm text-muted-foreground rounded-xl p-2 hover:bg-muted"
+            aria-label="Search"
+            onClick={() => show('Search')}
+          >
+            <Search size={17} />
+            <span className="hidden lg:block">Search · Ctrl K</span>
+          </button>
+          <input
+            className="field max-w-44 !w-auto !px-1 !py-2"
+            aria-label="Reporting month"
+            type="month"
+            min="1900-01"
+            max="2100-12"
+            value={month}
+            onChange={(e) => {
+              if (e.target.value && e.target.validity.valid) setMonth(e.target.value);
+            }}
+          />
+          <button
+            className="p-2"
+            aria-label="Toggle theme"
+            onClick={() => {
+              localStorage.theme = dark ? 'light' : 'dark';
+              setDark(!dark);
+            }}
+          >
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+          <button className="p-2 relative" aria-label="Notifications" onClick={() => show('Notifications')}>
+            <Bell size={18} />
+            {!!f.alerts.length && <i className="absolute right-1 top-1 bg-orange-500 rounded-full h-2 w-2" />}
+          </button>
           {!isClient ? (
             <div className="flex items-center gap-4">
               <Skeleton className="h-8 w-28 rounded-md" />
@@ -132,8 +192,8 @@ export function DashboardLayoutContent({
             </div>
           ) : (
             <>
-             {isAdmin && (
-                <Button asChild variant="outline" size="sm">
+              {isAdmin && (
+                <Button asChild variant="outline" size="sm" className="hidden md:flex">
                   <Link href="/admin">
                     <Shield className="mr-2 h-4 w-4" />
                     Admin Panel
@@ -146,12 +206,99 @@ export function DashboardLayoutContent({
         </div>
       </header>
       <div className="flex flex-1">
-        <aside className="hidden border-r bg-muted/40 md:flex md:flex-col md:w-64">
-          <MainNav />
-        </aside>
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        {!collapsed && (
+          <aside className="hidden border-r bg-card md:block md:w-56 sticky top-16 h-[calc(100vh-4rem)] overflow-auto shrink-0">
+            <MainNav view={view} />
+          </aside>
+        )}
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto max-w-[1440px] pb-28">
+            {offline && (
+              <p role="status" className="panel mb-4">
+                Offline · Keep this tab open to sync changes.
+              </p>
+            )}
+            {children}
+          </div>
+        </main>
       </div>
-      <AssistantWidget />
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-card border-t grid grid-cols-5 text-xs pb-[env(safe-area-inset-bottom)]">
+        {[
+          [Home, 'Home', '/dashboard'],
+          [ArrowLeftRight, 'Activity', '/dashboard/transactions'],
+          [Plus, 'Add', ''],
+          [PiggyBank, 'Budgets', '/dashboard/budgets'],
+          [Menu, 'More', ''],
+        ].map(([Icon, label, href]: any) => {
+          const style = `flex flex-col items-center gap-1 py-3 ${path === href ? 'text-primary font-bold' : ''}`;
+          return href ? (
+            <Link key={label} href={href} className={style}>
+              <Icon size={20} />
+              {label}
+            </Link>
+          ) : (
+            <button
+              key={label}
+              className={style}
+              onClick={() => (label === 'Add' ? edit({}) : openMenu(true))}
+            >
+              <Icon
+                className={label === 'Add' ? 'bg-primary text-primary-foreground rounded-full' : ''}
+                size={20}
+              />
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+      <Dialog open={!!modal} onOpenChange={() => show('')}>
+        <DialogContent className="max-h-[80vh] overflow-auto">
+          <DialogTitle>{modal}</DialogTitle>
+          {modal === 'Search' ? (
+            <>
+              <input
+                className="field"
+                placeholder="Find tools or transactions"
+                value={search}
+                onChange={(e) => find(e.target.value)}
+              />
+              {Object.values(groups)
+                .flat()
+                .filter((i) => matches(i.label))
+                .map((i) => (
+                  <Link className="hover:text-primary" key={i.href} onClick={() => show('')} href={i.href}>
+                    {i.label}
+                  </Link>
+                ))}
+              {search &&
+                data.transactions
+                  .filter((t) => matches(t.description + ' ' + t.category))
+                  .slice(0, 10)
+                  .map((t) => (
+                    <button
+                      key={t.id}
+                      className="text-left"
+                      onClick={() => {
+                        show('');
+                        edit(t);
+                      }}
+                    >
+                      {t.description} · {t.date.slice(0, 10)}
+                    </button>
+                  ))}
+            </>
+          ) : (
+            <>
+              {f.alerts.length ? f.alerts.map((a, i) => <p key={i}>{a}</p>) : 'No alerts today.'}
+              <Link className="text-primary" href="/dashboard/profile" onClick={() => show('')}>
+                Notification settings →
+              </Link>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+      <EntrySheet />
+      <DeviceAlerts />
     </div>
   );
 }

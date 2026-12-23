@@ -1,0 +1,89 @@
+import Stripe from 'stripe';
+import { getAuth } from 'firebase-admin/auth';
+import { initializeFirebase } from '@/app/firebase-admin';
+
+export async function POST(request: Request) {
+  const { STRIPE_SECRET_KEY, STRIPE_PRO_PRICE, STRIPE_WEBHOOK_SECRET, SITE_URL } = process.env;
+  if (
+    !STRIPE_SECRET_KEY ||
+    !STRIPE_PRO_PRICE ||
+    !STRIPE_WEBHOOK_SECRET ||
+    !SITE_URL ||
+    process.env.NEXT_PUBLIC_BILLING !== 'true'
+  )
+    return Response.json({ error: 'Billing is not configured.' }, { status: 503 });
+  const stripe = new Stripe(STRIPE_SECRET_KEY);
+  const { db, app } = initializeFirebase();
+  const signature = request.headers.get('stripe-signature');
+  if (signature) {
+    let event: Stripe.Event;
+    try {
+      event = stripe.webhooks.constructEvent(await request.text(), signature, STRIPE_WEBHOOK_SECRET);
+    } catch {
+      return new Response(null, { status: 400 });
+    }
+    if (
+      event.type === 'customer.subscription.created' ||
+      event.type === 'customer.subscription.updated' ||
+      event.type === 'customer.subscription.deleted'
+    ) {
+      const sub = await stripe.subscriptions.retrieve(event.data.object.id);
+      const uid = sub.metadata.uid;
+      if (uid && sub.items.data.some((i) => i.price.id === STRIPE_PRO_PRICE)) {
+        const ref = db.collection('subscriptions').doc(uid);
+        await db.runTransaction(async (tx) => {
+          const previous = (await tx.get(ref)).data();
+          if (previous?.created > sub.created) return;
+          tx.set(ref, {
+            uid,
+            created: sub.created,
+            customer: sub.customer,
+            subscription: sub.id,
+            status: sub.status,
+            pro: ['active', 'trialing'].includes(sub.status),
+          });
+        });
+      }
+    }
+    if (event.type === 'invoice.paid') {
+      const invoice = event.data.object;
+      if (invoice.id)
+        await db
+          .collection('payments')
+          .doc(invoice.id)
+          .set({
+            customer: invoice.customer,
+            created: invoice.created,
+            amount: invoice.amount_paid,
+            currency: invoice.currency,
+          });
+    }
+    return Response.json({ ok: true });
+  }
+  const identity = await getAuth(app)
+    .verifyIdToken(request.headers.get('authorization')?.replace(/^Bearer /, '') || '')
+    .catch(() => null);
+  if (!identity) return new Response(null, { status: 401 });
+  const { uid } = identity;
+  const current = (await db.collection('subscriptions').doc(uid).get()).data();
+  const url = `${SITE_URL}/dashboard/pricing`;
+  if (current?.customer && current.status !== 'canceled') {
+    const portal = await stripe.billingPortal.sessions.create({
+      customer: current.customer,
+      return_url: url,
+    });
+    return Response.json({ url: portal.url });
+  }
+  const session = await stripe.checkout.sessions.create(
+    {
+      mode: 'subscription',
+      line_items: [{ price: STRIPE_PRO_PRICE, quantity: 1 }],
+      subscription_data: { metadata: { uid } },
+      customer_email: identity.email,
+      success_url: url,
+      cancel_url: url,
+    },
+    { idempotencyKey: `${uid}-${Math.floor(Date.now() / 1800000)}` },
+  );
+  return Response.json({ url: session.url });
+}

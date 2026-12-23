@@ -1,128 +1,176 @@
-
 'use client';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Users, MessageSquare, Wallet, Landmark, AreaChart, FileText, Repeat, Package, NotepadText } from 'lucide-react';
 import Link from 'next/link';
-import { useFirestore } from '@/firebase';
-import { collection, collectionGroup, query, getDocs } from 'firebase/firestore';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useAdmin } from '@/hooks/use-admin';
 import { useEffect, useState } from 'react';
+import { collection, getCountFromServer, query, where, Timestamp } from 'firebase/firestore';
+import { ArrowUpRight, Users, Activity, Layers, Mail, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useFirestore } from '@/firebase';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { adminGroups } from '@/components/main-nav';
+import { base, useRecords, when } from './admin-data';
 
-const adminLinks = [
-    { href: '/admin/users', title: 'Users', description: 'Manage all registered users.', icon: Users, collectionName: 'users' },
-    { href: '/admin/messages', title: 'Messages', description: 'View contact form submissions.', icon: MessageSquare, collectionName: 'messages' },
-    { href: '/admin/transactions', title: 'Transactions', description: 'Browse all user transactions.', icon: Wallet, collectionName: 'transactions' },
-    { href: '/admin/budgets', title: 'Budgets', description: 'View all user-created budgets.', icon: Landmark, collectionName: 'budgets' },
-    { href: '/admin/investments', title: 'Investments', description: 'Oversee all user investments.', icon: AreaChart, collectionName: 'investments' },
-    { href: '/admin/plans', title: 'Plans', description: 'Manage subscription plans.', icon: FileText },
-    { href: '/admin/content', title: 'Content', description: 'Edit legal & FAQ pages.', icon: NotepadText },
-    { href: '/admin/subscriptions', title: 'Subscriptions', description: 'View all active subscriptions.', icon: Repeat },
-    { href: '/admin/payments', title: 'Payments', description: 'Review payment history.', icon: Package },
-]
-
-type Counts = {
-    users: number;
-    messages: number;
-    transactions: number;
-    budgets: number;
-    investments: number;
-};
-
-export default function AdminPage() {
-    const firestore = useFirestore();
-    const { isAdmin, isLoading: isAdminLoading } = useAdmin();
-    const [counts, setCounts] = useState<Counts>({
-        users: 0,
-        messages: 0,
-        transactions: 0,
-        budgets: 0,
-        investments: 0,
-    });
-    const [countsLoading, setCountsLoading] = useState(true);
-
-    useEffect(() => {
-        if (isAdmin && firestore) {
-            const fetchCounts = async () => {
-                setCountsLoading(true);
-                try {
-                    const usersQuery = query(collection(firestore, "users"));
-                    const messagesQuery = query(collection(firestore, "contactMessages"));
-                    const transactionsQuery = query(collectionGroup(firestore, "transactions"));
-                    const budgetsQuery = query(collectionGroup(firestore, "budgets"));
-                    const investmentsQuery = query(collectionGroup(firestore, "investments"));
-
-                    const [
-                        usersSnapshot, 
-                        messagesSnapshot, 
-                        transactionsSnapshot, 
-                        budgetsSnapshot, 
-                        investmentsSnapshot
-                    ] = await Promise.all([
-                        getDocs(usersQuery),
-                        getDocs(messagesQuery),
-                        getDocs(transactionsQuery),
-                        getDocs(budgetsQuery),
-                        getDocs(investmentsQuery)
-                    ]);
-                    
-                    setCounts({
-                        users: usersSnapshot.size,
-                        messages: messagesSnapshot.size,
-                        transactions: transactionsSnapshot.size,
-                        budgets: budgetsSnapshot.size,
-                        investments: investmentsSnapshot.size,
-                    });
-                } catch (error) {
-                    console.error("Error fetching admin counts:", error);
-                } finally {
-                    setCountsLoading(false);
-                }
-            };
-            fetchCounts();
-        } else if (!isAdminLoading) {
-            setCountsLoading(false);
-        }
-    }, [isAdmin, isAdminLoading, firestore]);
-
-    const isLoading = isAdminLoading || countsLoading;
-
-    return (
-        <div className="space-y-6">
-            <div>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Admin Dashboard</h1>
-                <p className="text-muted-foreground">
-                    Welcome to the admin control center.
-                </p>
-            </div>
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                 {adminLinks.map((link) => {
-                    const count = link.collectionName ? counts[link.collectionName as keyof typeof counts] : null;
-                    
-                    return (
-                        <Card key={link.href}>
-                            <CardHeader>
-                                <div className="flex items-center justify-between">
-                                    <CardTitle>{link.title}</CardTitle>
-                                    <link.icon className="h-5 w-5 text-muted-foreground" />
-                                </div>
-                                <CardDescription>
-                                    {link.description}
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="flex items-center justify-between">
-                               <Link href={link.href} className="text-sm font-medium text-primary hover:underline">
-                                 View {link.title}
-                               </Link>
-                               {link.collectionName && (
-                                 isLoading ? <Skeleton className="h-6 w-10 rounded-full" /> : <Badge variant="secondary">{count}</Badge>
-                               )}
-                            </CardContent>
-                        </Card>
-                    )
-                 })}
-            </div>
+const cards = [
+  { label: 'Registered users', href: 'users', icon: Users },
+  { label: 'Seen in 24 hours', href: 'sessions', icon: Activity },
+  { label: 'Active Pro plans', href: 'subscriptions', icon: Layers },
+  { label: 'Inbox messages', href: 'messages', icon: Mail },
+];
+function Recent({ events = false }: { events?: boolean }) {
+  const { items, error, loading, retry } = useRecords(events ? 'adminEvents' : 'contactMessages', 5);
+  const path = events ? '/admin/history' : '/admin/messages';
+  return (
+    <section className="panel">
+      <div className="line">
+        <h2>{events ? 'Admin activity' : 'Latest messages'}</h2>
+        <Link href={path} className="text-sm text-primary font-medium">
+          View all →
+        </Link>
+      </div>
+      {loading ? (
+        <Skeleton className="h-32" />
+      ) : error ? (
+        <Button variant="outline" onClick={retry}>
+          Unavailable · Retry
+        </Button>
+      ) : items.length ? (
+        <div className="divide-y">
+          {items.map(({ fields: d, id }) => (
+            <Link
+              href={`${path}?q=${encodeURIComponent(id)}`}
+              key={id}
+              className="flex gap-3 py-3 items-center hover:text-primary"
+            >
+              <span className="rounded-full bg-accent text-primary p-2">
+                {events ? <ShieldCheck size={16} /> : <Mail size={16} />}
+              </span>
+              <span className="flex-1 min-w-0">
+                <b className="text-sm block truncate">{String(events ? d.action : d.name)}</b>
+                <span className="block truncate text-xs text-muted-foreground">{when(d.createdAt)}</span>
+              </span>
+              {!events && (
+                <span className="text-xs rounded-full bg-muted px-2 py-1">{String(d.status || 'New')}</span>
+              )}
+              <ArrowUpRight size={15} />
+            </Link>
+          ))}
         </div>
-    );
+      ) : (
+        <p className="hint">{events ? 'Saved changes will appear here.' : 'No messages yet.'}</p>
+      )}
+    </section>
+  );
+}
+export default function AdminPage() {
+  const db = useFirestore();
+  const [refresh, request] = useState(0);
+  const [snapshot, save] = useState<{ at: Date; values: Record<string, number | null> }>();
+  useEffect(() => {
+    let active = true;
+    const at = new Date();
+    const queries = {
+      users: base(db, 'users'),
+      sessions: query(
+        collection(db, 'sessions'),
+        where('lastSeenAt', '>=', Timestamp.fromMillis(+at - 86400000)),
+      ),
+      subscriptions: query(collection(db, 'subscriptions'), where('pro', '==', true)),
+      messages: base(db, 'contactMessages'),
+      transactions: base(db, 'transactions'),
+      budgets: base(db, 'budgets'),
+      investments: base(db, 'investments'),
+      assets: base(db, 'assets'),
+      payments: base(db, 'payments'),
+      plans: base(db, 'plans'),
+    };
+    Promise.all(
+      Object.entries(queries).map(async ([k, q]) => {
+        try {
+          return [k, (await getCountFromServer(q)).data().count] as const;
+        } catch {
+          return [k, null] as const;
+        }
+      }),
+    ).then((rows) => {
+      if (active) save({ at, values: Object.fromEntries(rows) });
+    });
+    return () => {
+      active = false;
+    };
+  }, [db, refresh]);
+  const count = (key: string) =>
+    !snapshot ? <Skeleton className="w-14 h-6" /> : (snapshot.values[key]?.toLocaleString() ?? '—');
+  return (
+    <div className="space-y-5">
+      <div className="line">
+        <div>
+          <h1>Overview</h1>
+          <p className="hint">
+            {snapshot ? `Counts updated ${snapshot.at.toLocaleTimeString()}` : 'Fetching platform counts…'}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          disabled={!snapshot}
+          onClick={() => {
+            save(undefined);
+            request((n) => n + 1);
+          }}
+        >
+          <RefreshCw size={15} className="mr-2" />
+          Refresh
+        </Button>
+      </div>
+      {snapshot && Object.values(snapshot.values).includes(null) && (
+        <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
+          Some counts are unavailable (—). Check your connection and deployed Firestore rules.
+        </p>
+      )}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+        {cards.map(({ icon: Icon, label, href }, i) => (
+          <Link
+            key={href}
+            href={`/admin/${href}`}
+            className={`panel hover:shadow-md ${!i ? 'bg-gradient-to-br from-emerald-950 to-teal-700 text-white border-transparent' : ''}`}
+          >
+            <div className="line">
+              <Icon size={20} className={i ? 'text-primary' : 'text-emerald-200'} />
+              <ArrowUpRight size={16} />
+            </div>
+            <div>
+              <div className="text-3xl font-semibold tracking-tight">{count(href)}</div>
+              <p className={`text-sm mt-1 ${i ? 'text-muted-foreground' : 'text-emerald-100'}`}>{label}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Recent />
+        <Recent events />
+      </div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        {['Finance', 'Billing'].map((group) => (
+          <section className="panel" key={group}>
+            <h2>{group}</h2>
+            {adminGroups[group].map((i) => (
+              <Link className="line text-sm rounded-xl hover:bg-muted py-2" href={i.href} key={i.href}>
+                <i.icon className="w-4 h-4 text-primary" />
+                <span className="flex-1">{i.label}</span>
+                {i.href === '/admin/subscriptions' ? 'Active Pro' : null}
+                <b>{count(i.href.split('/').pop()!)}</b>
+                <ArrowUpRight size={14} />
+              </Link>
+            ))}
+            {group === 'Billing' && (
+              <p className="hint">
+                Checkout is{' '}
+                {process.env.NEXT_PUBLIC_BILLING === 'true'
+                  ? 'enabled in settings.'
+                  : 'disabled in settings.'}
+              </p>
+            )}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
 }

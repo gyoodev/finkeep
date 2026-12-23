@@ -19,6 +19,7 @@ import type { Transaction } from '@/lib/types';
 import { useData } from '@/context/data-context';
 import { Badge } from '@/components/ui/badge';
 import { ReactNode } from 'react';
+import {parseISO} from 'date-fns'
 
 interface TransactionDetailsDialogProps {
   transaction: Transaction;
@@ -45,12 +46,10 @@ export function TransactionDetailsDialog({ transaction, children }: TransactionD
     return transaction.type === 'Income' ? `+${formatted}` : `-${formatted}`;
   };
 
-  const formattedDate = new Date(transaction.date).toLocaleDateString('en-US', {
+  const formattedDate = parseISO(transaction.date).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
   });
   
   return (
