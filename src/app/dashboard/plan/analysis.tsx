@@ -117,7 +117,7 @@ export function Reports() {
         )}
       </div>
       <div className="panel">
-        <h2>Six months through {month}</h2>
+        <h2>Cash flow through {month}</h2>
         <Trends />
       </div>
       <div className="panel">

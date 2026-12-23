@@ -12,6 +12,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { firebaseConfig } from '@/firebase/config';
+import { usePathname } from 'next/navigation';
 
 interface FirebaseClientProviderProps {
   children: ReactNode;
@@ -25,6 +26,7 @@ interface FirebaseServices {
 let cached: FirebaseServices | undefined;
 
 export function FirebaseClientProvider({ children }: FirebaseClientProviderProps) {
+  const path = usePathname();
   const [firebaseServices, setFirebaseServices] = useState<FirebaseServices | null>(null);
 
   useEffect(() => {
@@ -44,6 +46,7 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
     }
   }, []); // Empty dependency array ensures this runs only once on mount
 
+  if (!firebaseServices && path === '/') return children;
   if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
     return (
       <main className="panel m-8">

@@ -1,148 +1,382 @@
-
 'use client';
-
-import { Button } from '@/components/ui/button';
-import { Logo } from '@/components/logo';
+import { useContext, useState } from 'react';
 import Link from 'next/link';
-import { ShieldCheck, Zap, Bot, Mail } from 'lucide-react';
-import { useUser } from '@/firebase';
-import { Skeleton } from '@/components/ui/skeleton';
+import {
+  ArrowRight,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  Mail,
+  Menu,
+  Plane,
+  Play,
+  ScanLine,
+  Sparkles,
+  Target,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { FirebaseContext } from '@/firebase/provider';
+import { Logo } from '@/components/logo';
 import { ContactForm } from './contact-form';
+import '@fontsource/instrument-serif/latin-400-italic.css';
+import './welcome.css';
 
-export default function LandingPage() {
-  const { user, isUserLoading } = useUser();
-
+const periods = [
+  {
+    label: '1W',
+    dates: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    values: [24010, 24120, 24050, 24100, 24310, 24290, 24420, 24310, 24390, 24680, 24570, 24610, 24860],
+  },
+  {
+    label: '1M',
+    dates: ['Jun 1', 'Jun 6', 'Jun 11', 'Jun 16', 'Jun 21', 'Jun 26', 'Jun 30'],
+    values: [
+      22100, 22250, 22510, 22450, 22740, 22610, 22540, 22880, 23010, 23430, 23290, 23350, 23180, 23500, 23980,
+      24100, 23900, 23880, 23670, 24030, 24130, 24620, 24460, 24520, 24860,
+    ],
+  },
+  {
+    label: '1Y',
+    dates: ['Jul', 'Sep', 'Nov', 'Jan', 'Mar', 'May', 'Jun'],
+    values: [16200, 15900, 18100, 17800, 19000, 18500, 20400, 22000, 21300, 23000, 22500, 24860],
+  },
+];
+const amount = (n: number) => '$' + n.toLocaleString('en-US');
+function Preview() {
+  const [period, choose] = useState(1);
+  const [hidden, hide] = useState(false);
+  const [index, inspect] = useState<number>();
+  const { dates, values } = periods[period];
+  const balance = values[index ?? values.length - 1];
+  const min = Math.min(...values);
+  const points = values.map((n, i) => [
+    (i * 440) / (values.length - 1),
+    145 - ((n - min) * 130) / (Math.max(...values) - min),
+  ]);
+  const path = points.reduce((line, [x, y], i) => {
+    if (!i) return `M${x} ${y}`;
+    const [px, py] = points[i - 1];
+    const mid = (px + x) / 2;
+    return line + ` C${mid} ${py} ${mid} ${y} ${x} ${y}`;
+  }, '');
+  const change = (balance / values[0] - 1) * 100;
   return (
-    <div className="flex flex-col min-h-screen bg-background text-foreground">
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-50 flex justify-center p-4">
-        <div className="flex items-center justify-between w-full max-w-6xl px-6 py-2 bg-card/80 backdrop-blur-sm rounded-full border border-border/50 shadow-lg">
-          <div className="flex items-center gap-2">
-            <Logo />
-            <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
+    <div className="scene" role="group" aria-label="Interactive example with sample balances">
+      <svg className="contours" aria-hidden="true" viewBox="0 0 900 640">
+        {Array.from({ length: 32 }, (_, i) => (
+          <path key={i} d={`M0 ${460 + i * 6} C300 ${680 - i * 7} 550 ${-80 + i * 15} 930 ${90 + i * 7}`} />
+        ))}
+      </svg>
+      <div className="balance-demo">
+        <div className="line">
+          <button
+            className="flex items-center gap-2"
+            onClick={() => hide(!hidden)}
+            aria-label={hidden ? 'Show sample balance' : 'Hide sample balance'}
+          >
+            Total balance {hidden ? <EyeOff /> : <Eye />}
+          </button>
+          <div className="ranges">
+            {periods.map((p, i) => (
+              <button
+                key={p.label}
+                aria-pressed={i === period}
+                onClick={() => {
+                  choose(i);
+                  inspect(undefined);
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
           </div>
-          <div className="flex items-center gap-2">
-            {isUserLoading ? (
-              <Skeleton className="h-10 w-44 rounded-full" />
-            ) : user ? (
-              <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full">
-                <Link href="/dashboard">Dashboard</Link>
-              </Button>
+        </div>
+        <strong>
+          {hidden ? '••••••' : amount(balance)}
+          <span>{hidden ? '' : '.00'}</span>
+        </strong>
+        <div className="delta">
+          <b>
+            <ArrowUpRight />
+            {hidden ? '••' : `${change.toFixed(1)}%`}
+          </b>{' '}
+          {['this week', 'this month', 'this year'][period]}
+        </div>
+        <div className="plot" onPointerLeave={() => inspect(undefined)}>
+          <svg viewBox="0 0 440 166" aria-hidden="true" key={period}>
+            <defs>
+              <linearGradient id="wash" x2="0" y2="1">
+                <stop stopColor="#52dfad" stopOpacity=".5" />
+                <stop offset="1" stopColor="#52dfad" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {[25, 65, 105, 145].map((y) => (
+              <path key={y} d={`M0 ${y}H440`} stroke="#dce8e4" strokeDasharray="4 5" />
+            ))}
+            <path d={path + ' V166 H0 Z'} fill="url(#wash)" />
+            <path className="trace" pathLength="1" d={path} fill="none" stroke="#009971" strokeWidth="3.6" />
+            <g transform={`translate(${points[index ?? values.length - 1].join(' ')})`}>
+              <circle r="13" fill="#11bb8933" />
+              <circle r="6" fill="#009971" stroke="white" strokeWidth="2" />
+            </g>
+          </svg>
+          <input
+            aria-label="Explore sample balance history"
+            type="range"
+            min={0}
+            max={values.length - 1}
+            value={index ?? values.length - 1}
+            aria-valuetext={hidden ? 'Hidden' : amount(balance)}
+            onChange={(e) => inspect(+e.target.value)}
+            onBlur={() => inspect(undefined)}
+            onPointerMove={(e) => {
+              const box = e.currentTarget.getBoundingClientRect();
+              inspect(
+                Math.round(
+                  Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * (values.length - 1),
+                ),
+              );
+            }}
+          />
+        </div>
+        <div className="line dates">
+          {dates.map((date) => (
+            <span key={date}>{date}</span>
+          ))}
+        </div>
+      </div>
+      <div className="income-float">
+        <i>
+          <ArrowDownLeft />
+        </i>
+        <div>
+          Income received<b>+$3,200.00</b>
+        </div>
+      </div>
+      <a className="goal-float" href="#goals">
+        <i>
+          <Plane />
+        </i>
+        <div>
+          Travel fund
+          <b>
+            $3,750 <small>/ $5,000</small>
+          </b>
+        </div>
+        <span>75%</span>
+      </a>
+    </div>
+  );
+}
+const features = [
+  { icon: Wallet, name: 'Monthly budget', text: 'Set a limit and see what’s left as expenses come in.' },
+  {
+    icon: Target,
+    name: 'Savings goals',
+    text: 'Adjust your monthly contribution to see when you could reach your goal.',
+  },
+  {
+    icon: ScanLine,
+    name: 'AI capture',
+    text: 'Turn a receipt or a short note into an entry you can review before saving.',
+  },
+];
+function Toolkit() {
+  const [spend, setSpend] = useState(640);
+  const [monthly, setMonthly] = useState(250);
+  const [parsed, parse] = useState(false);
+  return (
+    <section id="features" className="wrap toolkit">
+      <h2>
+        Try the <em>tools.</em>
+      </h2>
+      <p>Explore with sample numbers. Nothing here changes your accounts.</p>
+      <div className="tiles">
+        {features.map(({ icon: Icon, name, text }, i) => (
+          <article key={name} id={i === 1 ? 'goals' : undefined}>
+            <i>
+              <Icon />
+            </i>
+            <h3>{name}</h3>
+            <p>{text}</p>
+            {!i ? (
+              <label>
+                <span className="line">
+                  Spent {amount(spend)}
+                  <b>{amount(1000 - spend)} left</b>
+                </span>
+                <input
+                  aria-label="Sample spending"
+                  type="range"
+                  max="1000"
+                  step="10"
+                  value={spend}
+                  onChange={(e) => setSpend(+e.target.value)}
+                />
+              </label>
+            ) : i === 1 ? (
+              <label>
+                <span className="line">
+                  {amount(monthly)} / month<b>{Math.ceil(1250 / monthly)} months</b>
+                </span>
+                <input
+                  aria-label="Travel fund monthly contribution"
+                  type="range"
+                  min="50"
+                  max="625"
+                  step="25"
+                  value={monthly}
+                  onChange={(e) => setMonthly(+e.target.value)}
+                />
+                <small>{amount(1250)} left for your trip</small>
+              </label>
             ) : (
-              <>
-                <Button variant="ghost" asChild>
-                  <Link href="/login">Login</Link>
-                </Button>
-                <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full">
-                  <Link href="/signup">Sign Up</Link>
-                </Button>
-              </>
+              <button aria-pressed={parsed} onClick={() => parse(!parsed)}>
+                <span key={String(parsed)}>
+                  {parsed ? 'Coffee · Dining · −$4.50' : '“Spent $4.50 on coffee”'}
+                </span>
+                <b>
+                  <Sparkles size={16} />
+                  {parsed ? 'Reset demo' : 'Preview entry'}
+                </b>
+              </button>
             )}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+const faq = [
+  [
+    'Can I start for free?',
+    'Yes. Create a free account to track transactions and budgets. You can review Pro features from your dashboard.',
+  ],
+  ['Do I need to connect a bank?', 'No. Add transactions yourself or import records from a file.'],
+  [
+    'Are the numbers on this page mine?',
+    'No. The examples on this page use sample data. Sign in to see your own dashboard.',
+  ],
+];
+export default function LandingPage() {
+  const firebase = useContext(FirebaseContext);
+  const [menu, toggle] = useState(false);
+  const user = firebase?.user;
+  const start = user ? '/dashboard' : '/signup';
+  return (
+    <div className="welcome" id="top">
+      <div className="intro">
+        <header className="wrap">
+          <a href="#top" className="brand">
+            <Logo />
+            FinKeep
+          </a>
+          <nav id="welcome-links" data-open={menu} onClick={() => toggle(false)}>
+            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
+            <a href="#questions">FAQ</a>
+            <a href="#contact">Contact</a>
+          </nav>
+          <div className="flex items-center gap-5">
+            {!user && <Link href="/login">Log in</Link>}
+            <Link className="pill" href={start}>
+              {user ? 'Dashboard' : 'Get started'}
+              <ArrowUpRight size={17} />
+            </Link>
+            <button
+              className="md:hidden"
+              aria-label="Menu"
+              aria-expanded={menu}
+              aria-controls="welcome-links"
+              onClick={() => toggle(!menu)}
+            >
+              {menu ? <X /> : <Menu />}
+            </button>
           </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="flex-1">
-        {/* Hero Section */}
-        <section className="relative w-full pt-48 pb-24 md:pt-64 md:pb-32 overflow-hidden">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[150%] h-[150%] bg-primary/10 rounded-full blur-[100px] -z-10" />
-          <div className="container px-4 md:px-6">
-            <div className="flex flex-col items-center space-y-6 text-center">
-              <div className="space-y-4">
-                <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl lg:text-7xl/none">
-                  Take Control of Your Finances
-                </h1>
-                <p className="mx-auto max-w-[700px] text-muted-foreground md:text-xl">
-                  FinKeep is your personal finance companion, helping you track
-                  spending, create budgets, and achieve your financial goals with
-                  the power of AI.
-                </p>
-              </div>
-              <div className="space-x-4">
-                <Button asChild size="lg" className="rounded-full">
-                  <Link href="/signup">Get Started for Free</Link>
-                </Button>
-                <Button asChild size="lg" variant="outline" className="rounded-full bg-card/50 ml-2">
-                  <Link href="#contact">Learn More</Link>
-                </Button>
-              </div>
+        </header>
+        <main className="wrap hero">
+          <div className="pitch">
+            <div className="eyebrow">
+              <Sparkles size={15} /> AI-powered personal finance
+            </div>
+            <h1>
+              Your money,
+              <br />
+              <em>in focus.</em>
+            </h1>
+            <p>Track spending, build budgets, and reach your savings goals with a little help from AI.</p>
+            <div className="actions">
+              <Link className="pill" href={start}>
+                {user ? 'Open dashboard' : 'Get started free'}
+                <ArrowRight size={19} />
+              </Link>
+              <a href="#features">
+                <Play size={15} fill="currentColor" />
+                Try the demo
+              </a>
             </div>
           </div>
-        </section>
-
-        {/* Features Section */}
-        <section className="w-full py-12 md:py-24 lg:py-32 bg-secondary/50">
-            <div className="container px-4 md:px-6">
-                <div className="flex flex-col items-center justify-center space-y-4 text-center mb-12">
-                    <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm">Key Features</div>
-                    <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Everything You Need, All in One Place</h2>
-                    <p className="max-w-[900px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
-                        From smart insights to secure tracking, FinKeep provides the tools to master your money.
-                    </p>
-                </div>
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                    <div className="flex flex-col p-6 bg-card rounded-2xl shadow-sm">
-                        <div className="p-3 bg-primary/10 rounded-full w-fit mb-4">
-                            <Bot className="w-6 h-6 text-primary" />
-                        </div>
-                        <h3 className="text-xl font-bold mb-2">AI-Powered Assistant</h3>
-                        <p className="text-muted-foreground">Get personalized financial advice, budget plans, and spending summaries from FinKeep Assistant.</p>
-                    </div>
-                     <div className="flex flex-col p-6 bg-card rounded-2xl shadow-sm">
-                        <div className="p-3 bg-primary/10 rounded-full w-fit mb-4">
-                            <Zap className="w-6 h-6 text-primary" />
-                        </div>
-                        <h3 className="text-xl font-bold mb-2">Real-Time Tracking</h3>
-                        <p className="text-muted-foreground">Effortlessly track your income and expenses to see where your money is going in real-time.</p>
-                    </div>
-                     <div className="flex flex-col p-6 bg-card rounded-2xl shadow-sm">
-                        <div className="p-3 bg-primary/10 rounded-full w-fit mb-4">
-                            <ShieldCheck className="w-6 h-6 text-primary" />
-                        </div>
-                        <h3 className="text-xl font-bold mb-2">Bank-Level Security</h3>
-                        <p className="text-muted-foreground">Your financial data is encrypted and protected with the highest security standards.</p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        {/* Contact Section */}
-        <section id="contact" className="w-full py-12 md:py-24 lg:py-32">
-          <div className="container px-4 md:px-6">
-            <div className="grid gap-12 text-center">
-              <div className="space-y-4">
-                <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm">Contact Us</div>
-                <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">Get in Touch</h2>
-                <p className="mx-auto max-w-[600px] text-muted-foreground md:text-xl/relaxed">
-                  Have questions or feedback? We'd love to hear from you. Fill out the form and we'll get back to you as soon as possible.
-                </p>
-                <div className="flex items-center justify-center gap-4">
-                    <Mail className="w-6 h-6 text-primary" />
-                    <p className="text-lg">contact@finkeep.app</p>
-                </div>
-              </div>
-              <div className="mx-auto w-full max-w-md">
-                <ContactForm />
-              </div>
-            </div>
-          </div>
-        </section>
-
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t">
-        <div className="container mx-auto py-8 px-4 md:px-6 flex flex-col md:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-muted-foreground">
-            &copy; {new Date().getFullYear()} FinKeep. All rights reserved.
+          <Preview />
+        </main>
+      </div>
+      <Toolkit />
+      <section id="how">
+        <div className="wrap">
+          <h2>How it works</h2>
+          {[
+            'Add your accounts and starting balances.',
+            'Record income and expenses as you go.',
+            'Check your cash flow and adjust your next budget.',
+          ].map((step, i) => (
+            <p key={step}>
+              <Check />
+              {step}
             </p>
-            <div className="flex gap-4 text-sm">
-                <Link href="/terms" className="text-muted-foreground hover:text-primary">Terms of Use</Link>
-                <Link href="/privacy" className="text-muted-foreground hover:text-primary">Privacy Policy</Link>
-                <Link href="/faq" className="text-muted-foreground hover:text-primary">FAQ</Link>
-            </div>
+          ))}
+          <Link href={start} className="pill">
+            {user ? 'Open dashboard' : 'Create free account'}
+            <ArrowRight size={18} />
+          </Link>
         </div>
+      </section>
+      <section id="questions" className="wrap split">
+        <div>
+          <h2>Questions?</h2>
+          {firebase && <Link href="/faq">Visit the full FAQ →</Link>}
+        </div>
+        <div>
+          {faq.map(([q, a]) => (
+            <details key={q}>
+              <summary className="line">
+                {q}
+                <ChevronDown size={18} />
+              </summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+      <section className="wrap split" id="contact">
+        <div>
+          <h2>
+            Get in <em>touch.</em>
+          </h2>
+          <a href="mailto:contact@finkeep.app">
+            <Mail size={18} />
+            contact@finkeep.app
+          </a>
+        </div>
+        {firebase && <ContactForm />}
+      </section>
+      <footer className="wrap line">
+        <span>© {new Date().getFullYear()} FinKeep</span>
+        <Link href="/privacy">Privacy</Link>
+        <Link href="/terms">Terms</Link>
+        <a href="#top">Back to top ↑</a>
       </footer>
     </div>
   );

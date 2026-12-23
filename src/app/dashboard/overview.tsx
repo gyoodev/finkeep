@@ -15,6 +15,8 @@ import {
   ChevronUp,
   ChevronDown,
   ArrowUpRightFromSquare,
+  Wallet,
+  ChartNoAxesCombined,
 } from 'lucide-react';
 import {
   Area,
@@ -39,53 +41,73 @@ import { Progress } from '@/components/ui/progress';
 const colors = ['#059669', '#6366f1', '#f59e0b', '#0ea5e9', '#e87992', '#64748b'];
 export function Trends() {
   const { f, month, money, hidden } = useWorkspace();
-  const series = Array.from({ length: 6 }, (_, i) => {
-    const date = subMonths(parseISO(month + '-01'), 5 - i);
+  const [months, setMonths] = useState(6);
+  const series = Array.from({ length: months }, (_, i) => {
+    const date = subMonths(parseISO(month + '-01'), months - 1 - i);
     return {
       name: format(date, 'MMM'),
       ...totals(f.posted.filter((t) => dateKey(t.date).startsWith(format(date, 'yyyy-MM')))),
     };
   });
   return (
-    <div className="h-56">
-      <ResponsiveContainer>
-        <AreaChart data={series} margin={{ top: 10, right: 14 }}>
-          <defs>
-            {['income', 'expenses'].map((key, i) => (
-              <linearGradient key={key} id={key} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor={colors[i]} stopOpacity=".25" />
-                <stop offset="100%" stopColor={colors[i]} stopOpacity=".01" />
-              </linearGradient>
-            ))}
-          </defs>
-          <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="hsl(var(--border))" />
-          <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize={12} />
-          <YAxis
-            width={48}
-            axisLine={false}
-            tickLine={false}
-            fontSize={11}
-            tickFormatter={(v) =>
-              hidden ? '' : Intl.NumberFormat(undefined, { notation: 'compact' }).format(v)
-            }
-          />
-          <Tooltip
-            formatter={(v) => money(Number(v))}
-            contentStyle={{ background: 'hsl(var(--card))', borderRadius: 12 }}
-          />
-          {['income', 'expenses'].map((key, i) => (
-            <Area
-              key={key}
-              type="monotone"
-              dataKey={key}
-              strokeWidth={2.5}
-              stroke={colors[i]}
-              fill={`url(#${key})`}
-            />
+    <>
+      <div className="line flex-wrap mb-3">
+        <p className="hint">
+          <span className="text-emerald-600">● Income</span>　
+          <span className="text-indigo-500">● Expenses</span>
+        </p>
+        <div className="period-switch" role="group" aria-label="Cash flow period">
+          {[3, 6, 12].map((n) => (
+            <button key={n} aria-pressed={months === n} onClick={() => setMonths(n)}>
+              {n}M
+            </button>
           ))}
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
+        </div>
+      </div>
+      <div className="h-56">
+        <ResponsiveContainer>
+          <AreaChart data={series} margin={{ top: 10, right: 14 }}>
+            <defs>
+              {['income', 'expenses'].map((key, i) => (
+                <linearGradient key={key} id={key} x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stopColor={colors[i]} stopOpacity=".25" />
+                  <stop offset="100%" stopColor={colors[i]} stopOpacity=".01" />
+                </linearGradient>
+              ))}
+            </defs>
+            <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="hsl(var(--border))" />
+            <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize={12} />
+            <YAxis
+              width={48}
+              axisLine={false}
+              tickLine={false}
+              fontSize={11}
+              tickFormatter={(v) =>
+                hidden ? '' : Intl.NumberFormat(undefined, { notation: 'compact' }).format(v)
+              }
+            />
+            <Tooltip
+              formatter={(v) => money(Number(v))}
+              contentStyle={{ background: 'hsl(var(--card))', borderRadius: 12 }}
+            />
+            {['income', 'expenses'].map((key, i) => (
+              <Area
+                isAnimationActive={
+                  typeof window !== 'undefined' &&
+                  !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                }
+                key={key}
+                type="monotone"
+                dataKey={key}
+                strokeWidth={2.5}
+                stroke={colors[i]}
+                fill={`url(#${key})`}
+              />
+            ))}
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </>
   );
 }
 export function Breakdown() {
@@ -168,13 +190,7 @@ export default function Dashboard() {
     .filter((b) => b.allocated > 0)
     .sort((a, b) => b.spent / b.allocated - a.spent / a.allocated)[0];
   const widgets = [
-    <>
-      <p className="hint">
-        <span className="text-emerald-600">● Income</span>　
-        <span className="text-indigo-500">● Expenses</span> · Last six months
-      </p>
-      <Trends />
-    </>,
+    <Trends />,
     <Breakdown />,
     <Activity rows={f.rows.slice(0, 5)} />,
     bills.length ? (
@@ -284,7 +300,7 @@ export default function Dashboard() {
         </div>
       )}
       <div className="grid gap-4 lg:grid-cols-[1.65fr_1fr]">
-        <section className="rounded-2xl p-6 text-white bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-700">
+        <section className="money-surface rounded-2xl p-6 text-white">
           <div className="line text-sm text-emerald-100">
             Net worth today · at cost
             <button aria-label="Hide or reveal dashboard amounts" onClick={() => hide(!hidden)}>
@@ -318,7 +334,7 @@ export default function Dashboard() {
           </div>
         </section>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="quick-actions grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Button variant="outline" onClick={() => edit({ type: 'Income' })}>
           <ArrowDownLeft className="text-primary mr-2" size={18} />
           Income
@@ -340,15 +356,21 @@ export default function Dashboard() {
           </Link>
         </Button>
       </div>
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="metrics grid grid-cols-2 xl:grid-cols-4 gap-4">
         {(['income', 'expenses', 'net'] as const).map((k, i) => (
           <div className="panel !space-y-2" key={k}>
+            <div className="metric-icon">
+              {i === 0 ? <ArrowDownLeft /> : i === 1 ? <ArrowUpRight /> : <ChartNoAxesCombined />}
+            </div>
             <p className="hint">{['Income', 'Expenses', 'Net cash flow'][i]}</p>
             <strong className="block text-xl">{money(f.stats[k])}</strong>
             <p className="text-xs text-muted-foreground">{money(f.previous[k])} last month</p>
           </div>
         ))}
         <Link href={plan('worth')} className="panel !space-y-2">
+          <div className="metric-icon">
+            <Wallet />
+          </div>
           <p className="hint">Safe to spend today</p>
           <strong className="block text-xl text-primary">{money(f.safe)}</strong>
           <p className="text-xs text-muted-foreground">Daily estimate · {f.days} days</p>

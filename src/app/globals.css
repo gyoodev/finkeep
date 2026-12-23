@@ -84,21 +84,143 @@
     font-variant-numeric: tabular-nums;
   }
 }
-.panel { @apply rounded-2xl bg-card border p-5 shadow-sm min-w-0 space-y-4; }
-.line { @apply flex items-center justify-between gap-3; }
-.hint { @apply text-sm text-muted-foreground leading-relaxed; }
-.field { @apply block w-full min-w-0 border bg-background rounded-xl p-2.5 text-sm font-normal; }
-.field:focus { @apply outline-primary; }
-.entry { @apply flex flex-col gap-1 text-sm font-medium min-w-0; }
-.workspace h2 { @apply font-semibold tracking-tight text-lg; }
-.workspace h1 { @apply text-2xl font-bold tracking-tight; }
-.workspace { overflow-wrap:anywhere; }
-.workspace button, .workspace a { @apply transition-colors duration-150; }
-.dark { color-scheme: dark; }
+.panel {
+  @apply rounded-2xl bg-card border p-5 shadow-sm min-w-0 space-y-4;
+}
+.line {
+  @apply flex items-center justify-between gap-3;
+}
+.hint {
+  @apply text-sm text-muted-foreground leading-relaxed;
+}
+.field {
+  @apply block w-full min-w-0 border bg-background rounded-xl p-2.5 text-sm font-normal;
+}
+.field:focus {
+  @apply outline-primary;
+}
+.entry {
+  @apply flex flex-col gap-1 text-sm font-medium min-w-0;
+}
+.workspace h2 {
+  @apply font-semibold tracking-tight text-lg;
+}
+.workspace h1 {
+  @apply text-2xl font-bold tracking-tight;
+}
+.workspace {
+  overflow-wrap: anywhere;
+}
+.workspace button,
+.workspace a {
+  @apply transition-colors duration-150;
+}
+.dark {
+  color-scheme: dark;
+}
+.workspace :is(h1, h2, .metrics strong) {
+  font-family: 'Manrope Variable', sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.workspace .panel {
+  border-radius: 1.35rem;
+  box-shadow: 0 6px 24px -12px #163c4520;
+}
+.workspace .money-surface {
+  background:
+    repeating-radial-gradient(
+      ellipse 42% 140% at 108% 150%,
+      transparent 0 12px,
+      #b2ffdd24 13px,
+      transparent 14px 18px
+    ),
+    linear-gradient(112deg, #042e29, #00795d);
+  border-radius: 1.35rem;
+  box-shadow: 0 9px 24px -14px #00795d88;
+}
+.workspace .period-switch {
+  @apply bg-muted rounded-full p-1 inline-flex text-xs font-medium;
+}
+.workspace .period-switch button {
+  @apply rounded-full px-3 py-2 text-muted-foreground hover:text-foreground;
+}
+.workspace .period-switch [aria-pressed='true'] {
+  @apply bg-primary text-primary-foreground shadow-sm;
+}
+.metric-icon {
+  @apply w-10 h-10 grid place-items-center rounded-2xl bg-emerald-100 text-emerald-800;
+}
+.metrics > :nth-child(2) .metric-icon {
+  @apply bg-orange-100 text-orange-800;
+}
+.metrics > :nth-child(3) .metric-icon {
+  @apply bg-violet-100 text-violet-800;
+}
+.metrics > :nth-child(4) .metric-icon {
+  @apply bg-sky-100 text-sky-800;
+}
+.metric-icon svg {
+  width: 20px;
+}
+.workspace .quick-actions > * {
+  height: 3.3rem;
+  border-radius: 1rem;
+}
+.workspace :is(a.panel, .quick-actions > *, aside a, .metric-icon, aside svg) {
+  transition:
+    transform 0.24s,
+    box-shadow 0.24s,
+    background-color 0.24s,
+    color 0.24s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .metrics > * {
+    animation: metric-enter 0.45s backwards;
+  }
+  .metrics > :nth-child(2) {
+    animation-delay: 0.06s;
+  }
+  .metrics > :nth-child(3) {
+    animation-delay: 0.12s;
+  }
+  .metrics > :nth-child(4) {
+    animation-delay: 0.18s;
+  }
+  .workspace :is(a.panel, .quick-actions > *):hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 30px -14px #00795d44;
+  }
+  .workspace :is(a.panel:hover .metric-icon, aside a:hover svg) {
+    transform: rotate(-7deg) scale(1.09);
+  }
+  .workspace .quick-actions > *:active {
+    transform: scale(0.97);
+  }
+}
+@keyframes metric-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
 @media print {
-  body header, body aside, body nav, body button, .no-print {display:none!important}
-  .panel {break-inside:avoid}
+  body header,
+  body aside,
+  body nav,
+  body button,
+  .no-print {
+    display: none !important;
+  }
+  .panel {
+    break-inside: avoid;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {animation-duration: .01ms!important;transition-duration:.01ms!important}
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

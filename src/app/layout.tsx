@@ -1,5 +1,6 @@
 import type {Metadata} from 'next';
 import '@fontsource-variable/inter';
+import '@fontsource-variable/manrope';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider } from '@/firebase/client-provider';

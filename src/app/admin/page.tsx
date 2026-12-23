@@ -11,7 +11,7 @@ import { base, useRecords, when } from './admin-data';
 
 const cards = [
   { label: 'Registered users', href: 'users', icon: Users },
-  { label: 'Seen in 24 hours', href: 'sessions', icon: Activity },
+  { label: 'Recent activity', href: 'sessions', icon: Activity },
   { label: 'Active Pro plans', href: 'subscriptions', icon: Layers },
   { label: 'Inbox messages', href: 'messages', icon: Mail },
 ];
@@ -63,6 +63,7 @@ function Recent({ events = false }: { events?: boolean }) {
 export default function AdminPage() {
   const db = useFirestore();
   const [refresh, request] = useState(0);
+  const [days, range] = useState(1);
   const [snapshot, save] = useState<{ at: Date; values: Record<string, number | null> }>();
   useEffect(() => {
     let active = true;
@@ -71,7 +72,7 @@ export default function AdminPage() {
       users: base(db, 'users'),
       sessions: query(
         collection(db, 'sessions'),
-        where('lastSeenAt', '>=', Timestamp.fromMillis(+at - 86400000)),
+        where('lastSeenAt', '>=', Timestamp.fromMillis(+at - 86400000 * days)),
       ),
       subscriptions: query(collection(db, 'subscriptions'), where('pro', '==', true)),
       messages: base(db, 'contactMessages'),
@@ -96,7 +97,7 @@ export default function AdminPage() {
     return () => {
       active = false;
     };
-  }, [db, refresh]);
+  }, [db, refresh, days]);
   const count = (key: string) =>
     !snapshot ? <Skeleton className="w-14 h-6" /> : (snapshot.values[key]?.toLocaleString() ?? '—');
   return (
@@ -125,20 +126,43 @@ export default function AdminPage() {
           Some counts are unavailable (—). Check your connection and deployed Firestore rules.
         </p>
       )}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="line flex-wrap">
+        <h2>Platform activity</h2>
+        <div className="period-switch" role="group" aria-label="Session activity window">
+          {[1, 7, 30].map((n) => (
+            <button
+              key={n}
+              aria-pressed={days === n}
+              onClick={() => {
+                if (n !== days) {
+                  save(undefined);
+                  range(n);
+                }
+              }}
+            >
+              {n === 1 ? '24 hours' : `${n} days`}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="metrics grid grid-cols-2 xl:grid-cols-4 gap-4">
         {cards.map(({ icon: Icon, label, href }, i) => (
           <Link
             key={href}
             href={`/admin/${href}`}
-            className={`panel hover:shadow-md ${!i ? 'bg-gradient-to-br from-emerald-950 to-teal-700 text-white border-transparent' : ''}`}
+            className={`panel hover:shadow-md ${!i ? 'money-surface text-white border-transparent' : ''}`}
           >
             <div className="line">
-              <Icon size={20} className={i ? 'text-primary' : 'text-emerald-200'} />
+              <span className="metric-icon">
+                <Icon size={20} />
+              </span>
               <ArrowUpRight size={16} />
             </div>
             <div>
               <div className="text-3xl font-semibold tracking-tight">{count(href)}</div>
-              <p className={`text-sm mt-1 ${i ? 'text-muted-foreground' : 'text-emerald-100'}`}>{label}</p>
+              <p className={`text-sm mt-1 ${i ? 'text-muted-foreground' : 'text-emerald-100'}`}>
+                {href === 'sessions' ? `Seen in ${days === 1 ? '24 hours' : days + ' days'}` : label}
+              </p>
             </div>
           </Link>
         ))}

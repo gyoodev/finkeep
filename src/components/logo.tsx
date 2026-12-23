@@ -1,17 +1,15 @@
-import { WalletCards } from "lucide-react";
-import { cn } from "@/lib/utils";
+import Image from 'next/image';
+import { cn } from '@/lib/utils';
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <div
-      className={cn(
-        "flex items-center gap-2 text-lg font-bold text-primary-foreground tracking-tighter",
-        className
-      )}
-    >
-      <div className="bg-primary p-2 rounded-xl">
-        <WalletCards className="h-5 w-5 text-primary-foreground" />
-      </div>
-    </div>
+    <Image
+      src="/finkeep.svg"
+      width={36}
+      height={36}
+      alt=""
+      unoptimized
+      className={cn('shrink-0', className)}
+    />
   );
 }

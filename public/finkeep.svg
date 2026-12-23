@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>FinKeep</title>
+  <defs>
+    <linearGradient id="emerald" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#009975"/>
+      <stop offset="1" stop-color="#005242"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="17" fill="url(#emerald)"/>
+  <path fill="#fff" d="M13 51 20 20Q21.6 13 29 13H53L51.7 18Q50.3 24 44 24H30L25.4 44Q23.8 51 17 51Z"/>
+  <path fill="#ccfa87" d="M33 29H47L45.9 33.5Q44.5 39 38.5 39H30.7Z"/>
+</svg>
