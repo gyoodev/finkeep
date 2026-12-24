@@ -80,8 +80,8 @@ async function billing(request: Request) {
     /* Legacy clients without a JSON body default to Pro checkout below. */
   }
   const plan = body.plan === undefined ? undefined : String(body.plan);
-  if (plan !== undefined && plan !== 'plus' && plan !== 'pro')
-    return Response.json({ error: 'Choose Plus or Pro to subscribe.' }, { status: 400 });
+  if (plan !== undefined && plan !== 'pro' && plan !== 'ultra')
+    return Response.json({ error: 'Choose Pro or Ultra to subscribe.' }, { status: 400 });
   const action = body.action === undefined ? undefined : String(body.action);
   if (action !== undefined && !ACTIONS.includes(action as Action))
     return Response.json({ error: 'Unsupported billing action.' }, { status: 400 });
@@ -133,7 +133,7 @@ async function billing(request: Request) {
       return Response.json({ ok: true, payment });
     }
 
-    const requested: PaidTier = plan === 'plus' ? 'plus' : 'pro';
+    const requested: PaidTier = plan === 'pro' ? 'pro' : 'ultra';
     if (subscriptionId && isActive) {
       const latest = await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
       if (ACTIVE_SUBSCRIPTION_STATUSES.includes(normalizePayPalStatus(latest.status))) {

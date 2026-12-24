@@ -29,7 +29,7 @@ const planFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   description: z.string().min(10, 'Description must be at least 10 characters.'),
   price: z.coerce.number().min(0, 'Price cannot be negative.'),
-  tier: z.enum(['free', 'plus', 'pro']),
+  tier: z.enum(['free', 'pro', 'ultra']),
   features: z
     .array(z.object({ value: z.string().min(1, 'Feature cannot be empty.') }))
     .min(1, 'At least one feature is required.'),
@@ -73,7 +73,7 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
         name: plan.name,
         description: plan.description,
         price: plan.price,
-        tier: plan.tier ?? (name === 'plus' || name === 'pro' ? name : 'free'),
+        tier: plan.tier ?? (name === 'pro' || name === 'ultra' ? name : 'free'),
         features: plan.features.map((f) => ({ value: f })),
         isPopular: plan.isPopular,
       });
@@ -156,8 +156,8 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
                       <FormControl>
                         <select className="field" {...field}>
                           <option value="free">Free</option>
-                          <option value="plus">Plus</option>
                           <option value="pro">Pro</option>
+                          <option value="ultra">Ultra</option>
                         </select>
                       </FormControl>
                       <p className="hint">

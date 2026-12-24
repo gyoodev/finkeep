@@ -29,7 +29,7 @@ function useStore() {
   );
   const plan: PlanTier = billing ? resolveSubscriptionPlan(subscription.data) : 'pro';
   const pro = plan === 'pro';
-  const plus = planAtLeast(plan, 'plus');
+  const plus = planAtLeast(plan, 'pro');
   const can = (feature: PlanFeature) => planHas(plan, feature);
   const [now, setNow] = useState(() => new Date());
   const [month, setMonth] = useState(() => day(now).slice(0, 7));

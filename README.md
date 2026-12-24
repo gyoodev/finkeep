@@ -25,7 +25,7 @@ This project is built with a modern, robust, and scalable tech stack:
 - **Budget Management**: Create and monitor category-based budgets.
 - **Investment Portfolio**: Track your stocks, cryptocurrencies, and precious metals.
 - **AI Assistant**: Get personalized financial advice, budget plans, spending summaries and a redesigned chat workspace.
-- **Optional plans**: Free, Plus and Pro tiers add scenarios, planning tools and wealth analysis (PayPal checkout; billing is off by default).
+- **Optional plans**: Free, Pro and Ultra tiers add scenarios, planning tools and wealth analysis (PayPal checkout; billing is off by default).
 - **Admin Dashboard**: A comprehensive back-office for managing users, content, plans, and application data.
 
 ## Getting Started

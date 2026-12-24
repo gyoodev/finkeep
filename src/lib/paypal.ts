@@ -251,10 +251,10 @@ export async function applyPayPalSubscription(
   if (!uid || !subscription.id)
     throw new PayPalError('PayPal subscription is missing its FinKeep account.', 400);
   const tier: PaidTier | null =
-    subscription.plan_id === config.planIds.plus
-      ? 'plus'
-      : subscription.plan_id === config.planIds.pro
-        ? 'pro'
+    subscription.plan_id === config.planIds.pro
+      ? 'pro'
+      : subscription.plan_id === config.planIds.ultra
+        ? 'ultra'
         : null;
   const status = normalizePayPalStatus(statusOverride ?? subscription.status);
   const active = ACTIVE_SUBSCRIPTION_STATUSES.includes(status);

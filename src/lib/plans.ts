@@ -1,6 +1,6 @@
-export type PlanTier = 'free' | 'plus' | 'pro';
+export type PlanTier = 'free' | 'pro' | 'ultra';
 
-export const PLAN_ORDER: PlanTier[] = ['free', 'plus', 'pro'];
+export const PLAN_ORDER: PlanTier[] = ['free', 'pro', 'ultra'];
 
 export type PlanFeature =
   | 'unlimitedTracking'
@@ -15,7 +15,6 @@ export type PlanFeature =
 
 export const PLAN_FEATURES: Record<PlanTier, PlanFeature[]> = {
   free: [],
-  plus: ['unlimitedTracking', 'forecasts', 'customDashboard', 'goalRoadmap', 'deepDive'],
   pro: [
     'unlimitedTracking',
     'forecasts',
@@ -27,12 +26,27 @@ export const PLAN_FEATURES: Record<PlanTier, PlanFeature[]> = {
     'advisorReport',
     'printReports',
   ],
+  ultra: [
+    'unlimitedTracking',
+    'forecasts',
+    'customDashboard',
+    'goalRoadmap',
+    'deepDive',
+    'portfolioXray',
+    'debtOptimizer',
+    'advisorReport',
+    'printReports',
+    'advancedAI',
+    'prioritySupport',
+    'customReporting',
+    'teamCollaboration',
+  ],
 };
 
 export const PLAN_LIMITS: Record<PlanTier, { ai: number; scans: number; accounts: number; budgets: number; goals: number }> = {
   free: { ai: 15, scans: 3, accounts: 3, budgets: 5, goals: 2 },
-  plus: { ai: 250, scans: 30, accounts: Infinity, budgets: Infinity, goals: Infinity },
   pro: { ai: 1000, scans: 100, accounts: Infinity, budgets: Infinity, goals: Infinity },
+  ultra: { ai: 5000, scans: 500, accounts: Infinity, budgets: Infinity, goals: Infinity },
 };
 
 export type PlanDefinition = {
@@ -62,23 +76,6 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     ],
     isPopular: false,
   },
-  plus: {
-    tier: 'plus',
-    name: 'Plus',
-    price: 6.99,
-    tagline: 'Plan ahead',
-    description: 'For people who want forecasts, a savings roadmap and deeper spending insights.',
-    features: [
-      'Everything in Free, with unlimited accounts, budgets and goals',
-      '250 AI assistant messages and 30 receipt scans per month',
-      'Cash-flow forecasts and Scenario Lab purchase testing',
-      'Goal Roadmap with required monthly savings per goal',
-      'Spending Deep Dive with month-over-month category trends',
-      'Custom dashboard layout',
-    ],
-    isPopular: true,
-    minPlan: 'plus',
-  },
   pro: {
     tier: 'pro',
     name: 'Pro',
@@ -86,7 +83,7 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     tagline: 'Complete wealth toolkit',
     description: 'For active investors and households that want advanced analysis and AI reporting.',
     features: [
-      'Everything in Plus',
+      'Everything in Free',
       '1,000 AI assistant messages and 100 receipt scans per month',
       'Portfolio X-ray with allocation, concentration and quote coverage',
       'Debt Payoff Optimizer with avalanche vs snowball timelines',
@@ -96,42 +93,71 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     isPopular: false,
     minPlan: 'pro',
   },
+  ultra: {
+    tier: 'ultra',
+    name: 'Ultra',
+    price: 24.99,
+    tagline: 'Maximum power',
+    description: 'For power users and enterprises that want everything advanced.',
+    features: [
+      'Everything in Pro',
+      '5,000 AI assistant messages and 500 receipt scans per month',
+      'Advanced AI predictive insights',
+      'Priority email support',
+      'Custom financial reporting',
+      'Team collaboration and shared dashboards',
+    ],
+    isPopular: true,
+    minPlan: 'pro',
+  },
 };
 
-export const PLAN_COMPARISON: { feature: string; free: string; plus: string; pro: string }[] = [
-  { feature: 'Accounts', free: '3', plus: 'Unlimited', pro: 'Unlimited' },
-  { feature: 'Monthly budgets', free: '5', plus: 'Unlimited', pro: 'Unlimited' },
-  { feature: 'Savings goals', free: '2', plus: 'Unlimited', pro: 'Unlimited' },
-  { feature: 'AI assistant messages / month', free: '15', plus: '250', pro: '1,000' },
-  { feature: 'Receipt scans / month', free: '3', plus: '30', pro: '100' },
-  { feature: 'CSV and Excel exports', free: 'Included', plus: 'Included', pro: 'Included' },
-  { feature: 'Cash-flow forecasts & Scenario Lab', free: '—', plus: 'Included', pro: 'Included' },
-  { feature: 'Goal Roadmap', free: '—', plus: 'Included', pro: 'Included' },
-  { feature: 'Spending Deep Dive', free: '—', plus: 'Included', pro: 'Included' },
-  { feature: 'Custom dashboard layout', free: '—', plus: 'Included', pro: 'Included' },
-  { feature: 'Portfolio X-ray', free: '—', plus: '—', pro: 'Included' },
-  { feature: 'Debt Payoff Optimizer', free: '—', plus: '—', pro: 'Included' },
-  { feature: 'Monthly AI Advisor Report', free: '—', plus: '—', pro: 'Included' },
-  { feature: 'Printable PDF reports', free: '—', plus: '—', pro: 'Included' },
+export const PLAN_COMPARISON: { feature: string; free: string; pro: string; ultra: string }[] = [
+  { feature: 'Accounts', free: '3', pro: 'Unlimited', ultra: 'Unlimited' },
+  { feature: 'Monthly budgets', free: '5', pro: 'Unlimited', ultra: 'Unlimited' },
+  { feature: 'Savings goals', free: '2', pro: 'Unlimited', ultra: 'Unlimited' },
+  { feature: 'AI assistant messages / month', free: '15', pro: '1,000', ultra: '5,000' },
+  { feature: 'Receipt scans / month', free: '3', pro: '100', ultra: '500' },
+  { feature: 'CSV and Excel exports', free: 'Included', pro: 'Included', ultra: 'Included' },
+  { feature: 'Cash-flow forecasts & Scenario Lab', free: '—', pro: 'Included', ultra: 'Included' },
+  { feature: 'Goal Roadmap', free: '—', pro: 'Included', ultra: 'Included' },
+  { feature: 'Spending Deep Dive', free: '—', pro: 'Included', ultra: 'Included' },
+  { feature: 'Custom dashboard layout', free: '—', pro: 'Included', ultra: 'Included' },
+  { feature: 'Portfolio X-ray', free: '—', pro: 'Included', ultra: 'Included' },
+  { feature: 'Debt Payoff Optimizer', free: '—', pro: 'Included', ultra: 'Included' },
+  { feature: 'Monthly AI Advisor Report', free: '—', pro: 'Included', ultra: 'Included' },
+  { feature: 'Printable PDF reports', free: '—', pro: 'Included', ultra: 'Included' },
+  { feature: 'Advanced AI predictive insights', free: '—', pro: '—', ultra: 'Included' },
+  { feature: 'Priority email support', free: '—', pro: '—', ultra: 'Included' },
+  { feature: 'Custom financial reporting', free: '—', pro: '—', ultra: 'Included' },
+  { feature: 'Team collaboration and shared dashboards', free: '—', pro: '—', ultra: 'Included' },
 ];
 
 export const REQUIRED_PLAN_FOR_FLOW: Record<string, PlanTier> = {
   advisorReport: 'pro',
+  advancedAI: 'ultra',
+  prioritySupport: 'ultra',
+  customReporting: 'ultra',
+  teamCollaboration: 'ultra',
 };
 
 export const FEATURE_MIN_PLAN: Record<PlanFeature, PlanTier> = {
-  unlimitedTracking: 'plus',
-  forecasts: 'plus',
-  customDashboard: 'plus',
-  goalRoadmap: 'plus',
-  deepDive: 'plus',
+  unlimitedTracking: 'pro',
+  forecasts: 'pro',
+  customDashboard: 'pro',
+  goalRoadmap: 'pro',
+  deepDive: 'pro',
   portfolioXray: 'pro',
   debtOptimizer: 'pro',
   advisorReport: 'pro',
   printReports: 'pro',
+  advancedAI: 'ultra',
+  prioritySupport: 'ultra',
+  customReporting: 'ultra',
+  teamCollaboration: 'ultra',
 };
 
-export const PLAN_RANK: Record<PlanTier, number> = { free: 0, plus: 1, pro: 2 };
+export const PLAN_RANK: Record<PlanTier, number> = { free: 0, pro: 1, ultra: 2 };
 
 export const planName = (plan: PlanTier) => PLAN_CATALOG[plan].name;
 
@@ -139,7 +165,7 @@ export function normalizePlan(value: unknown): PlanTier {
   const name = String(value ?? '')
     .trim()
     .toLowerCase();
-  if (name === 'plus' || name === 'pro' || name === 'free') return name;
+  if (name === 'pro' || name === 'free') return name;
   return 'free';
 }
 
@@ -159,7 +185,7 @@ export const ACTIVE_SUBSCRIPTION_STATUSES = ['active', 'trialing'];
  */
 export function resolveSubscriptionPlan(data: unknown): PlanTier {
   if (!data || typeof data !== 'object') return 'free';
-  const record = data as { plan?: unknown; tier?: unknown; pro?: unknown; status?: unknown };
+  const record = data as { plan?: unknown; tier?: unknown; pro?: unknown; ultra?: unknown; status?: unknown };
   if (
     typeof record.status === 'string' &&
     !ACTIVE_SUBSCRIPTION_STATUSES.includes(record.status)
@@ -169,6 +195,7 @@ export function resolveSubscriptionPlan(data: unknown): PlanTier {
   const explicit = normalizePlan(record.plan ?? record.tier);
   if (explicit !== 'free') return explicit;
   if (record.pro === true) return 'pro';
+  if (record.ultra === true) return 'ultra';
   return 'free';
 }
 

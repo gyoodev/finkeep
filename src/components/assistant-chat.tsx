@@ -89,7 +89,7 @@ const SUGGESTIONS: Record<string, Suggestion> = {
     hint: 'How much to set aside each month',
     icon: Target,
     prompt: 'Review my savings goals and suggest how much I should set aside each month to stay on track.',
-    minPlan: 'plus',
+    minPlan: 'pro',
   },
   scenario: {
     id: 'scenario',
@@ -97,7 +97,7 @@ const SUGGESTIONS: Record<string, Suggestion> = {
     hint: 'Check a big expense against cash flow',
     icon: TrendingUp,
     prompt: 'Help me stress-test a large purchase against my 30, 60 and 90 day cash flow.',
-    minPlan: 'plus',
+    minPlan: 'pro',
   },
   advisor: {
     id: 'advisor',

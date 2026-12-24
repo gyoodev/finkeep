@@ -113,12 +113,12 @@ export function Plans({ account, status, offline }: Props) {
   }, [billing]);
 
   const activePlan: PlanTier | null =
-    account === 'free' || account === 'plus' || account === 'pro' ? account : null;
+    account === 'free' || account === 'pro' ? account : null;
   const manage =
     billing &&
     ((!!status && !['canceled', 'incomplete_expired', 'expired'].includes(status)) ||
-      activePlan === 'plus' ||
-      activePlan === 'pro');
+      activePlan === 'pro' ||
+      activePlan === 'ultra');
   const signedIn = !!account || !!context?.user;
   const destination = signedIn ? '/dashboard/pricing' : '/signup';
   const dashboardHref = signedIn ? '/dashboard' : '/signup';
@@ -146,12 +146,12 @@ export function Plans({ account, status, offline }: Props) {
             : 'Find your plan';
 
   const description = !billing
-    ? 'Billing is currently disabled, so every Plus and Pro feature is included for all accounts. The plans below show list pricing for when billing is enabled.'
+    ? 'Billing is currently disabled, so every Pro and Ultra feature is included for all accounts. The plans below show list pricing for when billing is enabled.'
     : manage
       ? `Subscription status: ${status || 'active'}. Review invoices, payment details and plan changes in PayPal.`
       : account === 'error'
         ? 'Your subscription couldn’t be verified. Reload before making billing changes.'
-        : 'Start with everyday budgeting, step up to Plus for planning tools, or choose Pro for the complete wealth toolkit.';
+        : 'Start with everyday budgeting, step up to Pro for planning tools, or choose Ultra for the complete wealth toolkit.';
 
   async function checkout(requested: PlanTier) {
     if (busy) return;
@@ -431,12 +431,12 @@ export function Plans({ account, status, offline }: Props) {
                 </Button>
               ) : (
                 <Button
-                  variant={tier === 'plus' ? 'default' : 'outline'}
+                  variant={tier === 'pro' ? 'default' : 'outline'}
                   onClick={() => void checkout(tier)}
                   disabled={disabled}
                 >
                   {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
-                  {tier === 'plus' ? 'Upgrade to Plus' : 'Upgrade to Pro'}
+                  {tier === 'pro' ? 'Upgrade to Pro' : 'Upgrade to Ultra'}
                 </Button>
               )}
             </section>
