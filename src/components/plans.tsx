@@ -139,7 +139,7 @@ export function Plans({ account, status, offline }: Props) {
       ? 'Checking your plan…'
       : account === 'error'
         ? 'Plan unavailable'
-        : activePlan === 'plus' || activePlan === 'pro'
+        : activePlan === 'pro' || activePlan === 'ultra'
           ? `Your ${planName(activePlan)} subscription`
           : activePlan === 'free'
             ? 'You’re on Free'

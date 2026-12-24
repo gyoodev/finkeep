@@ -11,6 +11,7 @@ import { day, dateKey, sum } from '@/lib/finance';
 import type { Plan, Transaction } from '@/lib/types';
 import { failure, money, sources, when, useAdminWrite, type Entry, type Source } from './admin-data';
 import { PlanSheet } from './plans/plan-sheet';
+import { paypalManagementUrl } from '@/lib/paypal';
 
 export function AssetEditor({ item }: { item?: Entry }) {
   const { firestore, user } = useFirebase();
@@ -426,6 +427,22 @@ export function Details({
                   {d.fields.status === 'expired' && ' · Expired'}
                 </p>
               </div>
+            </div>
+          )}
+          {['plans', 'contactMessages', 'investments', 'budgets'].includes(source) && (
+            <div className="border-t pt-4">
+              {owner && (
+                <p className="hint mb-2">
+                  Removal affects this user's records. Other transactions and history are retained.
+                </p>
+              )}
+              <Button
+                disabled={busy}
+                variant="destructive"
+                onClick={() => change(`${sources[source]} record deleted`)}
+              >
+                Delete record
+              </Button>
             </div>
           )}
         {['plans', 'contactMessages', 'investments', 'budgets'].includes(source) && (

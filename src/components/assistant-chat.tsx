@@ -113,7 +113,7 @@ function suggestionsFor(plan: PlanTier): Suggestion[] {
   const ids =
     plan === 'free'
       ? ['summarize', 'budget', 'investments', 'advisor']
-      : plan === 'plus'
+      : plan === 'pro'
         ? ['goals', 'scenario', 'summarize', 'advisor']
         : ['advisor', 'goals', 'scenario', 'summarize'];
   return ids.map((id) => SUGGESTIONS[id]);
