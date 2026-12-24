@@ -1,6 +1,6 @@
 'use client';
 
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -86,13 +86,37 @@ export function Plans({ account, status, offline }: Props) {
   const { data: plans } = useLiveCollection<Plan>(plansQuery);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [differences, filter] = useState(false);
+
+  useEffect(() => {
+    if (!billing) return;
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('checkout');
+    if (!result) return;
+    setNotice(
+      result === 'success'
+        ? 'Payment approved. Your plan updates here as soon as the billing provider confirms it.'
+        : result === 'pending'
+          ? 'PayPal approved your subscription. Your plan will update once payment confirmation completes.'
+          : result === 'cancelled'
+            ? 'Checkout was cancelled. No charge was made.'
+            : 'We could not confirm the checkout. Check your plan status here or contact support.',
+    );
+    params.delete('checkout');
+    const query = params.toString();
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}`,
+    );
+  }, [billing]);
 
   const activePlan: PlanTier | null =
     account === 'free' || account === 'plus' || account === 'pro' ? account : null;
   const manage =
     billing &&
-    ((!!status && !['canceled', 'incomplete_expired'].includes(status)) ||
+    ((!!status && !['canceled', 'incomplete_expired', 'expired'].includes(status)) ||
       activePlan === 'plus' ||
       activePlan === 'pro');
   const signedIn = !!account || !!context?.user;
@@ -124,7 +148,7 @@ export function Plans({ account, status, offline }: Props) {
   const description = !billing
     ? 'Billing is currently disabled, so every Plus and Pro feature is included for all accounts. The plans below show list pricing for when billing is enabled.'
     : manage
-      ? `Subscription status: ${status || 'active'}. Review invoices, payment details and plan changes in Stripe.`
+      ? `Subscription status: ${status || 'active'}. Review invoices, payment details and plan changes in PayPal.`
       : account === 'error'
         ? 'Your subscription couldn’t be verified. Reload before making billing changes.'
         : 'Start with everyday budgeting, step up to Plus for planning tools, or choose Pro for the complete wealth toolkit.';
@@ -133,6 +157,7 @@ export function Plans({ account, status, offline }: Props) {
     if (busy) return;
     setBusy(manage ? 'portal' : requested);
     setError('');
+    setNotice('');
     try {
       const res = await authenticatedFetch('/api/billing', {
         method: 'POST',
@@ -148,15 +173,15 @@ export function Plans({ account, status, offline }: Props) {
       } catch {
         /* Fall back to the HTTP status message. */
       }
-      if (!res.ok) throw new Error(message || 'We couldn’t open Stripe.');
-      if (typeof url !== 'string' || new URL(url).protocol !== 'https:')
-        throw new Error('We couldn’t open Stripe.');
+      if (!res.ok) throw new Error(message || 'We couldn’t open checkout.');
+      if (typeof url !== 'string' || !/^https:\/\//i.test(url))
+        throw new Error('The checkout link could not be opened.');
       location.assign(url);
     } catch (cause) {
       setError(
         cause instanceof Error && cause.message
           ? cause.message
-          : 'We couldn’t open Stripe. Check your connection and try again, or contact support.',
+          : 'We couldn’t open checkout. Check your connection and try again, or contact support.',
       );
       setBusy(null);
     }
@@ -211,6 +236,11 @@ export function Plans({ account, status, offline }: Props) {
         ) : null}
       </section>
 
+      {notice && (
+        <p role="status" className="panel text-sm">
+          {notice}
+        </p>
+      )}
       {error && (
         <p role="alert" className="panel text-destructive">
           {error}
@@ -357,7 +387,7 @@ export function Plans({ account, status, offline }: Props) {
                     disabled={disabled}
                   >
                     {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
-                    Switch plans in Stripe
+                    Change plan
                   </Button>
                 ) : (
                   <Button asChild variant="outline">
@@ -368,7 +398,7 @@ export function Plans({ account, status, offline }: Props) {
                 manage ? (
                   <Button onClick={() => void checkout(tier)} disabled={disabled}>
                     {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
-                    Manage in Stripe
+                    Manage subscription
                   </Button>
                 ) : (
                   <Button asChild variant="outline">
@@ -383,7 +413,7 @@ export function Plans({ account, status, offline }: Props) {
                     disabled={disabled}
                   >
                     {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
-                    Switch plans in Stripe
+                    Change plan
                   </Button>
                 ) : (
                   <Button asChild variant="outline">
@@ -397,7 +427,7 @@ export function Plans({ account, status, offline }: Props) {
                   disabled={disabled}
                 >
                   {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
-                  Switch plans in Stripe
+                  Change plan
                 </Button>
               ) : (
                 <Button
@@ -416,7 +446,7 @@ export function Plans({ account, status, offline }: Props) {
 
       <p className="hint">
         {billing
-          ? 'Confirm the final price, currency and renewal terms in Stripe before subscribing. AI requests and scan attempts count toward monthly limits.'
+          ? 'Confirm the final price, currency and renewal terms in PayPal before subscribing. AI requests and scan attempts count toward monthly limits.'
           : 'Billing is off in this deployment. Plan cards are shown as a preview and no payment details are collected.'}
       </p>
 
@@ -512,7 +542,7 @@ export function Plans({ account, status, offline }: Props) {
           [
             billing ? 'Where can I change my subscription?' : 'Will I be charged automatically?',
             billing
-              ? 'Open My plan & billing from the dashboard, then choose Manage subscription to review invoices, payment details and plan changes in Stripe.'
+              ? 'Open My plan & billing from the dashboard, then choose Manage subscription to review invoices, payment details and plan changes in PayPal.'
               : 'No. Billing is disabled. A paid subscription requires a separate checkout.',
           ],
           [

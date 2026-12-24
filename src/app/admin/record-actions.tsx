@@ -307,7 +307,7 @@ export function Details({
     if (
       !status &&
       !confirm(
-        `Delete this ${sources[source].toLowerCase()} record (${id})? This cannot be undone. ${source === 'plans' ? 'Existing Stripe subscriptions are unaffected.' : ''}`,
+        `Delete this ${sources[source].toLowerCase()} record (${id})? This cannot be undone. ${source === 'plans' ? 'Existing billing subscriptions are unaffected.' : ''}`,
       )
     )
       return;
@@ -408,6 +408,26 @@ export function Details({
             <Button>Edit plan</Button>
           </PlanSheet>
         )}
+        {source === 'subscriptions' && (
+          d.fields.provider === 'paypal' && d.fields.subscription && (
+            <div className="border-t pt-4">
+              <div className="space-y-3 text-sm">
+                <Button
+                  variant="outline"
+                  onClick={() => window.location.href = paypalManagementUrl()}
+                >
+                  Manage in PayPal
+                </Button>
+                <p className="text-muted-foreground text-xs">
+                  Status: <Strong>{d.fields.status || '—'}</Strong>
+                  {d.fields.status === 'active' && ' · Active'}
+                  {d.fields.status === 'canceled' && ' · Canceled'}
+                  {d.fields.status === 'suspended' && ' · Suspended'}
+                  {d.fields.status === 'expired' && ' · Expired'}
+                </p>
+              </div>
+            </div>
+          )}
         {['plans', 'contactMessages', 'investments', 'budgets'].includes(source) && (
           <div className="border-t pt-4">
             {owner && (

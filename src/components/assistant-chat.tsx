@@ -748,8 +748,7 @@ export function AssistantChat({
             className="font-semibold text-primary/80 hover:underline"
           >
             GKDEV
-          </a>{' '}
-          (https://www.gkdev.org)
+          </a>
         </p>
       </footer>
     </section>

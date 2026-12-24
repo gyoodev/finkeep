@@ -1,4 +1,4 @@
-// Firestore timestamps, ISO dates and Stripe epoch seconds all appear in the admin panel.
+// Firestore timestamps, ISO dates and billing epoch seconds all appear in the admin panel.
 export function timestamp(value: unknown) {
   if (typeof value === 'number' && Number.isFinite(value)) return value * 1000;
   if (typeof value === 'string') return Date.parse(value.length === 10 ? `${value}T00:00:00` : value) || 0;
@@ -18,7 +18,7 @@ export function money(value: number, code: string, minor = false) {
       currency: code,
       currencyDisplay: 'code',
     });
-    // Stripe preserves a two-decimal wire format for ISK and UGX.
+    // Payment amounts preserve a two-decimal wire format for ISK and UGX.
     const decimals = ['ISK', 'UGX'].includes(code.toUpperCase())
       ? 2
       : (format.resolvedOptions().maximumFractionDigits ?? 2);

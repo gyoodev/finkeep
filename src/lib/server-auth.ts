@@ -1,4 +1,5 @@
 import { getAuth } from 'firebase-admin/auth';
+import type { Firestore } from 'firebase-admin/firestore';
 import { initializeFirebase } from '@/app/firebase-admin';
 
 export type BearerAuthResult =

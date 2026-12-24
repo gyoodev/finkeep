@@ -161,7 +161,7 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
                         </select>
                       </FormControl>
                       <p className="hint">
-                        Match this card to a FinKeep tier. Checkout prices are configured separately in Stripe.
+                        Match this card to a FinKeep tier. Checkout prices are configured separately with PayPal.
                       </p>
                       <FormMessage />
                     </FormItem>

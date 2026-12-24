@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore } from '@/firebase';
 import { toast } from '@/hooks/use-toast';
 import { PlanSheet } from './plans/plan-sheet';
+import { SeedPlans } from './plans/seed-plans';
 import { AssetEditor, Details } from './record-actions';
 import {
   failure,
@@ -30,10 +31,10 @@ const descriptions: Record<Source, string> = {
   transactions: 'Review posted and scheduled entries in each account’s base currency.',
   budgets: 'Review category limits. Open a budget to inspect its recorded spending.',
   investments: 'Review holdings at purchase cost in each account’s base currency.',
-  subscriptions: 'Stripe subscription states for Free, Plus and Pro. Changes are managed through Stripe.',
-  payments: 'Paid invoices from Stripe. Totals are grouped by currency.',
+  subscriptions: 'Subscription states for Free, Plus and Pro. Changes are managed through the billing provider.',
+  payments: 'Recorded subscription payments from PayPal. Totals are grouped by currency.',
   assets: 'Maintain the reference prices shown in portfolios and watchlists.',
-  plans: 'Manage public pricing cards. Checkout prices are configured separately in Stripe.',
+  plans: 'Manage public pricing cards. Checkout prices are configured separately in PayPal.',
   sessions: 'Last dashboard heartbeat per user. Activity is an estimate, updated every five minutes.',
   adminEvents: 'History of changes saved through this panel. Entries cannot be edited here.',
 };
@@ -287,7 +288,7 @@ function Browser({
           <h1>{sources[source]}</h1>
           <p className="hint mt-1">{descriptions[source]}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {['subscriptions', 'payments', 'adminEvents', 'assets', 'plans'].includes(source) && (
             <Button variant="outline" disabled={!list.length} onClick={download}>
               <Download size={15} className="mr-2" />
@@ -295,9 +296,12 @@ function Browser({
             </Button>
           )}
           {source === 'plans' && (
-            <PlanSheet>
-              <Button>+ New plan</Button>
-            </PlanSheet>
+            <>
+              <SeedPlans />
+              <PlanSheet>
+                <Button>+ New plan</Button>
+              </PlanSheet>
+            </>
           )}
           {source === 'assets' && <AssetEditor />}
         </div>

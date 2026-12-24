@@ -22,6 +22,53 @@ async function reminders(request: Request) {
   const now = new Date(),
     date = now.toISOString().slice(0, 10);
   let sent = 0;
+
+  // --- Daily expired/stale PayPal subscription sweep ---
+  const sweepDays = Number(process.env.SUBSCRIPTION_SWEEP_DAYS ?? '30');
+  const sweepStart = now - sweepDays * 86_400_000;
+  const subsSnap = await db.collection('subscriptions').get();
+  for (const subDoc of subsSnap.docs) {
+    const data = subDoc.data();
+    const status = String(data.status || '');
+    const subscription = String(data.subscription || '');
+    const provider = String(data.provider || '');
+    // Sweep only active/active-like PayPal subscriptions older than sweepDays
+    if (
+      provider !== 'paypal' ||
+      !['active', 'trialing'].includes(status) ||
+      !subscription
+    )
+      continue;
+    // If subscription has no recent payment within sweep window, mark expired
+    const latestPay = await db
+      .collection('payments')
+      .where('subscription', '==', subscription)
+      .orderBy('created', 'desc')
+      .limit(1)
+      .get();
+    const hasRecentPayment = latestPay.docs.length > 0 && Number(latestPay.docs[0].data()?.created || 0) > sweepStart.getTime() / 1000;
+    if (!hasRecentPayment) {
+      // Mark as expired in Firestore
+      await subDoc.ref.update({ status: 'expired' as const });
+      // Send notification to affected user
+      const uid = subDoc.id;
+      const user = db.collection('users').doc(uid);
+      const deviceSnap = await user.collection('devices').limit(1).get();
+      const deviceDoc = deviceSnap.docs[0];
+      if (deviceDoc?.data()?.token) {
+        try {
+          await getMessaging(app).send({
+            token: deviceDoc.data().token,
+            notification: { title: 'FinKeep', body: 'Your subscription has been marked expired. Please renew or contact support.' },
+          });
+          sent++;
+        } catch {
+          // ignore if token invalid
+        }
+      }
+    }
+  }
+
   for (const device of (await db.collection('devices').get()).docs) {
     if (device.data().lastSent === date) continue;
     const user = db.collection('users').doc(device.id);
@@ -45,5 +92,5 @@ async function reminders(request: Request) {
       if (error.code === 'messaging/registration-token-not-registered') await device.ref.delete();
     }
   }
-  return Response.json({ sent });
+  return Response.json({ sent, sweep: sweepDays });
 }

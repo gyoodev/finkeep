@@ -30,9 +30,7 @@ NEXT_PUBLIC_API_ORIGIN=https://your-deployed-finkeep.example
 - Deploy `firestore.rules` to the same Firebase project. Enable **Email/Password** in
   Firebase Authentication. The native builds intentionally hide Google popup sign-in
   (popups are unsupported in the WebView); Google sign-in remains available on the web.
-- Optional billing: set `NEXT_PUBLIC_BILLING=true` and the server Stripe variables
-  (`STRIPE_PLUS_PRICE`, `STRIPE_PRO_PRICE`, etc.) only when you have verified store
-  rules for digital purchases.
+- Optional billing: set `NEXT_PUBLIC_BILLING=true` and the server PayPal variables (`PAYPAL_PLUS_PLAN_ID`, `PAYPAL_PRO_PLAN_ID`, etc.) only when you have verified store rules for digital purchases.
 - Optional Android push: place `google-services.json` in `android/app/`, set
   `NEXT_PUBLIC_ANDROID_PUSH=true`, set server `REMINDER_SECRET`, and schedule
   `POST /api/reminders` with `Authorization: Bearer <secret>`. Local reminders work

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { money, timestamp, when } from '../src/lib/admin-format';
 
-test('Firestore, Stripe and ISO dates sort on one timeline', () => {
+test('Firestore, billing timestamps and ISO dates sort on one timeline', () => {
   const ms = Date.UTC(2026, 1, 1);
   assert.equal(timestamp({ toMillis: () => ms }), ms);
   assert.equal(timestamp(ms / 1000), ms);
@@ -10,7 +10,7 @@ test('Firestore, Stripe and ISO dates sort on one timeline', () => {
   assert.equal(when(null), '—');
   assert.equal(when('bad date'), '—');
 });
-test('Stripe currency units are converted once and match ledger units', () => {
+test('Payment currency units are converted once and match ledger units', () => {
   for (const [code, amount, major] of [
     ['usd', 1299, 12.99],
     ['JPY', 1200, 1200],

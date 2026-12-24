@@ -1,131 +1,169 @@
-import Stripe from 'stripe';
 import { initializeFirebase } from '@/app/firebase-admin';
 import { preflight, withApiCors } from '@/lib/cors';
 import { verifyBearerRequest } from '@/lib/server-auth';
-import { ACTIVE_SUBSCRIPTION_STATUSES, planName, type PlanTier } from '@/lib/plans';
+import {
+  ACTIVE_SUBSCRIPTION_STATUSES,
+  normalizePlan,
+  normalizePayPalStatus,
+  type PlanTier,
+} from '@/lib/plans';
+import {
+  applyPayPalSubscription,
+  capturePayPalSubscriptionPayment,
+  createPayPalSubscription,
+  paypalConfig,
+  paypalManagementUrl,
+  PayPalError,
+  paypalSubscriptionAction,
+  revisePayPalSubscription,
+  savePayPalTransactionPayment,
+  syncPayPalPayments,
+  verifyOwnedPayPalSubscription,
+} from '@/lib/paypal';
+import { siteOrigin } from '@/lib/site-url';
 
 export async function OPTIONS(request: Request) {
   return preflight(request);
+}
+export async function GET(request: Request) {
+  return withApiCors(request, await overview(request));
 }
 export async function POST(request: Request) {
   return withApiCors(request, await billing(request));
 }
 
-function priceFor(plan: PlanTier) {
-  return plan === 'plus' ? process.env.STRIPE_PLUS_PRICE : process.env.STRIPE_PRO_PRICE;
+type PaidTier = Exclude<PlanTier, 'free'>;
+type Action = 'manage' | 'change' | 'cancel' | 'suspend' | 'activate' | 'capture' | 'sync';
+const ACTIONS: Action[] = ['manage', 'change', 'cancel', 'suspend', 'activate', 'capture', 'sync'];
+
+function notConfigured() {
+  return Response.json({ error: 'Billing is not configured.' }, { status: 503 });
 }
 
-function paidPlanForPrice(priceIds: string[]): PlanTier | null {
-  if (process.env.STRIPE_PLUS_PRICE && priceIds.includes(process.env.STRIPE_PLUS_PRICE)) return 'plus';
-  if (process.env.STRIPE_PRO_PRICE && priceIds.includes(process.env.STRIPE_PRO_PRICE)) return 'pro';
-  return null;
+async function overview(request: Request) {
+  if (process.env.NEXT_PUBLIC_BILLING !== 'true') return notConfigured();
+  const identity = await verifyBearerRequest(request);
+  if (!identity.ok) return Response.json({ error: identity.error }, { status: identity.status });
+  const { db } = initializeFirebase();
+  const current = (await db.collection('subscriptions').doc(identity.uid).get()).data() || {};
+  const status = String(current.status || 'none');
+  const subscription = typeof current.subscription === 'string' ? current.subscription : null;
+  const payments = (
+    await db.collection('payments').where('customer', '==', identity.uid).limit(20).get()
+  ).docs
+    .map((doc) => ({ id: doc.id, ...doc.data() }))
+    .sort((a, b) => Number(b.created || 0) - Number(a.created || 0))
+    .slice(0, 12);
+  return Response.json({
+    plan: normalizePlan(current.plan ?? current.tier),
+    status,
+    provider: current.provider || 'paypal',
+    subscription,
+    paypalPlanId: current.paypalPlanId || null,
+    created: current.created || null,
+    managementUrl:
+      subscription && ACTIVE_SUBSCRIPTION_STATUSES.includes(status) ? paypalManagementUrl() : null,
+    payments,
+  });
 }
 
 async function billing(request: Request) {
-  const {
-    STRIPE_SECRET_KEY,
-    STRIPE_PLUS_PRICE,
-    STRIPE_PRO_PRICE,
-    STRIPE_WEBHOOK_SECRET,
-    SITE_URL,
-  } = process.env;
-  if (
-    !STRIPE_SECRET_KEY ||
-    !STRIPE_WEBHOOK_SECRET ||
-    !SITE_URL ||
-    (!STRIPE_PLUS_PRICE && !STRIPE_PRO_PRICE) ||
-    process.env.NEXT_PUBLIC_BILLING !== 'true'
-  )
-    return Response.json({ error: 'Billing is not configured.' }, { status: 503 });
-  const stripe = new Stripe(STRIPE_SECRET_KEY);
-  const { db } = initializeFirebase();
-  const signature = request.headers.get('stripe-signature');
-  if (signature) {
-    let event: Stripe.Event;
-    try {
-      event = stripe.webhooks.constructEvent(await request.text(), signature, STRIPE_WEBHOOK_SECRET);
-    } catch {
-      return new Response(null, { status: 400 });
-    }
-    if (
-      event.type === 'customer.subscription.created' ||
-      event.type === 'customer.subscription.updated' ||
-      event.type === 'customer.subscription.deleted'
-    ) {
-      const sub = await stripe.subscriptions.retrieve(event.data.object.id);
-      const uid = sub.metadata.uid;
-      const tier = paidPlanForPrice(sub.items.data.map((item) => item.price.id));
-      const deleted = event.type === 'customer.subscription.deleted';
-      const active = !deleted && ACTIVE_SUBSCRIPTION_STATUSES.includes(sub.status);
-      // Ignore active subscriptions whose price is not mapped to a plan; always
-      // downgrade canceled, unpaid or deleted subscriptions.
-      if (uid && (tier || !active)) {
-        const plan = active && tier ? tier : 'free';
-        const ref = db.collection('subscriptions').doc(uid);
-        await db.runTransaction(async (tx) => {
-          const previous = (await tx.get(ref)).data();
-          if (previous?.created > sub.created) return;
-          tx.set(ref, {
-            uid,
-            created: sub.created,
-            customer: sub.customer,
-            subscription: sub.id,
-            status: deleted ? 'canceled' : sub.status,
-            plan,
-            tier: plan,
-            pro: plan !== 'free',
-          });
-        });
-      }
-    }
-    if (event.type === 'invoice.paid') {
-      const invoice = event.data.object;
-      if (invoice.id)
-        await db
-          .collection('payments')
-          .doc(invoice.id)
-          .set({
-            customer: invoice.customer,
-            created: invoice.created,
-            amount: invoice.amount_paid,
-            currency: invoice.currency,
-          });
-    }
-    return Response.json({ ok: true });
-  }
+  if (process.env.NEXT_PUBLIC_BILLING !== 'true') return notConfigured();
   const identity = await verifyBearerRequest(request);
   if (!identity.ok) return Response.json({ error: identity.error }, { status: identity.status });
-  const { uid } = identity;
-  const current = (await db.collection('subscriptions').doc(uid).get()).data();
-  const url = `${SITE_URL}/dashboard/pricing`;
-  if (current?.customer && current.status !== 'canceled') {
-    const portal = await stripe.billingPortal.sessions.create({
-      customer: current.customer,
-      return_url: url,
-    });
-    return Response.json({ url: portal.url });
-  }
-  let requested: unknown;
+
+  let body: Record<string, unknown> = {};
   try {
-    requested = (await request.json())?.plan;
+    const parsed = await request.json();
+    if (parsed && typeof parsed === 'object') body = parsed as Record<string, unknown>;
   } catch {
-    requested = undefined;
+    /* Legacy clients without a JSON body default to Pro checkout below. */
   }
-  const plan: PlanTier = requested === 'plus' || requested === 'pro' ? requested : 'pro';
-  const price = priceFor(plan);
-  if (!price)
-    return Response.json({ error: `${planName(plan)} checkout is not configured.` }, { status: 503 });
-  const session = await stripe.checkout.sessions.create(
-    {
-      mode: 'subscription',
-      line_items: [{ price, quantity: 1 }],
-      subscription_data: { metadata: { uid, plan } },
-      metadata: { uid, plan },
-      customer_email: identity.email,
-      success_url: url,
-      cancel_url: url,
-    },
-    { idempotencyKey: `${uid}-${plan}-${Math.floor(Date.now() / 1800000)}` },
-  );
-  return Response.json({ url: session.url });
+  const plan = body.plan === undefined ? undefined : String(body.plan);
+  if (plan !== undefined && plan !== 'plus' && plan !== 'pro')
+    return Response.json({ error: 'Choose Plus or Pro to subscribe.' }, { status: 400 });
+  const action = body.action === undefined ? undefined : String(body.action);
+  if (action !== undefined && !ACTIONS.includes(action as Action))
+    return Response.json({ error: 'Unsupported billing action.' }, { status: 400 });
+  if (action === 'change' && !plan)
+    return Response.json({ error: 'Choose a plan to switch to.' }, { status: 400 });
+  const site = siteOrigin();
+  if (!site) return notConfigured();
+
+  try {
+    const { db } = initializeFirebase();
+    const current = (await db.collection('subscriptions').doc(identity.uid).get()).data();
+    const subscriptionId =
+      current?.provider === 'paypal' && typeof current.subscription === 'string'
+        ? current.subscription
+        : '';
+    const isActive =
+      !!current && ACTIVE_SUBSCRIPTION_STATUSES.includes(String(current.status));
+
+    if (action === 'manage' || (!action && isActive && subscriptionId && (!plan || plan === normalizePlan(current.plan))))
+      return Response.json({ url: paypalManagementUrl(), mode: 'manage' });
+
+    if (action === 'cancel' || action === 'suspend' || action === 'activate') {
+      if (!subscriptionId)
+        return Response.json({ error: 'No PayPal subscription is linked to your account.' }, { status: 409 });
+      await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
+      const latest = await paypalSubscriptionAction(subscriptionId, action);
+      return Response.json({ ok: true, ...(await applyPayPalSubscription(db, latest)) });
+    }
+
+    if (action === 'sync') {
+      if (!subscriptionId)
+        return Response.json({ error: 'No PayPal subscription is linked to your account.' }, { status: 409 });
+      const latest = await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
+      const result = await applyPayPalSubscription(db, latest);
+      const paymentsSynced = await syncPayPalPayments(db, subscriptionId, 35);
+      return Response.json({ ok: true, ...result, paymentsSynced });
+    }
+
+    if (action === 'capture') {
+      if (!subscriptionId)
+        return Response.json({ error: 'No PayPal subscription is linked to your account.' }, { status: 409 });
+      await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
+      const transaction = await capturePayPalSubscriptionPayment(subscriptionId);
+      if (!transaction) return Response.json({ ok: true, pending: true });
+      const payment = await savePayPalTransactionPayment(db, transaction, {
+        uid: identity.uid,
+        subscription: subscriptionId,
+      });
+      return Response.json({ ok: true, payment });
+    }
+
+    const requested: PaidTier = plan === 'plus' ? 'plus' : 'pro';
+    if (subscriptionId && isActive) {
+      const latest = await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
+      if (ACTIVE_SUBSCRIPTION_STATUSES.includes(normalizePayPalStatus(latest.status))) {
+        if (latest.plan_id === paypalConfig()?.planIds[requested])
+          return Response.json({ url: paypalManagementUrl(), mode: 'manage' });
+        const revision = await revisePayPalSubscription({
+          subscriptionId,
+          plan: requested,
+          returnUrl: `${site}/api/paypal/return`,
+          cancelUrl: `${site}/dashboard/pricing?checkout=cancelled`,
+        });
+        return Response.json({ url: revision.url, mode: 'change' });
+      }
+    }
+
+    const result = await createPayPalSubscription({
+      plan: requested,
+      uid: identity.uid,
+      email: identity.email,
+      returnUrl: `${site}/api/paypal/return`,
+      cancelUrl: `${site}/dashboard/pricing?checkout=cancelled`,
+    });
+    return Response.json({ url: result.url, mode: 'checkout' });
+  } catch (error) {
+    if (error instanceof PayPalError)
+      return Response.json({ error: error.message }, { status: error.status });
+    console.error('Billing request failed:', error);
+    return Response.json(
+      { error: 'Billing is temporarily unavailable. Please try again.' },
+      { status: 502 },
+    );
+  }
 }
