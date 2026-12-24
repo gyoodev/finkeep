@@ -1,27 +1,76 @@
-
-import { BudgetPlanner } from "./components/budget-planner";
-import {Capture} from '../plan/capture'
-import { InvestmentSuggester } from "./components/investment-suggester";
-import { SpendingSummarizer } from "./components/spending-summarizer";
+import Link from 'next/link';
+import { ArrowUpRight, Sparkles } from 'lucide-react';
+import { AssistantChat } from '@/components/assistant-chat';
+import { Capture } from '../plan/capture';
+import { BudgetPlanner } from './components/budget-planner';
+import { InvestmentSuggester } from './components/investment-suggester';
+import { SpendingSummarizer } from './components/spending-summarizer';
+import { GoalRoadmap } from './components/goal-roadmap';
+import { SpendingDeepDive } from './components/spending-deep-dive';
+import { PortfolioXray } from './components/portfolio-xray';
+import { DebtOptimizer } from './components/debt-optimizer';
+import { AdvisorReport } from './components/advisor-report';
 
 export default function AssistantPage() {
   return (
-    <div className="space-y-6">
+    <div className="assistant-page space-y-5">
+      <div className="line flex-wrap items-end no-print">
         <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">FinKeep Assistant</h1>
-            <p className="text-muted-foreground">
-                Your AI-powered financial assistant for smart advice.
-            </p>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
+            <Sparkles size={13} /> FinKeep AI workspace
+          </span>
+          <h1 className="mt-3">FinKeep Assistant</h1>
+          <p className="hint mt-1 max-w-2xl">
+            Ask about your numbers, plan ahead with Plus tools and review your wealth with Pro analysis.
+            Everything is grounded in your recorded data.
+          </p>
         </div>
+        <Link
+          href="/dashboard/pricing"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+        >
+          Plans &amp; pricing <ArrowUpRight size={15} />
+        </Link>
+      </div>
 
-        <Capture/>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <BudgetPlanner />
-            <InvestmentSuggester />
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:items-start">
+        <div className="no-print">
+          <AssistantChat />
         </div>
-        <div>
-            <SpendingSummarizer />
+        <div className="space-y-5">
+          <div className="no-print">
+            <Capture />
+          </div>
+          <div className="no-print">
+            <GoalRoadmap />
+          </div>
+          <AdvisorReport />
         </div>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-2 no-print">
+        <SpendingDeepDive />
+        <PortfolioXray />
+      </div>
+      <div className="no-print">
+        <DebtOptimizer />
+      </div>
+
+      <details className="panel no-print">
+        <summary className="cursor-pointer font-semibold">
+          Classic assistant forms
+          <span className="hint ml-2 hidden font-normal sm:inline">
+            Budget planner, investment suggestions and spending summary
+          </span>
+        </summary>
+        <div className="mt-5 grid gap-6 lg:grid-cols-2">
+          <BudgetPlanner />
+          <InvestmentSuggester />
+        </div>
+        <div className="mt-6">
+          <SpendingSummarizer />
+        </div>
+      </details>
     </div>
   );
 }

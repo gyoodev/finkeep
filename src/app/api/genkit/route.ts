@@ -4,6 +4,20 @@ import { initializeFirebase } from '@/app/firebase-admin';
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import { preflight, withApiCors } from '@/lib/cors';
+import { finkeepBot } from '@/ai/flows/finkeep-bot-flow';
+import { generateBudgetPlan } from '@/ai/flows/generate-budget-plan';
+import { getInvestmentSuggestions } from '@/ai/flows/get-investment-suggestions';
+import { summarizeSpendingHabits } from '@/ai/flows/summarize-spending-habits';
+import { advisorReport } from '@/ai/flows/advisor-report';
+import {
+  PLAN_LIMITS,
+  REQUIRED_PLAN_FOR_FLOW,
+  planAtLeast,
+  planName,
+  resolveSubscriptionPlan,
+  type PlanTier,
+} from '@/lib/plans';
+
 export async function OPTIONS(request: Request) {
   return preflight(request);
 }
@@ -42,10 +56,6 @@ async function extractEntry(input: unknown) {
   });
   return output;
 }
-import { finkeepBot } from '@/ai/flows/finkeep-bot-flow';
-import { generateBudgetPlan } from '@/ai/flows/generate-budget-plan';
-import { getInvestmentSuggestions } from '@/ai/flows/get-investment-suggestions';
-import { summarizeSpendingHabits } from '@/ai/flows/summarize-spending-habits';
 
 const callableFlows = {
   extractEntry,
@@ -53,6 +63,7 @@ const callableFlows = {
   generateBudgetPlan,
   getInvestmentSuggestions,
   summarizeSpendingHabits,
+  advisorReport,
 };
 
 async function processRequest(req: NextRequest) {
@@ -74,24 +85,51 @@ async function processRequest(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid flow specified.' }, { status: 400 });
     }
 
-    const flowToCall = callableFlows[flow as keyof typeof callableFlows];
+    const billing = process.env.NEXT_PUBLIC_BILLING === 'true';
+    let tier: PlanTier = 'pro';
 
-    if (process.env.NEXT_PUBLIC_BILLING === 'true') {
+    if (billing) {
       const { db } = initializeFirebase();
       const scan = flow === 'extractEntry' && !!input?.image;
-      const ref = db
+      const requiredPlan = REQUIRED_PLAN_FOR_FLOW[flow];
+      const usageRef = db
         .collection('usage')
         .doc(`${uid}_${new Date().toISOString().slice(0, 7)}_${scan ? 'scan' : 'ai'}`);
-      const allowed = await db.runTransaction(async (tx) => {
-        const pro = (await tx.get(db.collection('subscriptions').doc(uid))).data()?.pro;
-        const used = (await tx.get(ref)).data()?.count || 0;
-        if (used >= (scan ? (pro ? 100 : 3) : pro ? 500 : 15)) return false;
-        tx.set(ref, { count: used + 1 });
-        return true;
+      const subRef = db.collection('subscriptions').doc(uid);
+      const gate = await db.runTransaction(async (tx) => {
+        const [subSnap, usageSnap] = await Promise.all([tx.get(subRef), tx.get(usageRef)]);
+        const plan = resolveSubscriptionPlan(subSnap.data());
+        if (requiredPlan && !planAtLeast(plan, requiredPlan)) {
+          return {
+            allowed: false,
+            status: 403,
+            error: `${planName(requiredPlan)} is required for this tool. Upgrade in Plans & pricing.`,
+          };
+        }
+        const used = usageSnap.data()?.count || 0;
+        const limit = scan ? PLAN_LIMITS[plan].scans : PLAN_LIMITS[plan].ai;
+        if (used >= limit) {
+          return {
+            allowed: false,
+            status: 429,
+            error: `Monthly ${scan ? 'receipt scan' : 'AI request'} limit reached for the ${planName(plan)} plan. Upgrade in Plans & pricing.`,
+          };
+        }
+        tx.set(usageRef, { count: used + 1 });
+        return { allowed: true, plan };
       });
-      if (!allowed) return NextResponse.json({ error: 'Monthly request limit reached.' }, { status: 429 });
+      if (!gate.allowed) {
+        return NextResponse.json({ error: gate.error }, { status: gate.status });
+      }
+      tier = gate.plan ?? 'free';
     }
-    const result = await flowToCall(input);
+
+    const flowToCall = callableFlows[flow as keyof typeof callableFlows];
+    const safeInput =
+      flow === 'finkeepBot' && input && typeof input === 'object'
+        ? { ...input, plan: tier }
+        : input;
+    const result = await flowToCall(safeInput);
 
     return NextResponse.json(result);
   } catch (error: any) {

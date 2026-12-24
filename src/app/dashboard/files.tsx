@@ -5,10 +5,11 @@ import { parseISO, isValid } from 'date-fns';
 import { useWorkspace } from './workspace';
 import type { Transaction } from '@/lib/types';
 import { dateKey, signed } from '@/lib/finance';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 
 export function Files({ rows, report = false }: { rows: Transaction[]; report?: boolean }) {
-  const { uid, currency, write, data, pro } = useWorkspace();
+  const { uid, currency, write, data, can } = useWorkspace();
   const [preview, review] = useState<Transaction[]>([]);
   const [message, setMessage] = useState('');
   const records = rows.map((t) => ({
@@ -98,7 +99,14 @@ export function Files({ rows, report = false }: { rows: Transaction[]; report?: 
         >
           Excel
         </Button>
-        {report && pro && <Button onClick={() => window.print()}>Print / Save PDF</Button>}
+        {report &&
+          (can('printReports') ? (
+            <Button onClick={() => window.print()}>Print / Save PDF</Button>
+          ) : (
+            <Button asChild variant="outline">
+              <Link href="/dashboard/pricing">Print / PDF · Pro</Link>
+            </Button>
+          ))}
       </div>
       {!report && (
         <details>

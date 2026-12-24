@@ -215,6 +215,26 @@
   .panel {
     break-inside: avoid;
   }
+  .assistant-page {
+    display: block !important;
+  }
+  .advisor-report-panel {
+    border: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .advisor-report-sheet {
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+  .advisor-report-sheet,
+  .advisor-report-sheet * {
+    color: #111111 !important;
+    box-shadow: none !important;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -222,5 +242,49 @@
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+.assistant-chat {
+  background-color: hsl(var(--card));
+  box-shadow:
+    0 28px 64px -28px #043d3355,
+    0 8px 22px -14px #0a7a5f33;
+}
+.assistant-canvas {
+  background-image: radial-gradient(circle at 1px 1px, hsl(var(--border)) 1px, transparent 0);
+  background-size: 18px 18px;
+}
+.assistant-bubble {
+  animation: assistant-enter 0.24s ease-out both;
+}
+.assistant-dot {
+  width: 0.34rem;
+  height: 0.34rem;
+  border-radius: 9999px;
+  background: hsl(var(--primary));
+  animation: assistant-bounce 1s infinite ease-in-out;
+}
+.assistant-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.assistant-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes assistant-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes assistant-bounce {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
   }
 }

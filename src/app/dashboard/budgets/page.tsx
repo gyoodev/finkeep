@@ -5,10 +5,11 @@ import { useData } from "@/context/data-context";
 import { AddBudgetSheet } from "./components/add-budget-sheet";
 import { useMemo } from "react";
 import {useWorkspace} from '../workspace'
+import { PLAN_LIMITS } from '@/lib/plans';
 
 export default function BudgetsPage() {
   const { userData, isLoading } = useData();
-  const {f,month,pro}=useWorkspace()
+  const {f,month,plus}=useWorkspace()
   
   const budgetItems = useMemo(() => {
     if (!userData.budgets) return [];
@@ -29,7 +30,7 @@ export default function BudgetsPage() {
                 {month} · Active budgets show recorded expenses by category. Prior manual funding remains in History.
             </p>
         </div>
-        {pro||budgetItems.length<5?<AddBudgetSheet />:<a href="/dashboard/pricing">Upgrade for more budgets</a>}
+        {plus||budgetItems.length<PLAN_LIMITS.free.budgets?<AddBudgetSheet />:<a className="text-sm font-semibold text-primary hover:underline" href="/dashboard/pricing">Upgrade to Plus for unlimited budgets</a>}
       </div>
 
         {isLoading ? (

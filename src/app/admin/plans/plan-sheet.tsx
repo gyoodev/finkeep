@@ -29,6 +29,7 @@ const planFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   description: z.string().min(10, 'Description must be at least 10 characters.'),
   price: z.coerce.number().min(0, 'Price cannot be negative.'),
+  tier: z.enum(['free', 'plus', 'pro']),
   features: z
     .array(z.object({ value: z.string().min(1, 'Feature cannot be empty.') }))
     .min(1, 'At least one feature is required.'),
@@ -54,6 +55,7 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
       name: '',
       description: '',
       price: 0,
+      tier: 'free',
       features: [{ value: '' }],
       isPopular: false,
     },
@@ -66,10 +68,12 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
 
   useEffect(() => {
     if (isOpen && plan) {
+      const name = plan.name.trim().toLowerCase();
       form.reset({
         name: plan.name,
         description: plan.description,
         price: plan.price,
+        tier: plan.tier ?? (name === 'plus' || name === 'pro' ? name : 'free'),
         features: plan.features.map((f) => ({ value: f })),
         isPopular: plan.isPopular,
       });
@@ -137,8 +141,28 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
                     <FormItem>
                       <FormLabel>Plan Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g. Pro" {...field} />
+                        <Input placeholder="e.g. Plus" {...field} />
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="tier"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Plan tier</FormLabel>
+                      <FormControl>
+                        <select className="field" {...field}>
+                          <option value="free">Free</option>
+                          <option value="plus">Plus</option>
+                          <option value="pro">Pro</option>
+                        </select>
+                      </FormControl>
+                      <p className="hint">
+                        Match this card to a FinKeep tier. Checkout prices are configured separately in Stripe.
+                      </p>
                       <FormMessage />
                     </FormItem>
                   )}

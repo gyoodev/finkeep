@@ -172,7 +172,7 @@ const defaults = [
   'Budgets',
 ];
 export default function Dashboard() {
-  const { f, data, uid, money, month, hidden, hide, edit, pro } = useWorkspace();
+  const { f, data, uid, money, month, hidden, hide, edit, can } = useWorkspace();
   const [customize, toggle] = useState(false);
   const key = `layout-${uid}`;
   const [order, setOrder] = useState<string[]>(
@@ -257,7 +257,7 @@ export default function Dashboard() {
         <Button
           variant="outline"
           aria-label="Customize"
-          onClick={() => (pro ? toggle(!customize) : location.assign('/dashboard/pricing'))}
+          onClick={() => (can('customDashboard') ? toggle(!customize) : location.assign('/dashboard/pricing'))}
         >
           <SlidersHorizontal size={16} />
           <span className="hidden sm:inline ml-2">Customize</span>

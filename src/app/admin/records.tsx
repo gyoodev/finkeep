@@ -30,7 +30,7 @@ const descriptions: Record<Source, string> = {
   transactions: 'Review posted and scheduled entries in each account’s base currency.',
   budgets: 'Review category limits. Open a budget to inspect its recorded spending.',
   investments: 'Review holdings at purchase cost in each account’s base currency.',
-  subscriptions: 'Stripe subscription states. Changes are managed through Stripe.',
+  subscriptions: 'Stripe subscription states for Free, Plus and Pro. Changes are managed through Stripe.',
   payments: 'Paid invoices from Stripe. Totals are grouped by currency.',
   assets: 'Maintain the reference prices shown in portfolios and watchlists.',
   plans: 'Manage public pricing cards. Checkout prices are configured separately in Stripe.',
@@ -90,7 +90,13 @@ function describe(item: Entry, source: Source, currency: string) {
         d.quantity * d.purchasePrice,
       );
     case 'subscriptions':
-      return data(d.customer, d.uid, d.status, when(d.created), timestamp(d.created));
+      return data(
+        d.customer,
+        `${d.plan || (d.pro ? 'pro' : 'free')} · ${d.uid}`,
+        d.status,
+        when(d.created),
+        timestamp(d.created),
+      );
     case 'payments':
       return data(
         id,

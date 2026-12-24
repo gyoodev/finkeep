@@ -111,6 +111,7 @@ export type Plan = {
     price: number;
     features: string[];
     isPopular: boolean;
+    tier?: 'free' | 'plus' | 'pro';
 }
 
 export type LegalContent = {

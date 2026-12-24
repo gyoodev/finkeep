@@ -10,6 +10,13 @@ import { ToastAction } from '@/components/ui/toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Haptics, NotificationType } from '@capacitor/haptics';
 import { Capacitor } from '@capacitor/core';
+import {
+  planAtLeast,
+  planHas,
+  resolveSubscriptionPlan,
+  type PlanFeature,
+  type PlanTier,
+} from '@/lib/plans';
 
 type RecordData = Item | Transaction;
 function useStore() {
@@ -17,10 +24,13 @@ function useStore() {
   const { firestore, user } = useFirebase();
   const uid = user!.uid;
   const billing = process.env.NEXT_PUBLIC_BILLING === 'true';
-  const subscription = useLiveDoc<{ pro: boolean; status:string }>(
+  const subscription = useLiveDoc<{ plan?: PlanTier; tier?: string; pro: boolean; status: string }>(
     useMemoFirebase(() => (billing ? doc(firestore, 'subscriptions', uid) : null), [billing, firestore, uid]),
   );
-  const pro = !billing || !!subscription.data?.pro;
+  const plan: PlanTier = billing ? resolveSubscriptionPlan(subscription.data) : 'pro';
+  const pro = plan === 'pro';
+  const plus = planAtLeast(plan, 'plus');
+  const can = (feature: PlanFeature) => planHas(plan, feature);
   const [now, setNow] = useState(() => new Date());
   const [month, setMonth] = useState(() => day(now).slice(0, 7));
   const [hidden, hide] = useState(false);
@@ -104,6 +114,9 @@ function useStore() {
     write,
     offline,
     pro,
+    plus,
+    plan,
+    can,
     billing,
     subscription,
   };

@@ -275,6 +275,7 @@ export function Details({
     },
     plans: {
       Name: d.name,
+      Tier: d.tier || 'Derived from name',
       Description: d.description,
       Monthly: money(d.price, 'USD'),
       Features: Array.isArray(d.features) ? d.features.join(' · ') : '',
@@ -296,8 +297,8 @@ export function Details({
     subscriptions: {
       Customer: d.customer,
       Subscription: d.subscription,
+      Plan: d.plan || d.tier || (d.pro ? 'pro' : 'free'),
       Status: d.status,
-      Pro: d.pro ? 'Enabled' : 'Disabled',
       Created: when(d.created),
     },
     adminEvents: { Action: d.action, Target: d.target, Administrator: d.actor, When: when(d.createdAt) },

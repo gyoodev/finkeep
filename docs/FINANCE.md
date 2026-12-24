@@ -28,9 +28,15 @@ Deploy the updated `firestore.rules` before using `/admin`. Provision the first 
 
 ## Optional billing
 
-Billing defaults to off, with all tools available. Use Stripe test mode first. Configure `NEXT_PUBLIC_BILLING=true`, `SITE_URL` (HTTPS web origin), `STRIPE_SECRET_KEY`, `STRIPE_PRO_PRICE` (recurring price ID), and `STRIPE_WEBHOOK_SECRET`. Enable Stripe's customer portal. Configure `/api/billing` for `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, and `invoice.paid`. Keep Firestore marketing plans in sync with the Checkout price. Verify sign-in, purchase, renewal, cancellation and portal access in sandbox before launch.
+Billing defaults to off, with all tools available: while `NEXT_PUBLIC_BILLING` is not `true`, the workspace treats every account as Pro and the pricing page shows a no-charge plan preview. Use Stripe test mode first. Configure `NEXT_PUBLIC_BILLING=true`, `SITE_URL` (HTTPS web origin), `STRIPE_SECRET_KEY`, `STRIPE_PLUS_PRICE`, `STRIPE_PRO_PRICE` (recurring USD price IDs), and `STRIPE_WEBHOOK_SECRET`. Enable Stripe's customer portal; enable portal plan switching if subscribers should move between Plus and Pro. Configure `/api/billing` for `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, and `invoice.paid`. Keep Firestore `plans` documents named Free, Plus and Pro (or set their `tier`) in sync with the Checkout prices; without documents the built-in catalog is used. Verify sign-in, plan purchase, plan change, renewal, cancellation and portal access in sandbox before launch.
 
-Stripe webhooks write `subscriptions/{uid}` and `payments/{invoiceId}`. Clients have no write permission for these collections. The server counts monthly AI attempts in `usage`. The Free/Pro controls on client-side planning tools are interface limits; a client with direct Firestore access can bypass them. Add server-enforced quotas before relying on them for revenue. Validate store purchase policies before enabling billing in native apps.
+Plans and limits (list prices shown in the app; Stripe controls the actual charge):
+
+- **Free**: 3 accounts, 5 monthly budgets, 2 savings goals, 15 AI requests and 3 receipt scans per month, transaction tracking, calendar, bills and CSV/Excel exports.
+- **Plus** ($6.99/month): unlimited accounts, budgets and goals; 250 AI requests and 30 scans; cash-flow forecasts and Scenario Lab purchase testing; Goal Roadmap; Spending Deep Dive month-over-month category trends; custom dashboard layout.
+- **Pro** ($14.99/month): everything in Plus; 1,000 AI requests and 100 scans; Portfolio X-ray; Debt Payoff Optimizer (avalanche vs snowball); Monthly AI Advisor Report; printable PDF reports.
+
+Stripe webhooks write `subscriptions/{uid}` with `plan` and `tier` (`plus`, `pro`, or `free` when inactive), a derived `pro` flag for compatibility, and `payments/{invoiceId}`. Clients have no write permission for these collections. `/api/genkit` enforces monthly AI and scan limits by tier, requires Pro for the `advisorReport` flow, and passes the resolved tier to the assistant prompt. Client-side plan controls and account/budget/goal limits on planning tools are interface gates; a client with direct Firestore access can bypass them. Add server-enforced quotas before relying on them for revenue. Existing paid subscribers are sent to the Stripe portal to change plans instead of opening a second subscription. Validate store purchase policies before enabling billing in native apps.
 
 ## Mobile
 

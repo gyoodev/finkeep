@@ -117,7 +117,7 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
   return (
     <div className="workspace flex min-h-screen w-full flex-col">
       <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b bg-card px-2 sm:px-5">
-        <AssistantWidget />
+        {path !== '/dashboard/assistant' && <AssistantWidget />}
         <Sheet open={menu} onOpenChange={openMenu}>
           <SheetContent side="left" className="flex flex-col p-0">
             <SheetHeader className="flex h-14 items-center border-b px-4 lg:h-16 lg:px-6">

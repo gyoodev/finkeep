@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import { getAuth } from 'firebase-admin/auth';
 import { initializeFirebase } from '@/app/firebase-admin';
 import { preflight, withApiCors } from '@/lib/cors';
+import { ACTIVE_SUBSCRIPTION_STATUSES, planName, type PlanTier } from '@/lib/plans';
 
 export async function OPTIONS(request: Request) {
   return preflight(request);
@@ -9,13 +10,30 @@ export async function OPTIONS(request: Request) {
 export async function POST(request: Request) {
   return withApiCors(request, await billing(request));
 }
+
+function priceFor(plan: PlanTier) {
+  return plan === 'plus' ? process.env.STRIPE_PLUS_PRICE : process.env.STRIPE_PRO_PRICE;
+}
+
+function paidPlanForPrice(priceIds: string[]): PlanTier | null {
+  if (process.env.STRIPE_PLUS_PRICE && priceIds.includes(process.env.STRIPE_PLUS_PRICE)) return 'plus';
+  if (process.env.STRIPE_PRO_PRICE && priceIds.includes(process.env.STRIPE_PRO_PRICE)) return 'pro';
+  return null;
+}
+
 async function billing(request: Request) {
-  const { STRIPE_SECRET_KEY, STRIPE_PRO_PRICE, STRIPE_WEBHOOK_SECRET, SITE_URL } = process.env;
+  const {
+    STRIPE_SECRET_KEY,
+    STRIPE_PLUS_PRICE,
+    STRIPE_PRO_PRICE,
+    STRIPE_WEBHOOK_SECRET,
+    SITE_URL,
+  } = process.env;
   if (
     !STRIPE_SECRET_KEY ||
-    !STRIPE_PRO_PRICE ||
     !STRIPE_WEBHOOK_SECRET ||
     !SITE_URL ||
+    (!STRIPE_PLUS_PRICE && !STRIPE_PRO_PRICE) ||
     process.env.NEXT_PUBLIC_BILLING !== 'true'
   )
     return Response.json({ error: 'Billing is not configured.' }, { status: 503 });
@@ -36,7 +54,13 @@ async function billing(request: Request) {
     ) {
       const sub = await stripe.subscriptions.retrieve(event.data.object.id);
       const uid = sub.metadata.uid;
-      if (uid && sub.items.data.some((i) => i.price.id === STRIPE_PRO_PRICE)) {
+      const tier = paidPlanForPrice(sub.items.data.map((item) => item.price.id));
+      const deleted = event.type === 'customer.subscription.deleted';
+      const active = !deleted && ACTIVE_SUBSCRIPTION_STATUSES.includes(sub.status);
+      // Ignore active subscriptions whose price is not mapped to a plan; always
+      // downgrade canceled, unpaid or deleted subscriptions.
+      if (uid && (tier || !active)) {
+        const plan = active && tier ? tier : 'free';
         const ref = db.collection('subscriptions').doc(uid);
         await db.runTransaction(async (tx) => {
           const previous = (await tx.get(ref)).data();
@@ -46,8 +70,10 @@ async function billing(request: Request) {
             created: sub.created,
             customer: sub.customer,
             subscription: sub.id,
-            status: sub.status,
-            pro: ['active', 'trialing'].includes(sub.status),
+            status: deleted ? 'canceled' : sub.status,
+            plan,
+            tier: plan,
+            pro: plan !== 'free',
           });
         });
       }
@@ -81,16 +107,27 @@ async function billing(request: Request) {
     });
     return Response.json({ url: portal.url });
   }
+  let requested: unknown;
+  try {
+    requested = (await request.json())?.plan;
+  } catch {
+    requested = undefined;
+  }
+  const plan: PlanTier = requested === 'plus' || requested === 'pro' ? requested : 'pro';
+  const price = priceFor(plan);
+  if (!price)
+    return Response.json({ error: `${planName(plan)} checkout is not configured.` }, { status: 503 });
   const session = await stripe.checkout.sessions.create(
     {
       mode: 'subscription',
-      line_items: [{ price: STRIPE_PRO_PRICE, quantity: 1 }],
-      subscription_data: { metadata: { uid } },
+      line_items: [{ price, quantity: 1 }],
+      subscription_data: { metadata: { uid, plan } },
+      metadata: { uid, plan },
       customer_email: identity.email,
       success_url: url,
       cancel_url: url,
     },
-    { idempotencyKey: `${uid}-${Math.floor(Date.now() / 1800000)}` },
+    { idempotencyKey: `${uid}-${plan}-${Math.floor(Date.now() / 1800000)}` },
   );
   return Response.json({ url: session.url });
 }

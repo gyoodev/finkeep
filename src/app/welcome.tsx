@@ -254,7 +254,7 @@ function Toolkit() {
 const faq = [
   [
     'Can I start for free?',
-    'Yes. Create a free account to track transactions and budgets. You can review Pro features from your dashboard.',
+    'Yes. Create a free account to track transactions, budgets and savings goals. You can compare Plus and Pro planning and wealth tools from your dashboard.',
   ],
   ['Do I need to connect a bank?', 'No. Add transactions yourself or import records from a file.'],
   [

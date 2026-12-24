@@ -134,7 +134,7 @@ export function Reports() {
 }
 
 export function Worth() {
-  const { f, data, money, write, hidden, currency, pro } = useWorkspace();
+  const { f, data, money, write, hidden, currency, can } = useWorkspace();
   const { prices } = useAssetPrices();
   const points = f.of('snapshots').sort((a, b) => a.date.localeCompare(b.date));
   const [purchase, setPurchase] = useState(0);
@@ -191,9 +191,9 @@ export function Worth() {
             <p className="hint">Save snapshots to compare net worth over time.</p>
           )}
         </div>
-        {pro ? (
+        {can('forecasts') ? (
           <div className="panel">
-            <h2>Cash forecast</h2>
+            <h2>Scenario Lab &amp; cash forecast</h2>
             <label className="entry">
               Test a purchase
               <input
@@ -221,7 +221,7 @@ export function Worth() {
           </div>
         ) : (
           <Link href="/dashboard/pricing" className="panel">
-            Unlock forecasts with Pro →
+            Unlock forecasts and Scenario Lab with Plus →
           </Link>
         )}
         <div className="panel">
@@ -236,7 +236,7 @@ export function Worth() {
           </p>
         </div>
       </div>
-      {pro && (
+      {can('portfolioXray') ? (
         <section className="panel">
           <h2>Portfolio allocation at cost</h2>
           {['stock', 'crypto', 'metal'].map((type) => {
@@ -258,6 +258,10 @@ export function Worth() {
           })}
           <p className="hint">Reference values use stored quotes and may be stale.</p>
         </section>
+      ) : (
+        <Link href="/dashboard/pricing" className="panel">
+          Unlock Portfolio X-ray with Pro →
+        </Link>
       )}
     </>
   );

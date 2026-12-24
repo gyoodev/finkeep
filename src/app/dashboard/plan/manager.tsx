@@ -9,6 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import { currencies } from '@/lib/currencies';
 import { Pencil, Trash2 } from 'lucide-react';
 import { categoryIcons } from '@/lib/data';
+import { PLAN_LIMITS } from '@/lib/plans';
 
 const notes: Record<Kind, string> = {
   accounts:
@@ -26,7 +27,7 @@ const notes: Record<Kind, string> = {
   snapshots: '',
 };
 export function Manager({ kind }: { kind: Kind }) {
-  const { f, data, currency, money, write, edit, pro } = useWorkspace();
+  const { f, data, currency, money, write, edit, plus } = useWorkspace();
   const { assets, prices } = useAssetPrices();
   const [selected, select] = useState<Partial<Item>>({});
   const [unit, setUnit] = useState(currency);
@@ -234,9 +235,9 @@ export function Manager({ kind }: { kind: Kind }) {
           key={revision}
           onSubmit={(e) => {
             e.preventDefault();
-            if (!pro && !selected.id && ((account && list.length >= 3) || (goal && list.length >= 2)))
+            if (!plus && !selected.id && ((account && list.length >= PLAN_LIMITS.free.accounts) || (goal && list.length >= PLAN_LIMITS.free.goals)))
               return alert(
-                'Free includes 3 accounts and 2 goals. See Upgrade to Pro for unlimited tracking.',
+                `Free includes ${PLAN_LIMITS.free.accounts} accounts and ${PLAN_LIMITS.free.goals} goals. See Upgrade to Plus for unlimited tracking.`,
               );
             const fields = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
             const item: Item = {

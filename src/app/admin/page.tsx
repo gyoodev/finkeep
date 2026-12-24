@@ -12,7 +12,7 @@ import { base, useRecords, when } from './admin-data';
 const cards = [
   { label: 'Registered users', href: 'users', icon: Users },
   { label: 'Recent activity', href: 'sessions', icon: Activity },
-  { label: 'Active Pro plans', href: 'subscriptions', icon: Layers },
+  { label: 'Active paid plans', href: 'subscriptions', icon: Layers },
   { label: 'Inbox messages', href: 'messages', icon: Mail },
 ];
 function Recent({ events = false }: { events?: boolean }) {
@@ -179,7 +179,7 @@ export default function AdminPage() {
               <Link className="line text-sm rounded-xl hover:bg-muted py-2" href={i.href} key={i.href}>
                 <i.icon className="w-4 h-4 text-primary" />
                 <span className="flex-1">{i.label}</span>
-                {i.href === '/admin/subscriptions' ? 'Active Pro' : null}
+                {i.href === '/admin/subscriptions' ? 'Active plans' : null}
                 <b>{count(i.href.split('/').pop()!)}</b>
                 <ArrowUpRight size={14} />
               </Link>

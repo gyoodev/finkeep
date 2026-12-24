@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { useWorkspace } from '../workspace';
 import { Button } from '@/components/ui/button';
 import { authenticatedFetch } from '@/lib/api';
@@ -9,6 +10,7 @@ export function Capture() {
   const { currency, f, edit, money } = useWorkspace();
   const [text, set] = useState(''),
     [status, info] = useState(''),
+    [upgrade, setUpgrade] = useState(false),
     [busy, wait] = useState(false);
   function speak() {
     const Speech = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -38,6 +40,7 @@ export function Capture() {
           if (file.size > 2800000) return info('Choose an image under 2.8 MB.');
           wait(true);
           info('');
+          setUpgrade(false);
           try {
             const image = file.size
               ? await new Promise<string>((ok, fail) => {
@@ -55,13 +58,29 @@ export function Capture() {
                 input: { text, image, today: f.today, currency },
               }),
             });
-            if (!res.ok) throw Error();
+            if (!res.ok) {
+              let message = `AI request failed (${res.status}). Check your connection or enter the transaction manually.`;
+              try {
+                const payload = await res.json();
+                if (typeof payload?.error === 'string' && payload.error.trim()) message = payload.error;
+              } catch {
+                /* Keep the HTTP status fallback. */
+              }
+              info(message);
+              setUpgrade(res.status === 403 || res.status === 429);
+              return;
+            }
             const { amount, type, description, date, category } = await res.json();
             if (!(amount > 0) || !isValid(parseISO(date)))
               return info(`Could not read the date or ${currency} amount. Try manual entry.`);
             edit({ amount, type, description, date, category });
-          } catch {
-            info('AI unavailable. Check your connection and server configuration or enter manually.');
+          } catch (cause) {
+            const detail = cause instanceof Error ? cause.message : '';
+            info(
+              detail && detail !== 'Failed to fetch'
+                ? detail
+                : 'AI unavailable. Check your connection and server configuration or enter manually.',
+            );
           } finally {
             wait(false);
           }
@@ -84,7 +103,14 @@ export function Capture() {
             Manual entry
           </Button>
         </div>
-        <p role="status">{status}</p>
+        <p role="status">
+          {status}{' '}
+          {upgrade && (
+            <Link href="/dashboard/pricing" className="font-semibold text-primary hover:underline">
+              View plans →
+            </Link>
+          )}
+        </p>
       </form>
       <p className="hint">
         Last seven days · {money(f.weekly.income)} received · {money(f.weekly.expenses)} spent ·{' '}

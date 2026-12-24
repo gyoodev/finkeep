@@ -1,104 +1,541 @@
 'use client';
-import {useContext,useState} from 'react';
-import Link from 'next/link';
-import {ArrowRight,Check,ChevronDown,ChartNoAxesCombined,Wallet,ScanLine,ShieldCheck,Sparkles,Loader2,Layers,ArrowUpRight} from 'lucide-react';
-import {collection,orderBy,query} from 'firebase/firestore';
-import {FirebaseContext,useMemoFirebase,useLiveCollection} from '@/firebase';
-import {authenticatedFetch} from '@/lib/api';
-import {Button} from '@/components/ui/button';
-import type {Plan} from '@/lib/types';
 
-const limits=[
- ['Accounts','3','Unlimited'],['Monthly budgets','5','Unlimited'],['Savings goals','2','Unlimited'],
- ['AI requests per month','15','500','Service dependent'],['Receipt scans per month','3','100','Service dependent'],
- ['CSV and Excel exports','Included','Included'],['Cash forecasts','—','Included'],
- ['Portfolio allocation','—','Included'],['Dashboard customization','—','Included'],['Printable reports','—','Included']
+import { useContext, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChartNoAxesCombined,
+  Check,
+  ChevronDown,
+  Crown,
+  Layers,
+  Loader2,
+  ScanLine,
+  ShieldCheck,
+  Sparkles,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+import { collection, orderBy, query } from 'firebase/firestore';
+import { FirebaseContext, useMemoFirebase, useLiveCollection } from '@/firebase';
+import { authenticatedFetch } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import type { Plan } from '@/lib/types';
+import {
+  PLAN_CATALOG,
+  PLAN_COMPARISON,
+  PLAN_ORDER,
+  planAtLeast,
+  planName,
+  type PlanTier,
+} from '@/lib/plans';
+import { cn } from '@/lib/utils';
+
+const icons: Record<PlanTier, LucideIcon> = {
+  free: Wallet,
+  plus: Sparkles,
+  pro: Crown,
+};
+
+const tools = [
+  {
+    icon: Wallet,
+    name: 'Everyday finances',
+    text: 'Track income and expenses across your accounts. Set category budgets and savings goals.',
+    href: '/dashboard/budgets',
+    action: 'Open budgets',
+  },
+  {
+    icon: ChartNoAxesCombined,
+    name: 'Planning & forecasts',
+    text: 'Test a purchase against your 30, 60 and 90-day forecasts, map goals and compare debt strategies.',
+    href: '/dashboard/assistant',
+    action: 'Open FinKeep AI',
+  },
+  {
+    icon: ScanLine,
+    name: 'Receipt capture',
+    text: 'Turn a receipt into an expense with AI. Review the amount and category before saving.',
+    href: '/dashboard/plan?view=scan',
+    action: 'Scan a receipt',
+  },
 ];
-const tools=[
- {icon:Wallet,name:'Everyday finances',text:'Track income and expenses across your accounts. Set category budgets and savings goals.',href:'/dashboard/budgets',action:'Open budgets'},
- {icon:ChartNoAxesCombined,name:'Cash flow planning',text:'Test a purchase against your 30, 60 and 90-day forecasts and review your portfolio allocation.',href:'/dashboard/plan?view=worth',action:'Explore forecasts'},
- {icon:ScanLine,name:'Receipt capture',text:'Turn a receipt into an expense with AI. Review the amount and category before saving.',href:'/dashboard/plan?view=scan',action:'Scan a receipt'},
-];
-type Props={account?:'included'|'loading'|'error'|'pro'|'free';status?:string;offline?:boolean};
-export function Plans({account,status,offline}:Props){
- const billing=process.env.NEXT_PUBLIC_BILLING==='true';
- const context=useContext(FirebaseContext)
- const db=context?.firestore
- const plansQuery=useMemoFirebase(()=>db&&billing?query(collection(db,'plans'),orderBy('price')):null,[db,billing])
- const {data:plans}=useLiveCollection<Plan>(plansQuery)
- const [busy,wait]=useState(false)
- const [error,setError]=useState('')
- const [differences,filter]=useState(false)
- const manage=account==='pro'||!!status&&status!=='canceled'
- const signedIn=!!account||!!context?.user
- const destination=signedIn?'/dashboard/pricing':'/signup'
- const label=account==='loading'?'Checking your plan…':account==='error'?'Plan unavailable':account==='pro'?'Current plan · Pro':account==='free'?'Current plan · Free':'Free to start'
- async function checkout(){
-   wait(true);setError('')
-   try{
-     const res=await authenticatedFetch('/api/billing',{method:'POST'})
-     if(!res.ok)throw Error()
-     const {url}=await res.json()
-     if(typeof url!=='string'||new URL(url).protocol!=='https:')throw Error()
-     location.assign(url)
-   }catch{
-     setError('We couldn’t open Stripe. Check your connection and try again, or contact support.')
-     wait(false)
-   }
- }
- return <div className="max-w-5xl mx-auto space-y-6">
-  <div className="line flex-wrap"><h1 className="!text-3xl">{account?'My plan & billing':'Plans & pricing'}</h1>
-   <Link href="/#contact" className="text-sm text-primary font-medium inline-flex items-center gap-1">Contact support <ArrowUpRight size={15}/></Link>
-  </div>
-  <section className="money-surface text-white p-6 sm:p-9 flex flex-wrap gap-6 justify-between items-center">
-   <div className="max-w-xl">
-    <div className="inline-flex items-center gap-2 rounded-full bg-white/10 text-emerald-100 px-3 py-1 text-xs font-semibold"><ShieldCheck size={16}/>{billing?label:'Full access included'}</div>
-    <h2 className="!text-3xl sm:!text-4xl mt-5 mb-3">{billing?(account==='pro'?'Your Pro subscription':'Find your plan'):'All tools, free to use.'}</h2>
-    <p className="text-sm text-emerald-50 leading-relaxed">{billing?(manage?`Subscription status: ${status || 'active'}. Review invoices and payment details in Stripe.`:'Start with everyday budgeting or choose Pro for higher limits, forecasts and printable reports.'):'No subscription or payment details required. Accounts, budgets and savings goals are unlimited while billing is off.'}</p>
-   </div>
-   {!billing?<div className="sm:text-right"><div className="mb-4"><strong className="text-5xl tracking-tight">$0</strong> / month</div>
-    <Button asChild className="rounded-full bg-lime-200 text-emerald-950 hover:bg-lime-100"><Link href={signedIn?'/dashboard':'/signup'}>{signedIn?'Open dashboard':'Create free account'} <ArrowRight/></Link></Button></div>
-    :account&&manage?<Button onClick={checkout} disabled={busy||offline||account==='loading'||account==='error'} className="rounded-full bg-lime-200 text-emerald-950 hover:bg-lime-100">{busy?<Loader2 className="animate-spin"/>:<ArrowUpRight/>}Manage subscription</Button>:<Layers size={62} className="hidden lg:block text-lime-200 mr-6" strokeWidth={1.3}/>}
-  </section>
-  {error&&<p role="alert" className="panel text-destructive">{error}</p>}
-  {billing&&account==='error'&&<p role="alert">Your subscription couldn’t be verified. Reload before making billing changes.</p>}
-  {!billing?<div className="metrics grid gap-4 lg:grid-cols-3">
-   {tools.map(({icon:Icon,name,text,href,action})=><section className="panel flex flex-col" key={name}>
-    <div className="metric-icon"><Icon/></div><h2>{name}</h2><p className="hint flex-1">{text}</p>
-    {signedIn&&<Link className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline" href={href}>{action}<ArrowRight size={16}/></Link>}
-   </section>)}
-  </div>:<>
-   <div className="metrics grid gap-5 lg:grid-cols-2">
-   {['Free','Pro'].map((name,i)=>{
-     const tier=plans?.find(p=>p.name.trim().toLowerCase()===name.toLowerCase())
-     const Icon=i?Sparkles:Wallet;
-     const current=account===name.toLowerCase()
-     return <section key={name} className={`panel flex flex-col !p-6 ${i?'border-primary ring-2 ring-primary/10':''}`}>
-       <div className="line"><div className="flex gap-3 items-center"><span className="metric-icon"><Icon/></span><h2 className="!text-2xl">{name}</h2></div>
-        {(current||tier?.isPopular)&&<span className="rounded-full px-3 py-1 text-xs bg-accent text-accent-foreground font-semibold">{current?'Current plan':'Featured'}</span>}</div>
-       <p className="hint">{tier?.description||(i?'For long-term planning and detailed reports.':'For tracking spending and building a budget.')}</p>
-       <div>{!i||tier&&tier.price>0?<><strong className="text-4xl">${i?tier?.price:0}</strong><span className="hint"> USD / month</span></>:<strong className="text-xl">Price shown at checkout</strong>}</div>
-       <ul className="space-y-3 flex-1">{(tier?.features?.length?tier.features:i?['Unlimited accounts, budgets and goals','500 AI requests and 100 scans per month','Cash forecasts and portfolio allocation','Custom dashboard and printable reports']:['3 accounts, 5 budgets and 2 goals','15 AI requests and 3 scans per month','Transaction tracking','CSV and Excel exports']).map((feature,j)=><li className="flex gap-2 text-sm" key={j}><Check size={17} className="text-primary shrink-0"/>{feature}</li>)}</ul>
-       {!account?<Button asChild variant={i?'default':'outline'}><Link href={destination}>{signedIn?'View my plan':i?'Sign up to review Pro':'Start free'}<ArrowRight/></Link></Button>:
-       !i?<Button asChild variant="outline"><Link href="/dashboard">Open dashboard</Link></Button>:
-       !manage?<Button disabled={busy||offline||account!=='free'} onClick={checkout}>{busy?<Loader2 className="animate-spin"/>:<ArrowUpRight/>}Review Pro at checkout</Button>:<Button asChild><Link href="/dashboard/plan?view=worth">View net worth</Link></Button>}
-     </section>
-   })}
-   </div>
-   <p className="hint">Confirm the final price, currency and renewal terms in Stripe before subscribing. AI requests and scan attempts count toward monthly limits.</p>
-   {plans?.filter(p=>!['free','pro'].includes(p.name.trim().toLowerCase())).map(p=><details key={p.id} className="panel"><summary className="cursor-pointer font-semibold">{p.name} · ${p.price} USD / month · not available online</summary><p>{p.description}</p><ul>{p.features.map((f,i)=><li key={i}>{f}</li>)}</ul></details>)}
-  </>}
-  <section className="panel">
-    <div className="line flex-wrap"><h2>{billing?'Compare plans':'Included features'}</h2>
-    {billing&&<label className="flex gap-2 text-sm"><input type="checkbox" className="accent-primary" checked={differences} onChange={e=>filter(e.target.checked)}/>Only differences</label>}</div>
-    <table className="w-full text-sm text-left"><thead><tr className="text-muted-foreground"><th scope="col" className="pb-3">Feature</th>{billing&&<th scope="col" className="text-right pb-3">Free</th>}<th scope="col" className="text-right pb-3">{billing?'Pro':'Your access'}</th></tr></thead>
-    <tbody>{limits.filter(([,a,b])=>!differences||a!==b).map(([feature,free,pro,included])=><tr key={feature} className="border-t hover:bg-muted/50"><th scope="row" className="py-3 pr-2 font-medium">{feature}</th>{billing&&<td className="text-right text-muted-foreground">{free}</td>}<td className="text-right pl-3 font-semibold text-primary">{billing?pro:included??pro}</td></tr>)}</tbody></table>
-  </section>
-  <section className="panel">
-   <h2>Billing questions</h2>
-   {[[billing?'Where can I change my subscription?':'Will I be charged automatically?',billing?'Open My plan & billing from the dashboard, then choose Manage subscription to review available changes in Stripe.':'No. Billing is disabled. A paid subscription requires a separate checkout.'],
-     ['How do receipt scans work?','Upload a receipt to create a draft transaction. AI tools require a configured service and an internet connection. Review every draft before saving.']].map(([q,a])=><details key={q} className="group border-t pt-4"><summary className="line text-sm font-semibold cursor-pointer">{q}<ChevronDown size={16} className="group-open:rotate-180 transition-transform"/></summary><p className="mt-2 hint">{a}</p></details>)}
-   <Link href="/faq" className="block text-primary text-sm font-semibold">More questions →</Link>
-  </section>
- </div>
+
+type AccountState = 'included' | 'loading' | 'error' | PlanTier;
+type Props = { account?: AccountState; status?: string; offline?: boolean };
+type Busy = PlanTier | 'portal' | null;
+
+function docMatches(doc: Plan, tier: PlanTier) {
+  return doc.tier === tier || doc.name.trim().toLowerCase() === tier;
+}
+
+function priceLabel(value: number) {
+  if (value === 0) return '0';
+  return Number.isInteger(value) ? String(value) : value.toFixed(2);
+}
+
+export function Plans({ account, status, offline }: Props) {
+  const billing = process.env.NEXT_PUBLIC_BILLING === 'true';
+  const context = useContext(FirebaseContext);
+  const db = context?.firestore;
+  const plansQuery = useMemoFirebase(
+    () => (db && billing ? query(collection(db, 'plans'), orderBy('price')) : null),
+    [db, billing],
+  );
+  const { data: plans } = useLiveCollection<Plan>(plansQuery);
+  const [busy, setBusy] = useState<Busy>(null);
+  const [error, setError] = useState('');
+  const [differences, filter] = useState(false);
+
+  const activePlan: PlanTier | null =
+    account === 'free' || account === 'plus' || account === 'pro' ? account : null;
+  const manage =
+    billing &&
+    ((!!status && !['canceled', 'incomplete_expired'].includes(status)) ||
+      activePlan === 'plus' ||
+      activePlan === 'pro');
+  const signedIn = !!account || !!context?.user;
+  const destination = signedIn ? '/dashboard/pricing' : '/signup';
+  const dashboardHref = signedIn ? '/dashboard' : '/signup';
+
+  const label = !billing
+    ? 'Full access included'
+    : account === 'loading'
+      ? 'Checking your plan…'
+      : account === 'error'
+        ? 'Plan unavailable'
+        : activePlan
+          ? `Current plan · ${planName(activePlan)}`
+          : 'Choose a plan';
+
+  const heading = !billing
+    ? 'All tools, free to use.'
+    : account === 'loading'
+      ? 'Checking your plan…'
+      : account === 'error'
+        ? 'Plan unavailable'
+        : activePlan === 'plus' || activePlan === 'pro'
+          ? `Your ${planName(activePlan)} subscription`
+          : activePlan === 'free'
+            ? 'You’re on Free'
+            : 'Find your plan';
+
+  const description = !billing
+    ? 'Billing is currently disabled, so every Plus and Pro feature is included for all accounts. The plans below show list pricing for when billing is enabled.'
+    : manage
+      ? `Subscription status: ${status || 'active'}. Review invoices, payment details and plan changes in Stripe.`
+      : account === 'error'
+        ? 'Your subscription couldn’t be verified. Reload before making billing changes.'
+        : 'Start with everyday budgeting, step up to Plus for planning tools, or choose Pro for the complete wealth toolkit.';
+
+  async function checkout(requested: PlanTier) {
+    if (busy) return;
+    setBusy(manage ? 'portal' : requested);
+    setError('');
+    try {
+      const res = await authenticatedFetch('/api/billing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: requested }),
+      });
+      let message = '';
+      let url: unknown;
+      try {
+        const data = await res.json();
+        url = data?.url;
+        if (typeof data?.error === 'string') message = data.error;
+      } catch {
+        /* Fall back to the HTTP status message. */
+      }
+      if (!res.ok) throw new Error(message || 'We couldn’t open Stripe.');
+      if (typeof url !== 'string' || new URL(url).protocol !== 'https:')
+        throw new Error('We couldn’t open Stripe.');
+      location.assign(url);
+    } catch (cause) {
+      setError(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : 'We couldn’t open Stripe. Check your connection and try again, or contact support.',
+      );
+      setBusy(null);
+    }
+  }
+
+  const visibleRows = PLAN_COMPARISON.filter(
+    (row) => !differences || row.free !== row.plus || row.plus !== row.pro,
+  );
+  const unavailable = account === 'loading' || account === 'error';
+  const extraPlans = (plans || []).filter((plan) => !PLAN_ORDER.some((tier) => docMatches(plan, tier)));
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6">
+      <div className="line flex-wrap">
+        <h1 className="!text-3xl">{account ? 'My plan & billing' : 'Plans & pricing'}</h1>
+        <Link href="/#contact" className="text-sm text-primary font-medium inline-flex items-center gap-1">
+          Contact support <ArrowUpRight size={15} />
+        </Link>
+      </div>
+
+      <section className="money-surface text-white p-6 sm:p-9 flex flex-wrap gap-6 justify-between items-center">
+        <div className="max-w-2xl">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/10 text-emerald-100 px-3 py-1 text-xs font-semibold">
+            <ShieldCheck size={16} />
+            {label}
+          </div>
+          <h2 className="!text-3xl sm:!text-4xl mt-5 mb-3">{heading}</h2>
+          <p className="text-sm text-emerald-50 leading-relaxed">{description}</p>
+        </div>
+        {!billing ? (
+          <div className="sm:text-right">
+            <div className="mb-4">
+              <strong className="text-5xl tracking-tight">$0</strong> / month
+            </div>
+            <Button asChild className="rounded-full bg-lime-200 text-emerald-950 hover:bg-lime-100">
+              <Link href={dashboardHref}>
+                {signedIn ? 'Open dashboard' : 'Create free account'} <ArrowRight />
+              </Link>
+            </Button>
+          </div>
+        ) : manage ? (
+          <Button
+            onClick={() => void checkout('pro')}
+            disabled={busy !== null || offline || unavailable}
+            className="rounded-full bg-lime-200 text-emerald-950 hover:bg-lime-100"
+          >
+            {busy === 'portal' ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
+            Manage subscription
+          </Button>
+        ) : !signedIn ? (
+          <Layers size={62} className="hidden lg:block text-lime-200 mr-6" strokeWidth={1.3} />
+        ) : null}
+      </section>
+
+      {error && (
+        <p role="alert" className="panel text-destructive">
+          {error}
+        </p>
+      )}
+      {billing && account === 'error' && (
+        <p role="alert" className="panel text-destructive">
+          Your subscription couldn’t be verified. Reload before making billing changes.
+        </p>
+      )}
+
+      {!billing && (
+        <div className="metrics grid gap-4 lg:grid-cols-3">
+          {tools.map(({ icon: Icon, name, text, href, action }) => (
+            <section className="panel flex flex-col" key={name}>
+              <div className="metric-icon">
+                <Icon />
+              </div>
+              <h2>{name}</h2>
+              <p className="hint flex-1">{text}</p>
+              {signedIn && (
+                <Link
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
+                  href={href}
+                >
+                  {action}
+                  <ArrowRight size={16} />
+                </Link>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+
+      <div className="metrics grid gap-5 lg:grid-cols-3">
+        {PLAN_ORDER.map((tier) => {
+          const catalog = PLAN_CATALOG[tier];
+          const doc = (plans || []).find((plan) => docMatches(plan, tier)) || null;
+          const Icon = icons[tier];
+          const current = billing && activePlan === tier;
+          const price =
+            tier === 'free'
+              ? 0
+              : typeof doc?.price === 'number' && doc.price > 0
+                ? doc.price
+                : catalog.price;
+          const features = doc?.features?.length ? doc.features : catalog.features;
+          const descriptionText = doc?.description?.trim() || catalog.description;
+          const badge = current
+            ? 'Current plan'
+            : !billing && tier !== 'free'
+              ? 'Included now'
+              : (doc?.isPopular ?? catalog.isPopular)
+                ? 'Most popular'
+                : null;
+          const full = tier === 'pro';
+          const highlighted = !full && (doc?.isPopular ?? catalog.isPopular);
+          const busyHere = busy === tier || (manage && busy === 'portal');
+          const disabled = busy !== null || offline || unavailable;
+
+          return (
+            <section
+              key={tier}
+              className={cn(
+                'panel flex flex-col !p-6',
+                highlighted && 'border-primary ring-2 ring-primary/10',
+                full && !current && 'border-primary/35',
+                current && 'border-primary ring-2 ring-primary/20',
+              )}
+            >
+              <div className="line">
+                <div className="flex gap-3 items-center">
+                  <span className="metric-icon">
+                    <Icon />
+                  </span>
+                  <h2 className="!text-2xl">{planName(tier)}</h2>
+                </div>
+                {badge && (
+                  <span
+                    className={cn(
+                      'rounded-full px-3 py-1 text-xs font-semibold',
+                      current || (!billing && tier !== 'free')
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-accent text-accent-foreground',
+                    )}
+                  >
+                    {badge}
+                  </span>
+                )}
+              </div>
+              <p className="hint">{descriptionText}</p>
+              <div>
+                <strong className="text-4xl">${priceLabel(price)}</strong>
+                <span className="hint">
+                  {' '}
+                  {tier === 'free' ? 'forever' : billing ? 'USD / month' : 'USD / month list price'}
+                </span>
+              </div>
+              <ul className="space-y-3 flex-1">
+                {features.map((feature, index) => (
+                  <li className="flex gap-2 text-sm" key={index}>
+                    <Check size={17} className="text-primary shrink-0" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+
+              {!billing ? (
+                <Button asChild variant={tier === 'free' ? 'default' : 'outline'}>
+                  <Link href={dashboardHref}>
+                    {signedIn ? 'Open dashboard' : 'Create free account'}
+                    <ArrowRight />
+                  </Link>
+                </Button>
+              ) : unavailable ? (
+                <Button variant="outline" disabled>
+                  {account === 'loading' ? (
+                    <>
+                      <Loader2 className="animate-spin" /> Checking plan…
+                    </>
+                  ) : (
+                    'Plan unavailable'
+                  )}
+                </Button>
+              ) : !account ? (
+                <Button
+                  asChild
+                  variant={tier === 'free' || tier === 'pro' ? 'outline' : 'default'}
+                >
+                  <Link href={destination}>
+                    {tier === 'free' ? 'Start free' : `Choose ${planName(tier)}`}
+                    <ArrowRight />
+                  </Link>
+                </Button>
+              ) : !activePlan ? null : tier === 'free' ? (
+                activePlan === 'free' ? (
+                  <Button asChild variant="outline">
+                    <Link href="/dashboard">Open dashboard</Link>
+                  </Button>
+                ) : manage ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => void checkout('pro')}
+                    disabled={disabled}
+                  >
+                    {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
+                    Switch plans in Stripe
+                  </Button>
+                ) : (
+                  <Button asChild variant="outline">
+                    <Link href="/dashboard">Open dashboard</Link>
+                  </Button>
+                )
+              ) : activePlan === tier ? (
+                manage ? (
+                  <Button onClick={() => void checkout(tier)} disabled={disabled}>
+                    {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
+                    Manage in Stripe
+                  </Button>
+                ) : (
+                  <Button asChild variant="outline">
+                    <Link href="/dashboard">Open dashboard</Link>
+                  </Button>
+                )
+              ) : planAtLeast(activePlan, tier) ? (
+                manage ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => void checkout(tier)}
+                    disabled={disabled}
+                  >
+                    {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
+                    Switch plans in Stripe
+                  </Button>
+                ) : (
+                  <Button asChild variant="outline">
+                    <Link href="/dashboard">Included in {planName(activePlan)}</Link>
+                  </Button>
+                )
+              ) : manage ? (
+                <Button
+                  variant={tier === 'pro' ? 'default' : 'outline'}
+                  onClick={() => void checkout(tier)}
+                  disabled={disabled}
+                >
+                  {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
+                  Switch plans in Stripe
+                </Button>
+              ) : (
+                <Button
+                  variant={tier === 'plus' ? 'default' : 'outline'}
+                  onClick={() => void checkout(tier)}
+                  disabled={disabled}
+                >
+                  {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
+                  {tier === 'plus' ? 'Upgrade to Plus' : 'Upgrade to Pro'}
+                </Button>
+              )}
+            </section>
+          );
+        })}
+      </div>
+
+      <p className="hint">
+        {billing
+          ? 'Confirm the final price, currency and renewal terms in Stripe before subscribing. AI requests and scan attempts count toward monthly limits.'
+          : 'Billing is off in this deployment. Plan cards are shown as a preview and no payment details are collected.'}
+      </p>
+
+      {extraPlans.map((plan) => (
+        <details key={plan.id} className="panel">
+          <summary className="cursor-pointer font-semibold">
+            {plan.name} · ${plan.price} USD / month · not available online
+          </summary>
+          <p>{plan.description}</p>
+          <ul>
+            {plan.features.map((feature, index) => (
+              <li key={index}>{feature}</li>
+            ))}
+          </ul>
+        </details>
+      ))}
+
+      <section className="panel">
+        <div className="line flex-wrap">
+          <h2>{billing ? 'Compare plans' : 'Included features'}</h2>
+          {billing && (
+            <label className="flex gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="accent-primary"
+                checked={differences}
+                onChange={(e) => filter(e.target.checked)}
+              />
+              Only differences
+            </label>
+          )}
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[34rem] text-sm text-left">
+            <thead>
+              <tr className="text-muted-foreground">
+                <th scope="col" className="pb-3">
+                  Feature
+                </th>
+                {billing ? (
+                  PLAN_ORDER.map((tier) => (
+                    <th
+                      key={tier}
+                      scope="col"
+                      className={cn(
+                        'pb-3 pl-3 text-right',
+                        activePlan === tier && 'text-primary',
+                      )}
+                    >
+                      {planName(tier)}
+                    </th>
+                  ))
+                ) : (
+                  <th scope="col" className="pb-3 pl-3 text-right">
+                    Your access
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {visibleRows.map((row) => (
+                <tr key={row.feature} className="border-t hover:bg-muted/50">
+                  <th scope="row" className="py-3 pr-2 font-medium">
+                    {row.feature}
+                  </th>
+                  {billing ? (
+                    PLAN_ORDER.map((tier) => (
+                      <td
+                        key={tier}
+                        className={cn(
+                          'pl-3 text-right',
+                          activePlan === tier
+                            ? 'font-semibold text-primary'
+                            : 'text-muted-foreground',
+                        )}
+                      >
+                        {row[tier]}
+                      </td>
+                    ))
+                  ) : (
+                    <td className="pl-3 text-right font-semibold text-primary">{row.pro}</td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2>Billing questions</h2>
+        {[
+          [
+            billing ? 'Where can I change my subscription?' : 'Will I be charged automatically?',
+            billing
+              ? 'Open My plan & billing from the dashboard, then choose Manage subscription to review invoices, payment details and plan changes in Stripe.'
+              : 'No. Billing is disabled. A paid subscription requires a separate checkout.',
+          ],
+          [
+            'What do Plus and Pro add?',
+            'Plus adds unlimited accounts, budgets and goals, higher AI limits, cash-flow forecasts and Scenario Lab, the Goal Roadmap, Spending Deep Dive and custom dashboard layout. Pro adds Portfolio X-ray, the Debt Payoff Optimizer, the Monthly AI Advisor Report and printable PDF reports.',
+          ],
+          [
+            'How do receipt scans work?',
+            'Upload a receipt to create a draft transaction. AI tools require a configured service and an internet connection. Review every draft before saving.',
+          ],
+        ].map(([question, answer]) => (
+          <details key={question} className="group border-t pt-4">
+            <summary className="line text-sm font-semibold cursor-pointer">
+              {question}
+              <ChevronDown size={16} className="group-open:rotate-180 transition-transform" />
+            </summary>
+            <p className="mt-2 hint">{answer}</p>
+          </details>
+        ))}
+        <Link href="/faq" className="block text-primary text-sm font-semibold">
+          More questions →
+        </Link>
+      </section>
+    </div>
+  );
 }
