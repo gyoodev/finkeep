@@ -33,8 +33,8 @@ export async function POST(request: Request) {
 }
 
 type PaidTier = Exclude<PlanTier, 'free'>;
-type Action = 'manage' | 'change' | 'cancel' | 'suspend' | 'activate' | 'capture' | 'sync';
-const ACTIONS: Action[] = ['manage', 'change', 'cancel', 'suspend', 'activate', 'capture', 'sync'];
+type Action = 'manage' | 'change' | 'cancel' | 'suspend' | 'activate' | 'capture' | 'sync' | 'pay-one-time';
+const ACTIONS: Action[] = ['manage', 'change', 'cancel', 'suspend', 'activate', 'capture', 'sync', 'pay-one-time'];
 
 function notConfigured() {
   return Response.json({ error: 'Billing is not configured.' }, { status: 503 });
@@ -131,6 +131,35 @@ async function billing(request: Request) {
         subscription: subscriptionId,
       });
       return Response.json({ ok: true, payment });
+    }
+
+    if (action === 'pay-one-time') {
+      if (!plan)
+        return Response.json({ error: 'Choose a plan to subscribe.' }, { status: 400 });
+      const requested: PaidTier = plan === 'pro' ? 'pro' : 'ultra';
+      const planDef = PLAN_CATALOG[requested];
+      const billingModel = planDef.billingModel || 'recurring';
+      const interval = planDef.interval || 'month';
+      const months = billingModel === 'one-time' ? (interval === 'year' ? 12 : 1) : null;
+      
+      const site = siteOrigin();
+      if (!site) return notConfigured();
+      
+      const result = await createPayPalSubscription({
+        plan: requested,
+        uid: identity.uid,
+        email: identity.email,
+        returnUrl: `${site}/api/paypal/return?checkout=success&period=${months}`,
+        cancelUrl: `${site}/dashboard/pricing?checkout=cancelled`,
+      });
+      
+      // Store the plan info for expiry calculation
+      const { db } = initializeFirebase();
+      const expiryDate = months ? new Date(Date.now() + months * 30 * 86400000).toISOString() : null;
+      const subscription = await verifyOwnedPayPalSubscription(db, result.id, identity.uid);
+      await applyPayPalSubscription(db, subscription, 'active', expiryDate);
+      
+      return Response.json({ url: result.url, mode: 'checkout-one-time', periodMonths: months });
     }
 
     const requested: PaidTier = plan === 'pro' ? 'pro' : 'ultra';

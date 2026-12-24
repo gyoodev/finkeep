@@ -39,7 +39,33 @@ Plans and limits (list prices shown in the app; PayPal controls the actual charg
 - **Pro** ($14.99/month): unlimited accounts, budgets and goals; 1,000 AI requests and 100 scans; Portfolio X-ray; Debt Payoff Optimizer (avalanche vs snowball); Monthly AI Advisor Report; printable PDF reports.
 - **Ultra** ($24.99/month): everything in Pro; 5,000 AI assistant messages and 500 receipt scans per month; Advanced AI predictive insights; Priority email support; Custom financial reporting; Team collaboration and shared dashboards.
 
-PayPal webhooks write `subscriptions/{uid}` with `plan` and `tier` (`plus`, `pro`, or `free` when inactive), a derived `pro` flag for compatibility, `provider: "paypal"`, map subscriptions in `paypalSubscriptions/{subscriptionId}`, and store completed sales in `payments/{saleId}`. Clients have no write permission for these collections. `/api/genkit` enforces monthly AI and scan limits by tier, requires Pro for the `advisorReport` flow, and passes the resolved tier to the assistant prompt. Client-side plan controls and account/budget/goal limits on planning tools are interface gates; a client with direct Firestore access can bypass them. Add server-enforced quotas before relying on them for revenue. Existing paid subscribers are sent to PayPal's automatic payments page to manage their subscription instead of opening a second one. Validate store purchase policies before enabling billing in native apps.
+PayPal webhooks write `subscriptions/{uid}` with `plan` and `tier` (`pro` or `ultra` when inactive), a derived `pro` flag for compatibility, `provider: "paypal"`, map subscriptions in `paypalSubscriptions/{subscriptionId}`, and store completed sales in `payments/{saleId}`. Clients have no write permission for these collections. `/api/genkit` enforces monthly AI and scan limits by tier, requires Pro for the `advisorReport` flow, and passes the resolved tier to the assistant prompt. Client-side plan controls and account/budget/goal limits on planning tools are interface gates; a client with direct Firestore access can bypass them. Add server-enforced quotas before relying on them for revenue. Existing paid subscribers are sent to PayPal's automatic payments page to manage their subscription instead of opening a second one. Validate store purchase policies before enabling billing in native apps.
+
+## One-Time Payments
+
+FinKeep now supports one-time payments for the Pro and Ultra plans. When enabled (`NEXT_PUBLIC_BILLING=true`):
+
+- **Pro plan**: One-time payment for 1-month access ($14.99)
+- **Ultra plan**: One-time payment for 12-month access ($24.99)
+
+**How it works:**
+1. User clicks "Subscribe" on the pricing page for a one-time plan
+2. PayPal checkout opens with a single payment (not a recurring subscription)
+3. After PayPal approval, the subscription is activated in FinKeep
+4. The subscription is automatically active for the selected period (1 month or 12 months)
+5. A daily cron job (`POST /api/reminders` with `REMINDER_SECRET`) checks for expired subscriptions and marks them as `expired`
+6. Users receive a FinKeep notification when their subscription expires
+
+**Configuration:**
+- Set `NEXT_PUBLIC_BILLING=true` and configure PayPal credentials
+- Plans are pre-configured with `billingModel: 'one-time'` and appropriate `interval` (`month` for Pro, `year` for Ultra)
+- The cron job uses `SUBSCRIPTION_SWEEP_DAYS` environment variable (default 30) to determine sweep window
+- Webhook `/api/paypal/webhook` must be configured for subscription events
+
+**Plan document fields:**
+- `billingModel`: `'one-time'` (for one-time plans)
+- `interval`: `'month'` or `'year'` (determines the active period)
+- `expiresAt`: ISO date string when the subscription expires (set automatically)
 
 ## Mobile
 

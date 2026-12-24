@@ -244,6 +244,7 @@ export async function applyPayPalSubscription(
   db: Firestore,
   subscription: PayPalSubscription,
   statusOverride?: string,
+  expiryDate?: string,
 ) {
   const config = paypalConfig();
   if (!config) throw new PayPalError('PayPal is not configured on the server.', 503);
@@ -292,6 +293,7 @@ export async function applyPayPalSubscription(
       tier: plan,
       pro: plan !== 'free',
       paypalPlanId: subscription.plan_id || null,
+      ...(expiryDate ? { expiresAt: expiryDate } : {}),
     });
     tx.set(mappingRef, {
       uid,

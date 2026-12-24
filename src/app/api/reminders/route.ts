@@ -25,29 +25,45 @@ async function reminders(request: Request) {
 
   // --- Daily expired/stale PayPal subscription sweep ---
   const sweepDays = Number(process.env.SUBSCRIPTION_SWEEP_DAYS ?? '30');
-  const sweepStart = now - sweepDays * 86_400_000;
   const subsSnap = await db.collection('subscriptions').get();
   for (const subDoc of subsSnap.docs) {
     const data = subDoc.data();
     const status = String(data.status || '');
     const subscription = String(data.subscription || '');
     const provider = String(data.provider || '');
-    // Sweep only active/active-like PayPal subscriptions older than sweepDays
+    const expiresAt = data.expiresAt ? new Date(data.expiresAt) : null;
+    const isOneTimeExpired = expiresAt && expiresAt < now;
+    
+    // Sweep only active/active-like PayPal subscriptions
     if (
       provider !== 'paypal' ||
       !['active', 'trialing'].includes(status) ||
       !subscription
     )
       continue;
-    // If subscription has no recent payment within sweep window, mark expired
-    const latestPay = await db
-      .collection('payments')
-      .where('subscription', '==', subscription)
-      .orderBy('created', 'desc')
-      .limit(1)
-      .get();
-    const hasRecentPayment = latestPay.docs.length > 0 && Number(latestPay.docs[0].data()?.created || 0) > sweepStart.getTime() / 1000;
-    if (!hasRecentPayment) {
+    
+    // Check if subscription has expired (either no recent payment or expiry date passed)
+    let isExpired = false;
+    
+    // Check one-time expiry date
+    if (isOneTimeExpired) {
+      isExpired = true;
+    }
+    // Check no recent payment (existing logic)
+    else {
+      const latestPay = await db
+        .collection('payments')
+        .where('subscription', '==', subscription)
+        .orderBy('created', 'desc')
+        .limit(1)
+        .get();
+      const hasRecentPayment = latestPay.docs.length > 0 && Number(latestPay.docs[0].data()?.created || 0) > now.getTime() / 1000;
+      if (!hasRecentPayment) {
+        isExpired = true;
+      }
+    }
+    
+    if (isExpired) {
       // Mark as expired in Firestore
       await subDoc.ref.update({ status: 'expired' as const });
       // Send notification to affected user

@@ -46,13 +46,19 @@ export async function POST(request: Request) {
       return Response.json({ ok: true, ignored: true });
 
     const { db } = initializeFirebase();
+    // Check if subscription already has an expiry date preserved
+    const existingSub = await db.collection('subscriptions').doc(resource.id).get();
+    const existingExpiry = existingSub.exists ? existingSub.data()?.expiresAt : undefined;
+    
     if (event.event_type === 'PAYMENT.SALE.COMPLETED') {
       await recordPayPalPayment(db, resource);
     } else if (SUBSCRIPTION_EVENTS.has(event.event_type)) {
       const id = typeof resource.id === 'string' ? resource.id.trim() : '';
       if (!id) return Response.json({ ok: true, ignored: true });
       const latest = await getPayPalSubscription(id);
-      await applyPayPalSubscription(db, latest);
+      // Preserve existing expiry date if present, otherwise calculate from plan
+      const expiryDate = existingExpiry || undefined;
+      await applyPayPalSubscription(db, latest, undefined, expiryDate);
     }
     return Response.json({ ok: true });
   } catch (error) {

@@ -58,6 +58,8 @@ export type PlanDefinition = {
   features: string[];
   isPopular: boolean;
   minPlan?: PlanTier;
+  billingModel?: 'recurring' | 'one-time';
+  interval?: 'month' | 'year';
 };
 
 export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
@@ -92,6 +94,8 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     ],
     isPopular: false,
     minPlan: 'pro',
+    billingModel: 'one-time',
+    interval: 'month',
   },
   ultra: {
     tier: 'ultra',
@@ -109,6 +113,8 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     ],
     isPopular: true,
     minPlan: 'pro',
+    billingModel: 'one-time',
+    interval: 'year',
   },
 };
 
