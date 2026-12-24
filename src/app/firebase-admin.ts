@@ -2,52 +2,87 @@ import admin from "firebase-admin";
 import { getApps, getApp } from "firebase-admin/app";
 import { getFirestore } from 'firebase-admin/firestore';
 
-function getServiceAccount() {
-    const serviceAccount = {
-      type: process.env.FIREBASE_ADMIN_TYPE,
-      project_id: process.env.FIREBASE_ADMIN_PROJECT_ID,
-      private_key_id: process.env.FIREBASE_ADMIN_PRIVATE_KEY_ID,
-      private_key: process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-      client_email: process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
-      client_id: process.env.FIREBASE_ADMIN_CLIENT_ID,
-      auth_uri: process.env.FIREBASE_ADMIN_AUTH_URI,
-      token_uri: process.env.FIREBASE_ADMIN_TOKEN_URI,
-      auth_provider_x509_cert_url: process.env.FIREBASE_ADMIN_AUTH_PROVIDER_X509_CERT_URL,
-      client_x509_cert_url: process.env.FIREBASE_ADMIN_CLIENT_X509_CERT_URL,
-      universe_domain: process.env.FIREBASE_ADMIN_UNIVERSE_DOMAIN,
-    };
-
-    // Basic validation
-    for (const [key, value] of Object.entries(serviceAccount)) {
-        if (value === undefined && key !== 'universe_domain') { // universe_domain is optional
-            // console.warn(`Firebase Admin SDK: Environment variable for '${key}' is not set.`);
-            // This is expected in some environments (like client-side), so we don't throw.
-            return null;
-        }
-    }
-    return serviceAccount as admin.ServiceAccount;
+function env(name: string) {
+  const value = process.env[name]?.trim();
+  if (!value) return undefined;
+  return value.replace(/^['"]|['"]$/g, '');
 }
 
-const serviceAccount = getServiceAccount();
+function privateKey(value: string | undefined) {
+  const key = env('FIREBASE_ADMIN_PRIVATE_KEY') || value?.trim();
+  return key ? key.replace(/\\n/g, '\n') : undefined;
+}
 
-const firebaseAdminConfig = serviceAccount 
-    ? { credential: admin.credential.cert(serviceAccount) }
-    : {};
+function configProjectId() {
+  const raw = process.env.FIREBASE_CONFIG;
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as { projectId?: unknown };
+    return typeof parsed.projectId === 'string' && parsed.projectId.trim()
+      ? parsed.projectId.trim()
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function getServiceAccount(projectId?: string): admin.ServiceAccount | null {
+  const json = env('FIREBASE_SERVICE_ACCOUNT');
+  if (json) {
+    try {
+      const parsed = JSON.parse(json) as Record<string, unknown>;
+      const email = parsed.client_email ?? parsed.clientEmail;
+      const key = parsed.private_key ?? parsed.privateKey;
+      const id = parsed.project_id ?? parsed.projectId ?? projectId;
+      if (typeof email === 'string' && typeof key === 'string' && typeof id === 'string')
+        return {
+          projectId: id,
+          clientEmail: email,
+          privateKey: key.replace(/\\n/g, '\n'),
+        };
+    } catch (error) {
+      console.error('Firebase Admin: FIREBASE_SERVICE_ACCOUNT is not valid JSON.', error);
+    }
+  }
+
+  // Service-account keys need project_id, client_email and private_key; the
+  // remaining fields in downloaded JSON files are metadata and optional here.
+  const clientEmail = env('FIREBASE_ADMIN_CLIENT_EMAIL');
+  const key = privateKey(process.env.FIREBASE_ADMIN_PRIVATE_KEY);
+  const id = env('FIREBASE_ADMIN_PROJECT_ID') || projectId;
+  if (!clientEmail || !key || !id) return null;
+  return { projectId: id, clientEmail, privateKey: key };
+}
+
+const projectId =
+  env('FIREBASE_ADMIN_PROJECT_ID') ||
+  env('NEXT_PUBLIC_PROJECT_ID') ||
+  env('GOOGLE_CLOUD_PROJECT') ||
+  env('GCLOUD_PROJECT') ||
+  configProjectId();
+
+const serviceAccount = getServiceAccount(projectId);
 
 let app: ReturnType<typeof getApp>;
 try {
-    app = !getApps().length ? admin.initializeApp(firebaseAdminConfig) : getApp();
-} catch (e) {
-    console.error("Firebase Admin SDK Initialization Error:", e);
-    // In a serverless environment, sometimes re-initialization can be an issue.
-    // If it's already initialized, just get the app.
-    if (getApps().length) {
-        app = getApp();
-    } else {
-        // If it fails and there's no app, we re-throw or handle as critical.
-        // For now, let's assume getApp() will work if initialization fails due to "already exists".
-        throw new Error("Could not initialize Firebase Admin SDK.");
-    }
+  if (getApps().length) {
+    app = getApp();
+  } else {
+    const options: admin.AppOptions = {};
+    if (projectId) options.projectId = projectId;
+    if (serviceAccount) options.credential = admin.credential.cert(serviceAccount);
+    app = admin.initializeApp(options);
+  }
+} catch (error) {
+  console.error("Firebase Admin SDK Initialization Error:", error);
+  if (getApps().length) {
+    app = getApp();
+  } else {
+    // Keep token verification working with the project ID even if a malformed
+    // service-account key could not be parsed. Firestore calls will surface
+    // their own credential error if one is required.
+    app = admin.initializeApp(projectId ? { projectId } : {});
+  }
 }
 
 const db = getFirestore(app);

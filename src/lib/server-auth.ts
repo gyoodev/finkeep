@@ -1,0 +1,52 @@
+import { getAuth } from 'firebase-admin/auth';
+import { initializeFirebase } from '@/app/firebase-admin';
+
+export type BearerAuthResult =
+  | { ok: true; uid: string; email?: string }
+  | { ok: false; status: number; error: string };
+
+function errorDetails(error: unknown) {
+  const code =
+    typeof error === 'object' && error && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : '';
+  const message = error instanceof Error ? error.message : String(error);
+  return { code, message };
+}
+
+export async function verifyBearerRequest(request: Request): Promise<BearerAuthResult> {
+  const match = /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') || '');
+  const token = match?.[1]?.trim();
+  if (!token) return { ok: false, status: 401, error: 'Please sign in again.' };
+
+  try {
+    const { app } = initializeFirebase();
+    const decoded = await getAuth(app).verifyIdToken(token);
+    return { ok: true, uid: decoded.uid, email: decoded.email };
+  } catch (error) {
+    const { code, message } = errorDetails(error);
+    console.error('FinKeep API authentication failed:', code || 'unknown', message);
+    if (code === 'app/invalid-credential' || /determine project ID/i.test(message)) {
+      return {
+        ok: false,
+        status: 500,
+        error: 'Server authentication is not configured. Set the Firebase Admin credentials for this project.',
+      };
+    }
+    if (/incorrect "aud"|incorrect "iss"/i.test(message)) {
+      return {
+        ok: false,
+        status: 500,
+        error: 'The server Firebase project does not match this app. Check FIREBASE_ADMIN_PROJECT_ID.',
+      };
+    }
+    if (code === 'auth/id-token-expired' || code === 'auth/id-token-revoked') {
+      return { ok: false, status: 401, error: 'Your session expired. Please sign in again.' };
+    }
+    return {
+      ok: false,
+      status: 401,
+      error: 'Your session could not be verified. Please sign in again.',
+    };
+  }
+}

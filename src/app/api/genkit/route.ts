@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuth } from 'firebase-admin/auth';
 import { initializeFirebase } from '@/app/firebase-admin';
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import { preflight, withApiCors } from '@/lib/cors';
+import { verifyBearerRequest } from '@/lib/server-auth';
 import { finkeepBot } from '@/ai/flows/finkeep-bot-flow';
 import { generateBudgetPlan } from '@/ai/flows/generate-budget-plan';
 import { getInvestmentSuggestions } from '@/ai/flows/get-investment-suggestions';
@@ -67,16 +67,9 @@ const callableFlows = {
 };
 
 async function processRequest(req: NextRequest) {
-  let uid: string;
-  try {
-    uid = (
-      await getAuth(initializeFirebase().app).verifyIdToken(
-        req.headers.get('authorization')?.replace(/^Bearer /, '') || '',
-      )
-    ).uid;
-  } catch {
-    return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 });
-  }
+  const auth = await verifyBearerRequest(req);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const uid = auth.uid;
   if (Number(req.headers.get('content-length')) > 4000000) return new NextResponse(null, { status: 413 });
   try {
     const { flow, input } = await req.json();

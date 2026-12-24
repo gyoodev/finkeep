@@ -739,6 +739,18 @@ export function AssistantChat({
         <p className="mt-1.5 px-1 text-[10px] text-muted-foreground/80">
           AI can make mistakes — verify important figures before acting.
         </p>
+        <p className="mt-1 text-center text-[10px] text-muted-foreground/70">
+          Powered by{' '}
+          <a
+            href="https://www.gkdev.org"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-primary/80 hover:underline"
+          >
+            GKDEV
+          </a>{' '}
+          (https://www.gkdev.org)
+        </p>
       </footer>
     </section>
   );

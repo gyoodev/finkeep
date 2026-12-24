@@ -1,7 +1,7 @@
 import Stripe from 'stripe';
-import { getAuth } from 'firebase-admin/auth';
 import { initializeFirebase } from '@/app/firebase-admin';
 import { preflight, withApiCors } from '@/lib/cors';
+import { verifyBearerRequest } from '@/lib/server-auth';
 import { ACTIVE_SUBSCRIPTION_STATUSES, planName, type PlanTier } from '@/lib/plans';
 
 export async function OPTIONS(request: Request) {
@@ -38,7 +38,7 @@ async function billing(request: Request) {
   )
     return Response.json({ error: 'Billing is not configured.' }, { status: 503 });
   const stripe = new Stripe(STRIPE_SECRET_KEY);
-  const { db, app } = initializeFirebase();
+  const { db } = initializeFirebase();
   const signature = request.headers.get('stripe-signature');
   if (signature) {
     let event: Stripe.Event;
@@ -93,10 +93,8 @@ async function billing(request: Request) {
     }
     return Response.json({ ok: true });
   }
-  const identity = await getAuth(app)
-    .verifyIdToken(request.headers.get('authorization')?.replace(/^Bearer /, '') || '')
-    .catch(() => null);
-  if (!identity) return new Response(null, { status: 401 });
+  const identity = await verifyBearerRequest(request);
+  if (!identity.ok) return Response.json({ error: identity.error }, { status: identity.status });
   const { uid } = identity;
   const current = (await db.collection('subscriptions').doc(uid).get()).data();
   const url = `${SITE_URL}/dashboard/pricing`;
