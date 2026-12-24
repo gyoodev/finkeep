@@ -46,8 +46,8 @@
   gap: 9px;
 }
 .welcome nav {
-  gap: clamp(22px, 3vw, 46px);
-  margin-left: 4vw;
+  gap: clamp(14px, 2.2vw, 36px);
+  margin-left: 1vw;
 }
 .welcome a,
 .welcome button,
@@ -536,7 +536,8 @@
     padding-block: 58px;
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 960px) {
+  .welcome .menu-toggle { display: block; }
   .welcome nav {
     display: none;
     position: absolute;
@@ -551,6 +552,8 @@
     display: grid;
     font-size: 16px;
   }
+}
+@media (max-width: 767px) {
   .welcome header > div {
     gap: 12px;
     font-size: 13px;

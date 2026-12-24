@@ -3,8 +3,16 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { analyze, type Item } from '@/lib/finance';
 import type { Transaction, Budget } from '@/lib/types';
 
+import { preflight, withApiCors } from '@/lib/cors';
+
+export async function OPTIONS(request: Request) {
+  return preflight(request);
+}
 // Invoke once a day from the deployment scheduler. Device notifications never contain amounts.
 export async function POST(request: Request) {
+  return withApiCors(request, await reminders(request));
+}
+async function reminders(request: Request) {
   if (
     !process.env.REMINDER_SECRET ||
     request.headers.get('authorization') !== `Bearer ${process.env.REMINDER_SECRET}`

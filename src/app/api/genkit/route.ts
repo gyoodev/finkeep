@@ -3,7 +3,13 @@ import { getAuth } from 'firebase-admin/auth';
 import { initializeFirebase } from '@/app/firebase-admin';
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-
+import { preflight, withApiCors } from '@/lib/cors';
+export async function OPTIONS(request: Request) {
+  return preflight(request);
+}
+export async function POST(req: NextRequest) {
+  return withApiCors(req, await processRequest(req));
+}
 async function extractEntry(input: unknown) {
   const { text, image, today, currency } = z
     .object({
@@ -49,7 +55,7 @@ const callableFlows = {
   summarizeSpendingHabits,
 };
 
-export async function POST(req: NextRequest) {
+async function processRequest(req: NextRequest) {
   let uid: string;
   try {
     uid = (

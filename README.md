@@ -87,52 +87,24 @@ npm run genkit:dev
 
 ---
 
-## Mobile Development with Capacitor
+## Mobile apps (Android & iOS)
 
-This project uses Capacitor to build native iOS and Android applications from the same web codebase.
-
-### Initial Setup
-
-Before you can build the mobile apps, you need to add the native platforms to your project. **You only need to do this once.**
+The `android/` and `ios/` Capacitor projects are included with FinKeep branding,
+permissions and release configuration. See **[docs/MOBILE.md](docs/MOBILE.md)** for
+prerequisites, required `.env.mobile` values, CORS setup, signing keys and store steps.
 
 ```bash
-# Add Android platform
-npx cap add android
+# 1. Fill .env.mobile (copy .env.mobile.example) with your Firebase + API URL
+npm run mobile:prepare   # static export + sync into android/ and ios/
 
-# Add iOS platform
-npx cap add ios
+npm run mobile:android   # JDK 17/21 + Android SDK 35 -> signed APK/AAB in mobile-artifacts/
+npm run mobile:ios       # macOS + Xcode + IOS_TEAM_ID -> signed IPA in mobile-artifacts/ios/
 ```
 
-### Development Workflow
-
-1.  **Build the Web App:**
-    First, create a static build of your Next.js application.
-
-    ```bash
-    npm run build:mobile
-    ```
-
-2.  **Sync with Capacitor:**
-    This command copies the web build (`out/` directory) into the native projects.
-
-    ```bash
-    npm run sync:mobile
-    ```
-
-3.  **Run on a Device/Emulator:**
-    Open the native project in its respective IDE and run it from there.
-
-    *   **For Android:**
-        ```bash
-        npm run android
-        ```
-        This command will open your project in Android Studio. From there, you can run the app on an emulator or a connected physical device.
-
-    *   **For iOS:**
-        ```bash
-        npm run ios
-        ```
-        This command will open your project in Xcode. From there, you can run the app on an emulator or a connected physical device.
+`npm run android` / `npm run ios` remain available for running from Android Studio or
+Xcode during development. The apps need a real Firebase project and deployed HTTPS API
+to sign in and sync data; binaries built without those credentials only show the setup
+screen. Never commit `.env.mobile`, keystores or `google-services.json`.
 
 ### Live Reload (Hot Reload) for Mobile Development
 

@@ -62,7 +62,7 @@ export const groups: Record<string, NavItem[]> = {
     { href: plan('scan'), label: 'Receipt scanner', icon: ScanLine },
     { href: plan('transfers'), label: 'Transfers', icon: ArrowLeftRight },
     { href: '/dashboard/profile', label: 'Settings', icon: Settings },
-    { href: '/dashboard/pricing', label: 'Upgrade to Pro', icon: CreditCard },
+    { href: '/dashboard/pricing', label: 'Plans & pricing', icon: CreditCard },
   ],
 };
 

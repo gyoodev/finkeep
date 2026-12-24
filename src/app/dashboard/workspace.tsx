@@ -17,7 +17,7 @@ function useStore() {
   const { firestore, user } = useFirebase();
   const uid = user!.uid;
   const billing = process.env.NEXT_PUBLIC_BILLING === 'true';
-  const subscription = useLiveDoc<{ pro: boolean }>(
+  const subscription = useLiveDoc<{ pro: boolean; status:string }>(
     useMemoFirebase(() => (billing ? doc(firestore, 'subscriptions', uid) : null), [billing, firestore, uid]),
   );
   const pro = !billing || !!subscription.data?.pro;
@@ -105,6 +105,7 @@ function useStore() {
     offline,
     pro,
     billing,
+    subscription,
   };
 }
 const Context = createContext<ReturnType<typeof useStore> | null>(null);

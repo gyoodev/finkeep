@@ -46,7 +46,7 @@ export function FirebaseClientProvider({ children }: FirebaseClientProviderProps
     }
   }, []); // Empty dependency array ensures this runs only once on mount
 
-  if (!firebaseServices && path === '/') return children;
+  if (!firebaseServices && ['/', '/pricing', '/faq'].includes(path)) return children;
   if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
     return (
       <main className="panel m-8">

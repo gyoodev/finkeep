@@ -14,7 +14,10 @@
     "build:mobile": "next build",
     "sync:mobile": "npx cap sync",
     "android": "npx cap run android",
-    "ios": "npx cap run ios"
+    "ios": "npx cap run ios",
+    "mobile:prepare": "node scripts/mobile.mjs prepare",
+    "mobile:android": "node scripts/mobile.mjs android",
+    "mobile:ios": "node scripts/mobile.mjs ios"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "^9.0.0",

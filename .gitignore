@@ -28,6 +28,7 @@ yarn-error.log*
 
 # local env files
 .env
+.env.mobile
 .env.copy
 .env.local
 .env.development.local
@@ -42,7 +43,9 @@ yarn-error.log*
 next-env.d.ts
 
 # Capacitor
-/android
-/ios
 /www
 capacitor.config.json
+mobile-artifacts/
+*.apk
+*.aab
+*.ipa

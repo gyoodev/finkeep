@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FinKeep</string>
+    <string name="title_activity_main">FinKeep</string>
+    <string name="package_name">com.finkeep.app</string>
+    <string name="custom_url_scheme">com.finkeep.app</string>
+</resources>

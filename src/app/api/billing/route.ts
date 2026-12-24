@@ -1,8 +1,15 @@
 import Stripe from 'stripe';
 import { getAuth } from 'firebase-admin/auth';
 import { initializeFirebase } from '@/app/firebase-admin';
+import { preflight, withApiCors } from '@/lib/cors';
 
+export async function OPTIONS(request: Request) {
+  return preflight(request);
+}
 export async function POST(request: Request) {
+  return withApiCors(request, await billing(request));
+}
+async function billing(request: Request) {
   const { STRIPE_SECRET_KEY, STRIPE_PRO_PRICE, STRIPE_WEBHOOK_SECRET, SITE_URL } = process.env;
   if (
     !STRIPE_SECRET_KEY ||

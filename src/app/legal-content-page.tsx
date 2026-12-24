@@ -29,7 +29,7 @@ export function LegalContentPage({ pageId, content }: { pageId: string, content?
         <div className="flex items-center justify-between w-full max-w-6xl px-6 py-2 bg-card/80 backdrop-blur-sm rounded-full border border-border/50 shadow-lg">
           <Link href="/" className="flex items-center gap-2">
             <Logo />
-            <h1 className="text-xl font-bold tracking-tight">FinKeep</h1>
+            <span className="text-xl font-bold tracking-tight">FinKeep</span>
           </Link>
           <div className="flex items-center gap-2">
             {isUserLoading ? (

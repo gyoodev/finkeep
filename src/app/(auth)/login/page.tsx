@@ -13,9 +13,10 @@ import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/logo';
 import { useAuth,useFirestore } from '@/firebase';
 import {doc,getDoc,setDoc} from 'firebase/firestore';
-import { GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup } from 'firebase/auth';
+import { GoogleAuthProvider, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
 import { z } from 'zod';
@@ -61,10 +62,25 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [native, setNative] = useState(false);
+  useEffect(() => setNative(Capacitor.isNativePlatform()), []);
+  const handleReset = async () => {
+    if (!email.trim()) return setError('Enter your email address first, then request a reset link.');
+    try {
+      setError(null);
+      await sendPasswordResetEmail(auth, email.trim());
+      setNotice('If that email has an account, a password reset link is on its way.');
+    } catch {
+      setError('The reset link could not be sent. Check the email address and try again.');
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
     try {
+      if (native) throw new Error('Google sign-in is available on the website. Use email and password in the app.');
+      setNotice(null);
       setError(null);
       const {user}=await signInWithPopup(auth, provider);
       const ref=doc(firestore,'users',user.uid)
@@ -129,6 +145,7 @@ export default function LoginPage() {
                 <AlertDescription>{error}</AlertDescription>
             </Alert>
         )}
+        {notice && <Alert className="mb-4"><AlertDescription>{notice}</AlertDescription></Alert>}
         <form onSubmit={handleEmailLogin}>
         <div className="grid gap-4">
           <div className="grid gap-2">
@@ -145,22 +162,23 @@ export default function LoginPage() {
           <div className="grid gap-2">
             <div className="flex items-center">
               <Label htmlFor="password">Password</Label>
-              <Link
-                href="#"
+              <button
+                type="button"
+                onClick={handleReset}
                 className="ml-auto inline-block text-sm underline"
               >
                 Forgot your password?
-              </Link>
+              </button>
             </div>
             <Input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
           <Button type="submit" className="w-full">
             Login
           </Button>
-          <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} type="button">
+          {!native && <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} type="button">
             <GoogleIcon className="mr-2 h-5 w-5" />
             Sign in with Google
-          </Button>
+          </Button>}
         </div>
         </form>
         <div className="mt-4 text-center text-sm">

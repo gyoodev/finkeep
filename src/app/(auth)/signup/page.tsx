@@ -15,8 +15,9 @@ import { Logo } from '@/components/logo';
 import { useAuth, useFirestore, setDocumentNonBlocking } from '@/firebase';
 import {getDoc} from 'firebase/firestore'
 import { GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { doc } from 'firebase/firestore';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
@@ -65,10 +66,13 @@ export default function SignupPage() {
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [native, setNative] = useState(false);
+  useEffect(() => setNative(Capacitor.isNativePlatform()), []);
 
   const handleGoogleSignIn = async () => {
     const provider = new GoogleAuthProvider();
     try {
+      if (native) throw new Error('Google sign-up is available on the website. Use email and password in the app.');
       setError(null);
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
@@ -181,10 +185,10 @@ export default function SignupPage() {
           <Button type="submit" className="w-full">
             Create an account
           </Button>
-          <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} type="button">
+          {!native && <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} type="button">
             <GoogleIcon className="mr-2 h-5 w-5" />
             Sign up with Google
-          </Button>
+          </Button>}
         </div>
         </form>
         <div className="mt-4 text-center text-sm">
