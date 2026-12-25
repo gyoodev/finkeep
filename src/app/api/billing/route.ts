@@ -2,6 +2,7 @@ import { initializeFirebase } from '@/app/firebase-admin';
 import { billingEnabled } from '@/lib/app-settings-server';
 import { preflight, withApiCors } from '@/lib/cors';
 import { verifyBearerRequest } from '@/lib/server-auth';
+import { loadPlanPricing } from '@/lib/plan-config-server';
 import {
   ACTIVE_SUBSCRIPTION_STATUSES,
   PLAN_CATALOG,
@@ -148,7 +149,8 @@ async function billing(request: Request) {
 
     if (action === 'pay-one-time' || (action === undefined && plan)) {
       const requested: PaidTier = plan === 'ultra' ? 'ultra' : 'pro';
-      const periodMonths = planTermMonths(requested);
+      const pricing = await loadPlanPricing(db, requested);
+      const periodMonths = planTermMonths(requested, pricing.interval);
       if (!periodMonths)
         return Response.json({ error: 'This plan is not available for one-time checkout.' }, { status: 400 });
 
@@ -156,13 +158,18 @@ async function billing(request: Request) {
         plan: requested,
         uid: identity.uid,
         email: identity.email,
-        returnUrl: `${site}/api/paypal/return?period=${periodMonths}`,
+        returnUrl: `${site}/api/paypal/return?period=${periodMonths}&interval=${pricing.interval}`,
         cancelUrl: `${site}/dashboard/pricing?checkout=cancelled`,
       });
       // Access is granted only after PayPal approval is confirmed by the return
       // route or the verified webhook. applyPayPalSubscription sets expiresAt
-      // from the plan term (Pro = 1 month, Ultra = 12 months).
-      return Response.json({ url: result.url, mode: 'checkout-one-time', periodMonths });
+      // from the saved plan's access period (Monthly = 1 month, Yearly = 12 months).
+      return Response.json({
+        url: result.url,
+        mode: 'checkout-one-time',
+        periodMonths,
+        interval: pricing.interval,
+      });
     }
 
     const requested: PaidTier = plan === 'ultra' ? 'ultra' : 'pro';

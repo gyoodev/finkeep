@@ -10,6 +10,7 @@ import { toast } from '@/hooks/use-toast';
 import { day, dateKey, sum } from '@/lib/finance';
 import type { Plan, Transaction } from '@/lib/types';
 import { failure, money, sources, when, useAdminWrite, type Entry, type Source } from './admin-data';
+import { normalizePlanTier, resolvePlanPricing } from '@/lib/plans';
 import { PlanSheet } from './plans/plan-sheet';
 import { paypalManagementUrl } from '@/lib/paypal-url';
 
@@ -235,6 +236,8 @@ export function Details({
   const { id, fields: d, owner, ref } = item;
   const write = useAdminWrite();
   const [busy, wait] = useState(false);
+  const planTier = normalizePlanTier(d.tier) ?? normalizePlanTier(d.name) ?? 'free';
+  const planPricing = resolvePlanPricing(d, planTier);
   const fields: Record<Source, Record<string, unknown>> = {
     users: {
       Name: d.name,
@@ -276,9 +279,19 @@ export function Details({
     },
     plans: {
       Name: d.name,
-      Tier: d.tier || 'Derived from name',
+      Tier: d.tier || planTier,
       Description: d.description,
-      Monthly: money(d.price, 'USD'),
+      'Subscription period':
+        planPricing.interval === 'year' ? 'Yearly · 12 months access' : 'Monthly · 1 month access',
+      'Monthly price': money(planPricing.priceMonthly, 'USD'),
+      'Yearly price': money(planPricing.priceYearly, 'USD'),
+      'Active price':
+        planPricing.promoEnabled && planPricing.discountAmount > 0
+          ? `${money(planPricing.finalPrice, 'USD')} (was ${money(planPricing.listPrice, 'USD')})`
+          : money(planPricing.listPrice, 'USD'),
+      Promotion: planPricing.promoEnabled
+        ? `${planPricing.promoPercent}% off`
+        : 'Off',
       Features: Array.isArray(d.features) ? d.features.join(' · ') : '',
       Featured: d.isPopular ? 'Yes' : 'No',
     },

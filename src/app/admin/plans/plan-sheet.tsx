@@ -23,24 +23,68 @@ import { useToast } from '@/hooks/use-toast';
 import type { Plan } from '@/lib/types';
 import { Trash } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  applyPlanPromotion,
+  normalizePlanTier,
+  normalizePromoPercent,
+  resolvePlanPricing,
+} from '@/lib/plans';
 import { useAdminWrite } from '../admin-data';
 
-const planFormSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters.'),
-  description: z.string().min(10, 'Description must be at least 10 characters.'),
-  price: z.coerce.number().min(0, 'Price cannot be negative.'),
-  tier: z.enum(['free', 'pro', 'ultra']),
-  features: z
-    .array(z.object({ value: z.string().min(1, 'Feature cannot be empty.') }))
-    .min(1, 'At least one feature is required.'),
-  isPopular: z.boolean(),
-});
+const planFormSchema = z
+  .object({
+    name: z.string().min(2, 'Name must be at least 2 characters.'),
+    description: z.string().min(10, 'Description must be at least 10 characters.'),
+    tier: z.enum(['free', 'pro', 'ultra']),
+    interval: z.enum(['month', 'year']),
+    priceMonthly: z.coerce.number().min(0, 'Monthly price cannot be negative.'),
+    priceYearly: z.coerce.number().min(0, 'Yearly price cannot be negative.'),
+    promoEnabled: z.boolean(),
+    promoPercent: z.coerce
+      .number()
+      .min(0, 'Promotion cannot be negative.')
+      .max(100, 'Promotion cannot exceed 100%.'),
+    features: z
+      .array(z.object({ value: z.string().min(1, 'Feature cannot be empty.') }))
+      .min(1, 'At least one feature is required.'),
+    isPopular: z.boolean(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.promoEnabled && data.promoPercent <= 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['promoPercent'],
+        message: 'Enter a promotion between 1% and 100%.',
+      });
+    }
+    if (data.tier !== 'free') {
+      if (data.priceMonthly <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['priceMonthly'],
+          message: 'Enter a positive monthly price for a paid plan.',
+        });
+      }
+      if (data.priceYearly <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['priceYearly'],
+          message: 'Enter a positive yearly price for a paid plan.',
+        });
+      }
+    }
+  });
 
 type PlanFormValues = z.infer<typeof planFormSchema>;
 
 interface PlanSheetProps {
   plan?: Plan;
   children: React.ReactNode;
+}
+
+function priceLabel(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return '$0';
+  return `$${Math.round(value * 100) / 100}`;
 }
 
 export function PlanSheet({ plan, children }: PlanSheetProps) {
@@ -54,8 +98,12 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
     defaultValues: {
       name: '',
       description: '',
-      price: 0,
       tier: 'free',
+      interval: 'month',
+      priceMonthly: 0,
+      priceYearly: 0,
+      promoEnabled: false,
+      promoPercent: 0,
       features: [{ value: '' }],
       isPopular: false,
     },
@@ -68,12 +116,18 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
 
   useEffect(() => {
     if (isOpen && plan) {
-      const name = plan.name.trim().toLowerCase();
+      const tier =
+        normalizePlanTier(plan.tier) ?? normalizePlanTier(plan.name) ?? 'free';
+      const pricing = resolvePlanPricing(plan, tier);
       form.reset({
         name: plan.name,
         description: plan.description,
-        price: plan.price,
-        tier: plan.tier ?? (name === 'pro' || name === 'ultra' ? name : 'free'),
+        tier,
+        interval: pricing.interval,
+        priceMonthly: pricing.priceMonthly,
+        priceYearly: pricing.priceYearly,
+        promoEnabled: pricing.promoEnabled,
+        promoPercent: pricing.promoPercent,
         features: plan.features.map((f) => ({ value: f })),
         isPopular: plan.isPopular,
       });
@@ -82,12 +136,34 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
     }
   }, [isOpen, plan, form]);
 
+  const promoEnabled = form.watch('promoEnabled');
+  const previewInterval = form.watch('interval');
+  const previewMonthly = Number(form.watch('priceMonthly')) || 0;
+  const previewYearly = Number(form.watch('priceYearly')) || 0;
+  const previewPercent = Number(form.watch('promoPercent')) || 0;
+  const previewList = previewInterval === 'year' ? previewYearly : previewMonthly;
+  const previewFinal = applyPlanPromotion(previewList, promoEnabled, previewPercent);
+
   async function onSubmit(data: PlanFormValues) {
     if (!firestore) return;
 
+    const promoPercent = normalizePromoPercent(data.promoPercent);
+    const priceMonthly = data.tier === 'free' ? 0 : Math.round(data.priceMonthly * 100) / 100;
+    const priceYearly = data.tier === 'free' ? 0 : Math.round(data.priceYearly * 100) / 100;
+    const activePrice = data.interval === 'year' ? priceYearly : priceMonthly;
     const planData = {
-      ...data,
+      name: data.name.trim(),
+      description: data.description.trim(),
+      tier: data.tier,
+      price: activePrice,
+      priceMonthly,
+      priceYearly,
+      interval: data.interval,
+      promoEnabled: data.promoEnabled,
+      promoPercent,
+      billingModel: 'one-time' as const,
       features: data.features.map((f) => f.value),
+      isPopular: data.isPopular,
     };
 
     try {
@@ -127,7 +203,9 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
         <SheetHeader>
           <SheetTitle>{plan ? 'Edit Plan' : 'Create New Plan'}</SheetTitle>
           <SheetDescription>
-            {plan ? 'Update the details of this plan.' : 'Fill in the details for the new plan.'}
+            {plan
+              ? 'Update the public pricing card, subscription period, prices and promotion.'
+              : 'Fill in the details for the new plan.'}
           </SheetDescription>
         </SheetHeader>
         <Form {...form}>
@@ -161,7 +239,7 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
                         </select>
                       </FormControl>
                       <p className="hint">
-                        Match this card to a FinKeep tier. Checkout prices are configured separately with PayPal.
+                        Match this card to a FinKeep tier. Checkout is charged separately by PayPal.
                       </p>
                       <FormMessage />
                     </FormItem>
@@ -180,19 +258,121 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="price"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Price (USD one-time / access period)</FormLabel>
-                      <FormControl>
-                        <Input type="number" step=".01" min="0" placeholder="9.99" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+
+                <div className="rounded-xl border p-4 space-y-4">
+                  <div>
+                    <h3 className="font-semibold">Subscription period</h3>
+                    <p className="hint">
+                      One-time payment grants access for the selected period. The active period&apos;s
+                      price is used on the pricing page and when setting new expiry dates.
+                    </p>
+                  </div>
+                  <FormField
+                    control={form.control}
+                    name="interval"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Access period</FormLabel>
+                        <FormControl>
+                          <select className="field" {...field}>
+                            <option value="month">Monthly · 1 month access</option>
+                            <option value="year">Yearly · 12 months access</option>
+                          </select>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <FormField
+                      control={form.control}
+                      name="priceMonthly"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Monthly price (USD)</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              step=".01"
+                              min="0"
+                              placeholder="14.99"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="priceYearly"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Yearly price (USD)</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              step=".01"
+                              min="0"
+                              placeholder="149.90"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-xl border p-4 space-y-4">
+                  <FormField
+                    control={form.control}
+                    name="promoEnabled"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between gap-4">
+                        <div className="space-y-1">
+                          <FormLabel>Price promotion</FormLabel>
+                          <p className="hint">
+                            Show a discounted price on the pricing page for the active period.
+                          </p>
+                          <FormMessage />
+                        </div>
+                        <FormControl>
+                          <Switch checked={field.value} onCheckedChange={field.onChange} />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="promoPercent"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Promotion percentage</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            step=".01"
+                            min="0"
+                            max="100"
+                            placeholder="20"
+                            disabled={!promoEnabled}
+                            {...field}
+                          />
+                        </FormControl>
+                        <p className="hint">
+                          Active price: {priceLabel(previewList)}
+                          {promoEnabled && previewPercent > 0
+                            ? ` · Promotional price: ${priceLabel(previewFinal)} (${normalizePromoPercent(previewPercent)}% off)`
+                            : ' · Promotion off'}
+                        </p>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
                 <div>
                   <FormLabel>Features</FormLabel>
                   <div className="space-y-2 mt-2">

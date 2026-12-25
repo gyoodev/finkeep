@@ -1,5 +1,7 @@
 export type PlanTier = 'free' | 'pro' | 'ultra';
 
+export type BillingInterval = 'month' | 'year';
+
 export const PLAN_ORDER: PlanTier[] = ['free', 'pro', 'ultra'];
 
 export type PlanFeature =
@@ -57,13 +59,17 @@ export type PlanDefinition = {
   tier: PlanTier;
   name: string;
   price: number;
+  priceMonthly?: number;
+  priceYearly?: number;
   tagline: string;
   description: string;
   features: string[];
   isPopular: boolean;
   minPlan?: PlanTier;
   billingModel?: 'recurring' | 'one-time';
-  interval?: 'month' | 'year';
+  interval?: BillingInterval;
+  promoEnabled?: boolean;
+  promoPercent?: number;
 };
 
 export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
@@ -71,6 +77,8 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     tier: 'free',
     name: 'Free',
     price: 0,
+    priceMonthly: 0,
+    priceYearly: 0,
     tagline: 'Start tracking',
     description: 'For building a clear picture of your everyday spending and first savings goals.',
     features: [
@@ -81,11 +89,17 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
       'CSV and Excel exports',
     ],
     isPopular: false,
+    billingModel: 'one-time',
+    interval: 'month',
+    promoEnabled: false,
+    promoPercent: 0,
   },
   pro: {
     tier: 'pro',
     name: 'Pro',
     price: 14.99,
+    priceMonthly: 14.99,
+    priceYearly: 149.9,
     tagline: 'Complete wealth toolkit',
     description: 'For active investors and households that want advanced analysis and AI reporting.',
     features: [
@@ -101,11 +115,15 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     minPlan: 'pro',
     billingModel: 'one-time',
     interval: 'month',
+    promoEnabled: false,
+    promoPercent: 0,
   },
   ultra: {
     tier: 'ultra',
     name: 'Ultra',
     price: 24.99,
+    priceMonthly: 2.49,
+    priceYearly: 24.99,
     tagline: 'Maximum power',
     description: 'For power users and enterprises that want everything advanced.',
     features: [
@@ -120,8 +138,119 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     minPlan: 'pro',
     billingModel: 'one-time',
     interval: 'year',
+    promoEnabled: false,
+    promoPercent: 0,
   },
 };
+
+export type EffectivePlanPricing = {
+  interval: BillingInterval;
+  priceMonthly: number;
+  priceYearly: number;
+  listPrice: number;
+  promoEnabled: boolean;
+  promoPercent: number;
+  finalPrice: number;
+  discountPercent: number;
+  discountAmount: number;
+};
+
+function finiteNumber(value: unknown): number | null {
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim()
+        ? Number(value)
+        : NaN;
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function normalizeBillingInterval(
+  value: unknown,
+  fallback: BillingInterval = 'month',
+): BillingInterval {
+  return value === 'month' || value === 'year' ? value : fallback;
+}
+
+export function normalizePromoPercent(value: unknown): number {
+  const parsed = finiteNumber(value);
+  if (parsed === null) return 0;
+  return Math.min(100, Math.max(0, Math.round(parsed * 100) / 100));
+}
+
+export function normalizePlanPrice(value: unknown): number | null {
+  const parsed = finiteNumber(value);
+  if (parsed === null || parsed < 0) return null;
+  return Math.round(parsed * 100) / 100;
+}
+
+export function applyPlanPromotion(
+  price: number,
+  enabled: boolean,
+  percent: number,
+): number {
+  const base = Number.isFinite(price) && price > 0 ? price : 0;
+  const discount = normalizePromoPercent(percent);
+  if (!enabled || discount <= 0 || base <= 0) return base;
+  return Math.max(0, Math.round(base * (100 - discount)) / 100);
+}
+
+/**
+ * Resolve a plan document (including legacy documents that only stored
+ * `price`) into the monthly/yearly prices, active period, promotion and
+ * discounted price shown to customers.
+ */
+export function resolvePlanPricing(
+  source:
+    | {
+        price?: unknown;
+        priceMonthly?: unknown;
+        priceYearly?: unknown;
+        interval?: unknown;
+        promoEnabled?: unknown;
+        promoPercent?: unknown;
+      }
+    | null
+    | undefined,
+  tier: PlanTier = 'free',
+): EffectivePlanPricing {
+  const fallback = PLAN_CATALOG[tier];
+  const interval = normalizeBillingInterval(source?.interval, fallback.interval ?? 'month');
+  const legacy = normalizePlanPrice(source?.price);
+  const priceMonthly =
+    tier === 'free'
+      ? 0
+      : (normalizePlanPrice(source?.priceMonthly) ??
+        legacy ??
+        fallback.priceMonthly ??
+        fallback.price);
+  const priceYearly =
+    tier === 'free'
+      ? 0
+      : (normalizePlanPrice(source?.priceYearly) ??
+        legacy ??
+        fallback.priceYearly ??
+        fallback.price);
+  const promoEnabled =
+    typeof source?.promoEnabled === 'boolean'
+      ? source.promoEnabled
+      : Boolean(fallback.promoEnabled);
+  const promoPercent = normalizePromoPercent(source?.promoPercent ?? fallback.promoPercent ?? 0);
+  const listPrice = interval === 'year' ? priceYearly : priceMonthly;
+  const finalPrice = applyPlanPromotion(listPrice, promoEnabled, promoPercent);
+  const discountAmount = Math.max(0, Math.round((listPrice - finalPrice) * 100) / 100);
+  return {
+    interval,
+    priceMonthly,
+    priceYearly,
+    listPrice,
+    promoEnabled,
+    promoPercent,
+    finalPrice,
+    discountPercent: promoEnabled ? promoPercent : 0,
+    discountAmount,
+  };
+}
 
 export const PLAN_COMPARISON: { feature: string; free: string; pro: string; ultra: string }[] = [
   { feature: 'Accounts', free: '3', pro: 'Unlimited', ultra: 'Unlimited' },
@@ -172,13 +301,18 @@ export const PLAN_RANK: Record<PlanTier, number> = { free: 0, pro: 1, ultra: 2 }
 
 export const planName = (plan: PlanTier) => PLAN_CATALOG[plan].name;
 
-export function normalizePlan(value: unknown): PlanTier {
+export function normalizePlanTier(value: unknown): PlanTier | null {
   const name = String(value ?? '')
     .trim()
     .toLowerCase();
   if (name === 'ultra') return 'ultra';
   if (name === 'pro' || name === 'plus') return 'pro';
-  return 'free';
+  if (name === 'free') return 'free';
+  return null;
+}
+
+export function normalizePlan(value: unknown): PlanTier {
+  return normalizePlanTier(value) ?? 'free';
 }
 
 export function planAtLeast(plan: PlanTier, required: PlanTier): boolean {
@@ -192,16 +326,24 @@ export function planHas(plan: PlanTier, feature: PlanFeature): boolean {
 export const ACTIVE_SUBSCRIPTION_STATUSES = ['active', 'trialing'];
 
 /** Number of months a one-time plan grants access for (Pro = 1, Ultra = 12). */
-export function planTermMonths(plan: PlanTier): number | null {
+export function planTermMonths(plan: PlanTier, interval?: BillingInterval): number | null {
   if (plan === 'free') return null;
   const definition = PLAN_CATALOG[plan];
   if (definition.billingModel !== 'one-time') return null;
-  return definition.interval === 'year' ? 12 : 1;
+  const active = normalizeBillingInterval(
+    interval ?? definition.interval,
+    definition.interval ?? 'month',
+  );
+  return active === 'year' ? 12 : 1;
 }
 
 /** End of the active period for a one-time plan, preserving the day of month. */
-export function planPeriodEnd(plan: PlanTier, from = new Date()): Date | null {
-  const months = planTermMonths(plan);
+export function planPeriodEnd(
+  plan: PlanTier,
+  from = new Date(),
+  interval?: BillingInterval,
+): Date | null {
+  const months = planTermMonths(plan, interval);
   if (!months) return null;
   const end = new Date(from.getTime());
   const day = end.getUTCDate();
@@ -256,7 +398,17 @@ export function resolveSubscriptionPlan(data: unknown): PlanTier {
   return 'free';
 }
 
-export const planPriceLabel = (plan: PlanTier) => {
-  const price = PLAN_CATALOG[plan].price;
+export const planPriceLabel = (plan: PlanTier, interval?: BillingInterval) => {
+  const definition = PLAN_CATALOG[plan];
+  const activeInterval = normalizeBillingInterval(
+    interval ?? definition.interval,
+    definition.interval ?? 'month',
+  );
+  const price =
+    plan === 'free'
+      ? 0
+      : activeInterval === 'year'
+        ? (definition.priceYearly ?? definition.price)
+        : (definition.priceMonthly ?? definition.price);
   return price === 0 ? '$0' : `$${price.toFixed(2)}`;
 };

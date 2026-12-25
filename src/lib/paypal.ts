@@ -7,6 +7,7 @@ import {
   planPeriodEnd,
   type PlanTier,
 } from '@/lib/plans';
+import { loadPlanPricing } from '@/lib/plan-config-server';
 
 type PaidTier = Exclude<PlanTier, 'free'>;
 
@@ -267,6 +268,7 @@ export async function applyPayPalSubscription(
         : null;
   const status = normalizePayPalStatus(statusOverride ?? subscription.status);
   const created = epochSeconds(subscription.create_time);
+  const pricing = tier ? await loadPlanPricing(db, tier) : null;
   const ref = db.collection('subscriptions').doc(uid);
   const mappingRef = db.collection('paypalSubscriptions').doc(subscription.id);
 
@@ -320,7 +322,7 @@ export async function applyPayPalSubscription(
       if (sameSubscription && samePlan && previousExpiry && !previousExpired) {
         expiresAt = previousExpiry;
       } else {
-        const end = planPeriodEnd(tier, now);
+        const end = planPeriodEnd(tier, now, pricing?.interval);
         expiresAt = end ? end.toISOString() : null;
       }
     } else if (!expiresAt && previousExpiry) {
@@ -348,7 +350,9 @@ export async function applyPayPalSubscription(
       pro: plan !== 'free',
       ultra: plan === 'ultra',
       billingModel: tier ? PLAN_CATALOG[tier].billingModel || 'recurring' : null,
-      interval: tier ? PLAN_CATALOG[tier].interval || null : null,
+      interval: tier ? pricing?.interval || PLAN_CATALOG[tier].interval || null : null,
+      promoPercent:
+        tier && pricing?.promoEnabled ? pricing.promoPercent : null,
       paypalPlanId: subscription.plan_id || null,
       expiresAt,
     });

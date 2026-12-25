@@ -30,6 +30,7 @@ import {
   PLAN_ORDER,
   planAtLeast,
   planName,
+  resolvePlanPricing,
   type PlanTier,
 } from '@/lib/plans';
 import { cn } from '@/lib/utils';
@@ -285,12 +286,9 @@ export function Plans({ account, status, offline }: Props) {
           const doc = (plans || []).find((plan) => docMatches(plan, tier)) || null;
           const Icon = icons[tier];
           const current = activePlan === tier;
-          const price =
-            tier === 'free'
-              ? 0
-              : typeof doc?.price === 'number' && doc.price > 0
-                ? doc.price
-                : catalog.price;
+          const pricing = resolvePlanPricing(doc, tier);
+          const price = pricing.finalPrice;
+          const hasPromo = pricing.promoEnabled && pricing.discountAmount > 0;
           const features = doc?.features?.length ? doc.features : catalog.features;
           const descriptionText = doc?.description?.trim() || catalog.description;
           const badge = current
@@ -335,14 +333,22 @@ export function Plans({ account, status, offline }: Props) {
               </div>
               <p className="hint">{descriptionText}</p>
               <div>
-                <strong className="text-4xl">${priceLabel(price)}</strong>
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <strong className="text-4xl">${priceLabel(price)}</strong>
+                  {hasPromo && (
+                    <s className="text-muted-foreground text-sm">${priceLabel(pricing.listPrice)}</s>
+                  )}
+                  {hasPromo && (
+                    <span className="rounded-full bg-accent text-primary px-2 py-0.5 text-xs font-semibold">
+                      {pricing.promoPercent}% off
+                    </span>
+                  )}
+                </div>
                 <span className="hint">
                   {' '}
                   {tier === 'free'
                     ? 'forever'
-                    : catalog.billingModel === 'one-time'
-                      ? `one-time · ${catalog.interval === 'year' ? '12 months' : '1 month'} access`
-                      : 'USD / month'}
+                    : `one-time · ${pricing.interval === 'year' ? '12 months' : '1 month'} access`}
                 </span>
               </div>
               <ul className="space-y-3 flex-1">
@@ -436,14 +442,14 @@ export function Plans({ account, status, offline }: Props) {
 
       <p className="hint">
         {billing
-          ? 'Pro is a one-time $14.99 payment for 1 month of access. Ultra is a one-time $24.99 payment for 12 months of access. Confirm the final price, currency and terms in PayPal before paying. AI requests and scan attempts count toward monthly limits.'
+          ? 'Pro and Ultra are one-time payments for the access period shown on each card. Confirm the final price, currency and terms in PayPal before paying. Promotional prices are shown for reference until PayPal confirms the charge. AI requests and scan attempts count toward monthly limits.'
           : 'Billing checkout is disabled in this deployment. Plan limits and tool access are still enforced according to the account’s current plan; an administrator can change it.'}
       </p>
 
       {extraPlans.map((plan) => (
         <details key={plan.id} className="panel">
           <summary className="cursor-pointer font-semibold">
-            {plan.name} · ${plan.price} USD / month · not available online
+            {plan.name} · ${priceLabel(plan.price)} USD {plan.interval === 'year' ? '/ year' : '/ month'} · not available online
           </summary>
           <p>{plan.description}</p>
           <ul>

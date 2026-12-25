@@ -109,6 +109,12 @@ export type Plan = {
     name: string;
     description: string;
     price: number;
+    priceMonthly?: number;
+    priceYearly?: number;
+    interval?: 'month' | 'year';
+    billingModel?: 'one-time' | 'recurring';
+    promoEnabled?: boolean;
+    promoPercent?: number;
     features: string[];
     isPopular: boolean;
     tier?: 'free' | 'pro' | 'ultra';

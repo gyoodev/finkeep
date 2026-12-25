@@ -25,7 +25,8 @@ Deploy the updated `firestore.rules` before using `/admin`. Provision the first 
 - Inbox treats legacy messages without a status as New. Select up to 200 messages for a status change. Reply opens the device's email application.
 - Asset prices are shared numeric reference values. There is no conversion between portfolio currencies. Verify units before publishing. Changing the public plan descriptions does not change PayPal prices. **Refresh live prices** in `/admin/assets` calls the admin-only `POST /api/admin/assets/refresh` route, which quotes stocks and metals through Yahoo Finance and crypto through CoinGecko (falling back to Yahoo), updates each `assets/{id}` price and `updatedAt`, and logs an `adminEvents` entry per updated asset. Per-symbol failures are returned without discarding successful quotes.
 - App-wide settings live in `settings/app`, edited from `/admin/settings`. The admin page controls billing checkout, site tool availability, app name, description, support email, and per-page SEO metadata. Firestore rules allow public reads of `settings/app` and admin-only writes. Billing checkout disabled from settings still enforces Free, Pro and Ultra plan limits and tool access from each account's stored subscription; only checkout and billing management routes are disabled.
-- Use **Plans → Add default plans** in `/admin/plans` or run `npm run seed:plans` with Firebase Admin credentials to create or update the Free, Pro and Ultra `plans` documents. The command is idempotent and keeps the built-in catalog descriptions, prices and features.
+- Use **Plans → Add default plans** in `/admin/plans` or run `npm run seed:plans` with Firebase Admin credentials to create or update the Free, Pro and Ultra `plans` documents. The command is idempotent and seeds the built-in descriptions, monthly/yearly prices, access period, promotion defaults and features.
+- Edit a plan in `/admin/plans` to manage its **subscription access period** (Monthly = 1 month, Yearly = 12 months), separate **monthly and yearly prices**, and an optional **price promotion** (on/off switch plus percentage). Saving updates `priceMonthly`, `priceYearly`, `interval`, `promoEnabled`, `promoPercent` and keeps legacy `price` set to the active period's list price. Public pricing cards show the active period price and any promotional discount; new checkout/expiry calculations read the saved plan's period through `src/lib/plan-config-server.ts`. PayPal still controls the actual charged amount.
 - Each panel mutation writes an `adminEvents` entry with the actor, target path, action and server timestamp in the same commit. This log covers panel actions. Direct console, SDK, and billing webhook changes are outside its scope.
 
 ## Optional billing
@@ -37,10 +38,18 @@ Billing checkout defaults to off: while `NEXT_PUBLIC_BILLING` is not `true` and 
 Plans and limits (list prices shown in the app; PayPal controls the actual charge):
 
 - **Free**: 3 accounts, 5 monthly budgets, 2 savings goals, 15 AI requests and 3 receipt scans per month, transaction tracking, calendar, bills and CSV/Excel exports.
-- **Pro** ($14.99 one-time for 1 month of access): unlimited accounts, budgets and goals; 1,000 AI requests and 100 scans per month; Portfolio X-ray; Debt Payoff Optimizer (avalanche vs snowball); Monthly AI Advisor Report; printable PDF reports.
-- **Ultra** ($24.99 one-time for 12 months of access): everything in Pro; 5,000 AI assistant messages and 500 receipt scans per month; Advanced AI predictive insights; Priority email support; Custom financial reporting; Team collaboration and shared dashboards.
+- **Pro** (default $14.99 one-time monthly access; optional yearly price): unlimited accounts, budgets and goals; 1,000 AI requests and 100 scans per month; Portfolio X-ray; Debt Payoff Optimizer (avalanche vs snowball); Monthly AI Advisor Report; printable PDF reports.
+- **Ultra** (default $24.99 one-time yearly access; optional monthly price): everything in Pro; 5,000 AI assistant messages and 500 receipt scans per month; Advanced AI predictive insights; Priority email support; Custom financial reporting; Team collaboration and shared dashboards.
 
-PayPal returns and verified webhooks write `subscriptions/{uid}` with `plan` and `tier` (`pro`, `ultra`, or `free` when inactive), a derived `pro` flag for compatibility, `provider: "paypal"`, `billingModel`, `interval`, `expiresAt`, map subscriptions in `paypalSubscriptions/{subscriptionId}`, and store completed sales in `payments/{saleId}`. Clients have no write permission for these collections. `/api/genkit` treats an expired `expiresAt` as Free, enforces monthly AI and scan limits by tier, requires Pro for the `advisorReport` flow, and passes the resolved tier to the assistant prompt. Client-side plan controls and account/budget/goal limits on planning tools are interface gates; a client with direct Firestore access can bypass them. Add server-enforced quotas before relying on them for revenue. Existing paid subscribers are sent to PayPal's automatic payments page to manage their subscription instead of opening a second one. Validate store purchase policies before enabling billing in native apps.
+PayPal returns and verified webhooks write `subscriptions/{uid}` with `plan` and `tier` (`pro`, `ultra`, or `free` when inactive), a derived `pro` flag for compatibility, `provider: "paypal"`, `billingModel`, `interval` (from the saved plan period), `promoPercent` when a promotion is active, `expiresAt`, map subscriptions in `paypalSubscriptions/{subscriptionId}`, and store completed sales in `payments/{saleId}`. Clients have no write permission for these collections. `/api/genkit` treats an expired `expiresAt` as Free, enforces monthly AI and scan limits by tier, requires Pro for the `advisorReport` flow, and passes the resolved tier to the assistant prompt. Client-side plan controls and account/budget/goal limits on planning tools are interface gates; a client with direct Firestore access can bypass them. Add server-enforced quotas before relying on them for revenue. Existing paid subscribers are sent to PayPal's automatic payments page to manage their subscription instead of opening a second one. Validate store purchase policies before enabling billing in native apps.
+
+Plan documents edited from `/admin/plans` control the public pricing display and the access period used for new one-time subscriptions:
+
+- `priceMonthly` / `priceYearly`: separate USD list prices for each period.
+- `interval`: `'month'` or `'year'`; the active period shown on the pricing card and used to derive `expiresAt` (1 or 12 months).
+- `promoEnabled` / `promoPercent`: optional percentage discount shown on the pricing card for the active period. Turning the switch off clears the displayed discount; PayPal confirms the final charge.
+- `price`: kept in sync with the active period's list price for older clients and list ordering.
+- `billingModel`: `'one-time'` (the current PayPal checkout model).
 
 ## One-Time Payments
 
@@ -59,15 +68,17 @@ FinKeep now supports one-time payments for the Pro and Ultra plans. When enabled
 
 **Configuration:**
 - Set `NEXT_PUBLIC_BILLING=true` and configure PayPal credentials
-- Plans are pre-configured with `billingModel: 'one-time'` and appropriate `interval` (`month` for Pro, `year` for Ultra)
+- Plans default to `billingModel: 'one-time'` with an editable `interval` (`month` = 1 month, `year` = 12 months), separate monthly/yearly prices and optional promotion percentage in `/admin/plans`
 - The cron job uses `SUBSCRIPTION_SWEEP_DAYS` environment variable (default 30) for legacy subscriptions without an `expiresAt` field; one-time plans always expire from `expiresAt`.
 - A `subscriptions/{uid}` record whose `expiresAt` has passed is treated as Free immediately, even before the daily cron runs.
 - Webhook `/api/paypal/webhook` must be configured for subscription events
 
 **Plan document fields:**
 - `billingModel`: `'one-time'` (for one-time plans)
-- `interval`: `'month'` or `'year'` (determines the active period)
-- `expiresAt`: ISO date string when the subscription expires (set automatically)
+- `interval`: `'month'` or `'year'` (the active access period managed in `/admin/plans`)
+- `priceMonthly` / `priceYearly`: monthly and yearly list prices
+- `promoEnabled` / `promoPercent`: promotion switch and percentage
+- `expiresAt`: ISO date string when the subscription expires (set automatically from the saved plan period)
 
 ## Mobile
 

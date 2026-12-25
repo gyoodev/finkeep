@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLAN_CATALOG } from '../src/lib/plans';
+import { loadPlanPricing } from '../src/lib/plan-config-server';
 import { matchesPlanSeed, PLAN_SEEDS } from '../src/lib/plan-seed';
 import {
   createPayPalSubscription,
@@ -51,6 +52,11 @@ test('default plan seeds cover the catalog and match existing plan records', () 
     const plan = PLAN_CATALOG[seed.tier];
     assert.equal(seed.name, plan.name);
     assert.equal(seed.price, plan.price);
+    assert.equal(seed.priceMonthly, plan.priceMonthly);
+    assert.equal(seed.priceYearly, plan.priceYearly);
+    assert.equal(seed.interval, plan.interval);
+    assert.equal(seed.promoEnabled, Boolean(plan.promoEnabled));
+    assert.equal(seed.promoPercent, plan.promoPercent);
     assert.deepEqual(seed.features, plan.features);
     assert.equal(seed.isPopular, plan.isPopular);
   }
@@ -58,6 +64,46 @@ test('default plan seeds cover the catalog and match existing plan records', () 
   assert.equal(matchesPlanSeed({ tier: 'ultra' }, PLAN_SEEDS[2]), true);
   assert.equal(matchesPlanSeed({ name: 'Starter' }, PLAN_SEEDS[0]), false);
   assert.equal(matchesPlanSeed(null, PLAN_SEEDS[0]), false);
+});
+
+test('server plan pricing reads saved periods, dual prices and promotions', async () => {
+  const db = {
+    collection: () => ({
+      get: async () => ({
+        docs: [
+          {
+            id: 'pro-doc',
+            data: () => ({
+              tier: 'pro',
+              price: 10,
+              priceMonthly: 10,
+              priceYearly: 99,
+              interval: 'year',
+              promoEnabled: true,
+              promoPercent: 15,
+            }),
+          },
+        ],
+      }),
+    }),
+  };
+  const pricing = await loadPlanPricing(db as never, 'pro');
+  assert.equal(pricing.interval, 'year');
+  assert.equal(pricing.listPrice, 99);
+  assert.equal(pricing.finalPrice, 84.15);
+  assert.equal(pricing.promoEnabled, true);
+  assert.equal(pricing.promoPercent, 15);
+
+  const fallback = await loadPlanPricing(
+    {
+      collection: () => ({
+        get: async () => ({ docs: [] }),
+      }),
+    } as never,
+    'ultra',
+  );
+  assert.equal(fallback.interval, PLAN_CATALOG.ultra.interval);
+  assert.equal(fallback.finalPrice, PLAN_CATALOG.ultra.priceYearly);
 });
 
 test('PayPal statuses normalize to billing states', () => {

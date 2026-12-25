@@ -13,6 +13,7 @@ import { PlanSheet } from './plans/plan-sheet';
 import { SeedPlans } from './plans/seed-plans';
 import { AssetPriceRefresh } from './assets/refresh-prices';
 import { AssetEditor, Details } from './record-actions';
+import { normalizePlanTier, resolvePlanPricing } from '@/lib/plans';
 import {
   failure,
   financial,
@@ -35,7 +36,7 @@ const descriptions: Record<Source, string> = {
   subscriptions: 'Subscription states for Free, Pro and Ultra. Changes are managed through the billing provider.',
   payments: 'Recorded subscription payments from PayPal. Totals are grouped by currency.',
   assets: 'Maintain the reference prices shown in portfolios and watchlists.',
-  plans: 'Manage public pricing cards. Checkout prices are configured separately in PayPal.',
+  plans: 'Manage public pricing cards, access periods, monthly and yearly prices, promotions and features. Checkout is charged separately by PayPal.',
   sessions: 'Last dashboard heartbeat per user. Activity is an estimate, updated every five minutes.',
   adminEvents: 'History of changes saved through this panel. Entries cannot be edited here.',
 };
@@ -48,7 +49,7 @@ const headings: Record<Source, string[]> = {
   subscriptions: ['Customer', 'Status', 'Started'],
   payments: ['Invoice', 'Currency', 'Paid'],
   assets: ['Symbol', 'Asset class', 'Reference price'],
-  plans: ['Plan', 'Visibility', 'Monthly price'],
+  plans: ['Plan', 'Period', 'Price'],
   sessions: ['User ID', 'Activity', 'Last seen'],
   adminEvents: ['Action', 'Collection', 'When'],
 };
@@ -115,14 +116,27 @@ function describe(item: Entry, source: Source, currency: string) {
         Number(d.price).toLocaleString(undefined, { maximumFractionDigits: 8 }),
         d.price,
       );
-    case 'plans':
+    case 'plans': {
+      const tier = normalizePlanTier(d.tier) ?? normalizePlanTier(d.name) ?? 'free';
+      const pricing = resolvePlanPricing(d, tier);
+      const period = tier === 'free' ? 'Free' : pricing.interval === 'year' ? 'Yearly' : 'Monthly';
+      const detail = [
+        tier === 'free'
+          ? 'Free plan'
+          : `${money(pricing.priceMonthly, 'USD')} / mo · ${money(pricing.priceYearly, 'USD')} / yr`,
+        pricing.promoEnabled ? `Promo ${pricing.promoPercent}% off` : 'No promotion',
+        d.description,
+      ]
+        .filter(Boolean)
+        .join(' · ');
       return data(
         d.name,
-        d.description,
-        d.isPopular ? 'Featured' : 'Standard',
-        money(d.price, 'USD'),
-        d.price,
+        detail,
+        period,
+        money(pricing.finalPrice, 'USD'),
+        pricing.listPrice,
       );
+    }
     case 'sessions':
       return data(
         id,

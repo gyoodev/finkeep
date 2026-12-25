@@ -1,10 +1,22 @@
-import { PLAN_CATALOG, PLAN_ORDER, type PlanTier } from '@/lib/plans';
+import {
+  PLAN_CATALOG,
+  PLAN_ORDER,
+  normalizeBillingInterval,
+  normalizePromoPercent,
+  type BillingInterval,
+  type PlanTier,
+} from '@/lib/plans';
 
 export type PlanSeed = {
   tier: PlanTier;
   name: string;
   description: string;
   price: number;
+  priceMonthly: number;
+  priceYearly: number;
+  interval: BillingInterval;
+  promoEnabled: boolean;
+  promoPercent: number;
   features: string[];
   isPopular: boolean;
 };
@@ -16,6 +28,11 @@ export const PLAN_SEEDS: PlanSeed[] = PLAN_ORDER.map((tier) => {
     name: plan.name,
     description: plan.description,
     price: plan.price,
+    priceMonthly: plan.priceMonthly ?? plan.price,
+    priceYearly: plan.priceYearly ?? plan.price,
+    interval: normalizeBillingInterval(plan.interval),
+    promoEnabled: Boolean(plan.promoEnabled),
+    promoPercent: normalizePromoPercent(plan.promoPercent),
     features: [...plan.features],
     isPopular: plan.isPopular,
   };
