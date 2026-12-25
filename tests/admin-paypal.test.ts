@@ -12,9 +12,25 @@ import {
   type PayPalSubscription,
 } from '../src/lib/paypal';
 
-test('PayPal config reads sandbox/live settings', async () => {
-  const sandbox = paypalConfig();
-  assert.equal(sandbox?.baseUrl, 'https://api-m.sandbox.paypal.com');
+test('PayPal config reads sandbox/live settings', () => {
+  const keys = ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_ENV', 'PAYPAL_API_BASE'] as const;
+  const saved = new Map(keys.map((key) => [key, process.env[key]]));
+  try {
+    process.env.PAYPAL_CLIENT_ID = 'client';
+    process.env.PAYPAL_CLIENT_SECRET = 'secret';
+    delete process.env.PAYPAL_ENV;
+    delete process.env.PAYPAL_API_BASE;
+    const sandbox = paypalConfig();
+    assert.equal(sandbox?.baseUrl, 'https://api-m.sandbox.paypal.com');
+    process.env.PAYPAL_ENV = 'live';
+    assert.equal(paypalConfig()?.baseUrl, 'https://api-m.paypal.com');
+  } finally {
+    for (const key of keys) {
+      const value = saved.get(key);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
 
 test('PayPal management URL', () => {

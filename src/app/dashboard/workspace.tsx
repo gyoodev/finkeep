@@ -27,7 +27,7 @@ function useStore() {
   const subscription = useLiveDoc<{ plan?: PlanTier; tier?: string; pro: boolean; status: string }>(
     useMemoFirebase(() => (billing ? doc(firestore, 'subscriptions', uid) : null), [billing, firestore, uid]),
   );
-  const plan: PlanTier = billing ? resolveSubscriptionPlan(subscription.data) : 'pro';
+  const plan: PlanTier = billing ? resolveSubscriptionPlan(subscription.data) : 'ultra';
   const pro = plan === 'pro';
   const plus = planAtLeast(plan, 'pro');
   const can = (feature: PlanFeature) => planHas(plan, feature);

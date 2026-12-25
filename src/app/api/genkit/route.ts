@@ -79,7 +79,7 @@ async function processRequest(req: NextRequest) {
     }
 
     const billing = process.env.NEXT_PUBLIC_BILLING === 'true';
-    let tier: PlanTier = 'pro';
+    let tier: PlanTier = 'ultra';
 
     if (billing) {
       const { db } = initializeFirebase();

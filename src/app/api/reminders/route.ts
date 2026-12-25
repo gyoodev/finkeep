@@ -21,66 +21,65 @@ async function reminders(request: Request) {
   const { db, app } = initializeFirebase();
   const now = new Date(),
     date = now.toISOString().slice(0, 10);
+  const nowMs = now.getTime();
   let sent = 0;
+  let expired = 0;
 
-  // --- Daily expired/stale PayPal subscription sweep ---
-  const sweepDays = Number(process.env.SUBSCRIPTION_SWEEP_DAYS ?? '30');
+  // --- Daily one-time PayPal subscription expiry sweep ---
+  const sweepRaw = Number(process.env.SUBSCRIPTION_SWEEP_DAYS ?? '30');
+  const sweepDays = Number.isFinite(sweepRaw) && sweepRaw > 0 ? sweepRaw : 30;
+  const sweepStartMs = nowMs - sweepDays * 86_400_000;
   const subsSnap = await db.collection('subscriptions').get();
   for (const subDoc of subsSnap.docs) {
     const data = subDoc.data();
     const status = String(data.status || '');
     const subscription = String(data.subscription || '');
     const provider = String(data.provider || '');
-    const expiresAt = data.expiresAt ? new Date(data.expiresAt) : null;
-    const isOneTimeExpired = expiresAt && expiresAt < now;
-    
     // Sweep only active/active-like PayPal subscriptions
-    if (
-      provider !== 'paypal' ||
-      !['active', 'trialing'].includes(status) ||
-      !subscription
-    )
-      continue;
-    
-    // Check if subscription has expired (either no recent payment or expiry date passed)
+    if (provider !== 'paypal' || !['active', 'trialing'].includes(status)) continue;
+
+    const expiryMs = data.expiresAt ? Date.parse(String(data.expiresAt)) : NaN;
     let isExpired = false;
-    
-    // Check one-time expiry date
-    if (isOneTimeExpired) {
-      isExpired = true;
-    }
-    // Check no recent payment (existing logic)
-    else {
+    if (Number.isFinite(expiryMs)) {
+      // One-time plans expire when their stored active period ends.
+      isExpired = expiryMs <= nowMs;
+    } else if (subscription) {
+      // Legacy records without expiresAt fall back to the recent-payment window.
       const latestPay = await db
         .collection('payments')
         .where('subscription', '==', subscription)
         .orderBy('created', 'desc')
         .limit(1)
         .get();
-      const hasRecentPayment = latestPay.docs.length > 0 && Number(latestPay.docs[0].data()?.created || 0) > now.getTime() / 1000;
-      if (!hasRecentPayment) {
-        isExpired = true;
-      }
+      const latestCreatedMs = Number(latestPay.docs[0]?.data()?.created || 0) * 1000;
+      isExpired = latestCreatedMs <= sweepStartMs;
     }
-    
-    if (isExpired) {
-      // Mark as expired in Firestore
-      await subDoc.ref.update({ status: 'expired' as const });
-      // Send notification to affected user
-      const uid = subDoc.id;
-      const user = db.collection('users').doc(uid);
-      const deviceSnap = await user.collection('devices').limit(1).get();
-      const deviceDoc = deviceSnap.docs[0];
-      if (deviceDoc?.data()?.token) {
-        try {
-          await getMessaging(app).send({
-            token: deviceDoc.data().token,
-            notification: { title: 'FinKeep', body: 'Your subscription has been marked expired. Please renew or contact support.' },
-          });
-          sent++;
-        } catch {
-          // ignore if token invalid
-        }
+    if (!isExpired) continue;
+
+    await subDoc.ref.update({
+      status: 'expired',
+      plan: 'free',
+      tier: 'free',
+      pro: false,
+      ultra: false,
+    });
+    expired++;
+
+    const uid = subDoc.id;
+    const device = await db.collection('devices').doc(uid).get();
+    const token = device.data()?.token;
+    if (token) {
+      try {
+        await getMessaging(app).send({
+          token,
+          notification: {
+            title: 'FinKeep',
+            body: 'Your subscription has expired. Renew from Plans & pricing to restore access.',
+          },
+        });
+        sent++;
+      } catch {
+        // Ignore invalid or expired device tokens.
       }
     }
   }
@@ -108,5 +107,5 @@ async function reminders(request: Request) {
       if (error.code === 'messaging/registration-token-not-registered') await device.ref.delete();
     }
   }
-  return Response.json({ sent, sweep: sweepDays });
+  return Response.json({ sent, expired, sweep: sweepDays });
 }

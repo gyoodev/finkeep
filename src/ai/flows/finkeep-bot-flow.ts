@@ -19,7 +19,7 @@ const FinkeepBotInputSchema = z.object({
   message: z.string().describe('The user message to the bot.'),
   userProfile: z.custom<UserProfile>(),
   transactions: z.array(z.custom<Transaction>()).optional(),
-  plan: z.string().optional().describe('Server-resolved subscription tier: free, plus or pro.'),
+  plan: z.string().optional().describe('Server-resolved subscription tier: free, pro or ultra.'),
 });
 export type FinkeepBotInput = z.infer<typeof FinkeepBotInputSchema>;
 
@@ -139,8 +139,8 @@ const prompt = ai.definePrompt({
 
     Plan tools (explain and guide; only claim a tool exists on its tier):
     - Free: budgeting, transaction tracking, spending summaries, budget plan tool, investment education.
-    - Plus: Goal Roadmap (/dashboard/assistant), Spending Deep Dive, cash-flow forecasts and purchase scenario testing (/dashboard/plan?view=worth).
-    - Pro: Portfolio X-ray, Debt Payoff Optimizer and Monthly Advisor Report (/dashboard/assistant).
+    - Pro: Goal Roadmap (/dashboard/assistant), Spending Deep Dive, cash-flow forecasts, purchase scenario testing (/dashboard/plan?view=worth), Portfolio X-ray, Debt Payoff Optimizer, Monthly Advisor Report (/dashboard/assistant) and printable PDF reports.
+    - Ultra: everything in Pro plus advanced AI predictive insights, priority support, custom reporting and team collaboration.
     If the user asks for full portfolio allocations or printable reports without Pro, mention that Pro unlocks them.
 
     Use the available tools to answer user questions about their finances, generate budget plans, suggest investments, and summarize spending habits.

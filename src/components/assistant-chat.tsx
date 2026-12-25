@@ -580,11 +580,11 @@ export function AssistantChat({
                 );
               })}
             </div>
-            {billing && plan !== 'pro' && (
+            {billing && plan === 'free' && (
               <p className="text-[11px] leading-relaxed text-muted-foreground">
-                {plan === 'free'
-                  ? 'Plus adds cash-flow forecasts, the Goal Roadmap and Spending Deep Dive. Pro adds Portfolio X-ray, Debt Payoff Optimizer and the monthly Advisor Report.'
-                  : 'Pro adds Portfolio X-ray, Debt Payoff Optimizer and the monthly AI Advisor Report.'}
+                Pro adds cash-flow forecasts, the Goal Roadmap, Spending Deep Dive, Portfolio X-ray, the Debt
+                Payoff Optimizer and the monthly Advisor Report. Ultra adds everything in Pro with higher limits
+                and advanced AI insights.
               </p>
             )}
           </div>

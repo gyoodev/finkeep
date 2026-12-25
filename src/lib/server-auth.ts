@@ -51,3 +51,19 @@ export async function verifyBearerRequest(request: Request): Promise<BearerAuthR
     };
   }
 }
+
+/** Verify the caller is signed in AND has an administrator profile. */
+export async function verifyAdminRequest(request: Request): Promise<BearerAuthResult> {
+  const identity = await verifyBearerRequest(request);
+  if (!identity.ok) return identity;
+  try {
+    const { db } = initializeFirebase();
+    const profile = await db.collection('users').doc(identity.uid).get();
+    if (!profile.exists || profile.data()?.role !== 'admin')
+      return { ok: false, status: 403, error: 'Admin access required.' };
+    return identity;
+  } catch (error) {
+    console.error('FinKeep admin verification failed:', errorDetails(error).message);
+    return { ok: false, status: 500, error: 'Admin access could not be verified.' };
+  }
+}

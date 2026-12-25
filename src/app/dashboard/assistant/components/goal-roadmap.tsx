@@ -30,7 +30,7 @@ export function GoalRoadmap() {
         icon={Target}
         title="Goal Roadmap"
         description="Monthly saving needed to hit each target date, based on your recorded progress."
-        badge={<ToolBadge>Plus</ToolBadge>}
+        badge={<ToolBadge>Pro</ToolBadge>}
       />
 
       {!roadmap.length ? (

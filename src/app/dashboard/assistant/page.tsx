@@ -21,7 +21,7 @@ export default function AssistantPage() {
           </span>
           <h1 className="mt-3">FinKeep Assistant</h1>
           <p className="hint mt-1 max-w-2xl">
-            Ask about your numbers, plan ahead with Plus tools and review your wealth with Pro analysis.
+            Ask about your numbers, plan ahead with Pro tools and review your wealth with Ultra analysis.
             Everything is grounded in your recorded data.
           </p>
         </div>

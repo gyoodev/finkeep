@@ -9,8 +9,8 @@ const questions=[
   ['Do I need to share bank credentials?', 'No. You can enter balances and transactions yourself without connecting a bank.'],
   ['How do monthly budgets work?', 'Set a spending limit for a category in Budgets. Record expenses in that category to compare the amount spent this month with your limit.'],
   ['How do I plan for a savings goal?', 'Open Savings goals, set a target and record how much you have set aside. Money reserved for a goal stays part of your cash balance.'],
-  ['What goes into a cash forecast?', 'Forecasts use scheduled items and future entries over the next 30, 60 or 90 days. They exclude unplanned spending, overdue bills and interest. Forecasts and Scenario Lab are available on Plus and Pro.'],
-  ['What do Plus and Pro add?', 'Plus adds unlimited accounts, budgets and goals, higher AI limits, forecasts, Scenario Lab, the Goal Roadmap, Spending Deep Dive and a custom dashboard layout. Pro adds Portfolio X-ray, the Debt Payoff Optimizer, the Monthly AI Advisor Report and printable PDF reports.'],
+  ['What goes into a cash forecast?', 'Forecasts use scheduled items and future entries over the next 30, 60 or 90 days. They exclude unplanned spending, overdue bills and interest. Forecasts and Scenario Lab are available on Pro and Ultra.'],
+  ['What do Pro and Ultra add?', 'Pro adds unlimited accounts, budgets and goals, higher AI limits, forecasts, Scenario Lab, the Goal Roadmap, Spending Deep Dive, custom dashboard layout, Portfolio X-ray, the Debt Payoff Optimizer, the Monthly AI Advisor Report and printable PDF reports. Ultra adds everything in Pro with higher AI and scan limits, advanced AI insights, priority support, custom reporting and team collaboration.'],
   ['Can I export my records?', 'Yes. In Reports, choose a reporting period and export records as a CSV or Excel file. Keep downloaded financial records private.'],
 ];
 export default function FAQ(){

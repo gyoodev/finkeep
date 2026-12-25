@@ -221,7 +221,7 @@ export function Worth() {
           </div>
         ) : (
           <Link href="/dashboard/pricing" className="panel">
-            Unlock forecasts and Scenario Lab with Plus →
+            Unlock forecasts and Scenario Lab with Pro →
           </Link>
         )}
         <div className="panel">

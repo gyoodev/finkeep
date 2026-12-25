@@ -18,8 +18,8 @@ const paypalKeys = [
   'PAYPAL_ENV',
   'PAYPAL_API_BASE',
   'PAYPAL_WEBHOOK_ID',
-  'PAYPAL_PLUS_PLAN_ID',
   'PAYPAL_PRO_PLAN_ID',
+  'PAYPAL_ULTRA_PLAN_ID',
 ] as const;
 
 async function withEnv(
@@ -45,7 +45,7 @@ async function withEnv(
 test('default plan seeds cover the catalog and match existing plan records', () => {
   assert.deepEqual(
     PLAN_SEEDS.map((seed) => seed.tier),
-    ['free', 'plus', 'pro'],
+    ['free', 'pro', 'ultra'],
   );
   for (const seed of PLAN_SEEDS) {
     const plan = PLAN_CATALOG[seed.tier];
@@ -54,8 +54,8 @@ test('default plan seeds cover the catalog and match existing plan records', () 
     assert.deepEqual(seed.features, plan.features);
     assert.equal(seed.isPopular, plan.isPopular);
   }
-  assert.equal(matchesPlanSeed({ name: 'Plus' }, PLAN_SEEDS[1]), true);
-  assert.equal(matchesPlanSeed({ tier: 'pro' }, PLAN_SEEDS[2]), true);
+  assert.equal(matchesPlanSeed({ name: 'Pro' }, PLAN_SEEDS[1]), true);
+  assert.equal(matchesPlanSeed({ tier: 'ultra' }, PLAN_SEEDS[2]), true);
   assert.equal(matchesPlanSeed({ name: 'Starter' }, PLAN_SEEDS[0]), false);
   assert.equal(matchesPlanSeed(null, PLAN_SEEDS[0]), false);
 });
@@ -77,14 +77,14 @@ test('PayPal config reads sandbox/live settings and rejects insecure API bases',
     {
       PAYPAL_CLIENT_ID: 'client',
       PAYPAL_CLIENT_SECRET: 'secret',
-      PAYPAL_PLUS_PLAN_ID: 'P-plus',
       PAYPAL_PRO_PLAN_ID: 'P-pro',
+      PAYPAL_ULTRA_PLAN_ID: 'P-ultra',
       PAYPAL_WEBHOOK_ID: 'WH-1',
     },
     () => {
       const sandbox = paypalConfig();
       assert.equal(sandbox?.baseUrl, 'https://api-m.sandbox.paypal.com');
-      assert.deepEqual(sandbox?.planIds, { plus: 'P-plus', pro: 'P-pro' });
+      assert.deepEqual(sandbox?.planIds, { pro: 'P-pro', ultra: 'P-ultra' });
       assert.equal(sandbox?.webhookId, 'WH-1');
       assert.match(paypalManagementUrl(), /sandbox/);
     },
@@ -162,11 +162,11 @@ test('PayPal checkout creates a subscription with approval redirects', async () 
       {
         PAYPAL_CLIENT_ID: 'checkout-client',
         PAYPAL_CLIENT_SECRET: 'secret',
-        PAYPAL_PLUS_PLAN_ID: 'P-plus',
+        PAYPAL_PRO_PLAN_ID: 'P-pro',
       },
       async () => {
         const result = await createPayPalSubscription({
-          plan: 'plus',
+          plan: 'pro',
           uid: 'uid-1',
           email: 'user@example.com',
           returnUrl: 'https://finkeep.app/api/paypal/return',
@@ -184,7 +184,7 @@ test('PayPal checkout creates a subscription with approval redirects', async () 
           subscriber: { email_address: string };
           application_context: { return_url: string; cancel_url: string };
         };
-        assert.equal(body.plan_id, 'P-plus');
+        assert.equal(body.plan_id, 'P-pro');
         assert.equal(body.custom_id, 'uid-1');
         assert.equal(body.subscriber.email_address, 'user@example.com');
         assert.equal(body.application_context.return_url, 'https://finkeep.app/api/paypal/return');
@@ -198,7 +198,7 @@ test('PayPal checkout creates a subscription with approval redirects', async () 
         await assert.rejects(
           () =>
             createPayPalSubscription({
-              plan: 'pro',
+              plan: 'ultra',
               uid: 'uid-1',
               returnUrl: 'https://finkeep.app/api/paypal/return',
               cancelUrl: 'https://finkeep.app/dashboard/pricing?checkout=cancelled',
@@ -206,7 +206,7 @@ test('PayPal checkout creates a subscription with approval redirects', async () 
           (error: unknown) =>
             error instanceof PayPalError &&
             error.status === 503 &&
-            /Pro PayPal checkout is not configured/.test(error.message),
+            /Ultra PayPal checkout is not configured/.test(error.message),
         );
       },
     );

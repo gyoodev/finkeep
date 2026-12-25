@@ -1,20 +1,22 @@
 import { initializeFirebase } from '@/app/firebase-admin';
 import { preflight, withApiCors } from '@/lib/cors';
-import { verifyBearerRequest } from '@/lib/server-auth';
+import { verifyAdminRequest } from '@/lib/server-auth';
+import { ACTIVE_SUBSCRIPTION_STATUSES, normalizePlan, type PlanTier } from '@/lib/plans';
 import {
-  paypalConfig,
-  revisePayPalSubscription,
-  paypalSubscriptionAction,
+  applyPayPalSubscription,
   capturePayPalSubscriptionPayment,
+  getPayPalSubscription,
+  paypalConfig,
+  paypalManagementUrl,
+  PayPalError,
+  paypalSubscriptionAction,
+  refundPayPalPayment,
+  revisePayPalSubscription,
+  savePayPalTransactionPayment,
   syncPayPalPayments,
   verifyOwnedPayPalSubscription,
-  applyPayPalSubscription,
-  getPayPalSubscription,
-  type PayPalSubscription,
 } from '@/lib/paypal';
-import { PayPalError } from '@/lib/paypal';
 import { siteOrigin } from '@/lib/site-url';
-import type { Firestore } from 'firebase-admin/firestore';
 
 export async function OPTIONS(request: Request) {
   return preflight(request);
@@ -29,104 +31,139 @@ export async function POST(request: Request) {
 }
 
 type AdminAction = 'sync' | 'cancel' | 'suspend' | 'activate' | 'capture' | 'refund' | 'revise';
+const ALLOWED: AdminAction[] = ['sync', 'cancel', 'suspend', 'activate', 'capture', 'refund', 'revise'];
 
 function notConfigured() {
   return Response.json({ error: 'Billing is not configured.' }, { status: 503 });
 }
 
+function text(value: unknown) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 async function overview(request: Request) {
   if (process.env.NEXT_PUBLIC_BILLING !== 'true') return notConfigured();
-  const identity = await verifyBearerRequest(request);
-  if (!identity.ok) return Response.json({ error: identity.error }, { status: identity.status });
+  const admin = await verifyAdminRequest(request);
+  if (!admin.ok) return Response.json({ error: admin.error }, { status: admin.status });
   const { db } = initializeFirebase();
-  const current = (await db.collection('subscriptions').doc(identity.uid).get()).data() || {};
-  const status = String(current.status || 'none');
+  const requestedUid = new URL(request.url).searchParams.get('uid');
+  const uid = requestedUid?.trim() || admin.uid;
+  const current = (await db.collection('subscriptions').doc(uid).get()).data() || {};
+  const rawStatus = String(current.status || 'none');
+  const expiry = typeof current.expiresAt === 'string' ? Date.parse(current.expiresAt) : NaN;
+  const expired =
+    !!current.expiresAt &&
+    Number.isFinite(expiry) &&
+    expiry <= Date.now() &&
+    ACTIVE_SUBSCRIPTION_STATUSES.includes(rawStatus);
+  const status = expired ? 'expired' : rawStatus;
   const subscription = typeof current.subscription === 'string' ? current.subscription : null;
   return Response.json({
-    plan: current.plan ?? current.tier,
+    uid,
+    plan: expired ? 'free' : normalizePlan(current.plan ?? current.tier),
     status,
     provider: current.provider || 'paypal',
     subscription,
-    managementUrl: subscription && ['active', 'trialing'].includes(status) ? paypalManagementUrl() : null,
+    expiresAt: current.expiresAt || null,
+    managementUrl:
+      subscription && ACTIVE_SUBSCRIPTION_STATUSES.includes(status) ? paypalManagementUrl() : null,
   });
+}
+
+async function resolveOwnerUid(
+  db: ReturnType<typeof initializeFirebase>['db'],
+  subscriptionId: string,
+  requestedUid: string,
+  fallbackUid: string,
+) {
+  if (requestedUid) return requestedUid;
+  if (subscriptionId) {
+    const mapping = (await db.collection('paypalSubscriptions').doc(subscriptionId).get()).data();
+    if (typeof mapping?.uid === 'string' && mapping.uid) return mapping.uid;
+    const snap = await db
+      .collection('subscriptions')
+      .where('subscription', '==', subscriptionId)
+      .limit(1)
+      .get();
+    if (snap.docs[0]) return snap.docs[0].id;
+  }
+  return fallbackUid;
 }
 
 async function action(request: Request) {
   if (process.env.NEXT_PUBLIC_BILLING !== 'true') return notConfigured();
-  const identity = await verifyBearerRequest(request);
-  if (!identity.ok) return Response.json({ error: identity.error }, { status: identity.status });
+  const admin = await verifyAdminRequest(request);
+  if (!admin.ok) return Response.json({ error: admin.error }, { status: admin.status });
 
-  const body = await request.json();
-  const act = String(body?.action || '');
-  const allowed: AdminAction[] = ['sync', 'cancel', 'suspend', 'activate', 'capture', 'refund', 'revise'];
+  let body: Record<string, unknown> = {};
+  try {
+    const parsed = await request.json();
+    if (parsed && typeof parsed === 'object') body = parsed as Record<string, unknown>;
+  } catch {
+    return Response.json({ error: 'Invalid JSON body.' }, { status: 400 });
+  }
 
-  if (!allowed.includes(act as AdminAction))
+  const act = text(body.action);
+  if (!ALLOWED.includes(act as AdminAction))
     return Response.json({ error: 'Unsupported action.' }, { status: 400 });
 
-  // Admin role check
   const { db } = initializeFirebase();
-  const adminCheck = await db.collection('users').doc(identity.uid).get();
-  const admin = adminCheck.exists && adminCheck.data()?.role === 'admin';
-  if (!admin) return Response.json({ error: 'Admin access required.' }, { status: 403 });
+  const subscriptionId = text(body.subscriptionId);
+  const requestedUid = text(body.uid);
+  const needsSubscription = act !== 'refund';
+  if (needsSubscription && !subscriptionId)
+    return Response.json({ error: 'subscriptionId is required.' }, { status: 400 });
 
-  const subscriptionId =
-    body?.subscriptionId || (await db.collection('subscriptions').doc(identity.uid).get()).data()?.subscription || '';
+  const uid = await resolveOwnerUid(db, subscriptionId, requestedUid, admin.uid);
+  if (needsSubscription && !uid)
+    return Response.json({ error: 'Could not resolve the subscription owner.' }, { status: 404 });
 
   try {
-    switch (act) {
+    switch (act as AdminAction) {
       case 'sync': {
-        if (!subscriptionId) return Response.json({ error: 'No PayPal subscription linked.' }, { status: 409 });
-        await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
+        await verifyOwnedPayPalSubscription(db, subscriptionId, uid);
         const latest = await getPayPalSubscription(subscriptionId);
-        await applyPayPalSubscription(db, latest as PayPalSubscription);
+        const result = await applyPayPalSubscription(db, latest);
         const paymentsSynced = await syncPayPalPayments(db, subscriptionId, 35);
-        return Response.json({ ok: true, paymentsSynced });
+        return Response.json({ ok: true, ...result, paymentsSynced });
       }
 
-      case 'cancel': case 'suspend': case 'activate':
-        if (!subscriptionId) return Response.json({ error: 'No PayPal subscription linked.' }, { status: 409 });
-        await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
+      case 'cancel':
+      case 'suspend':
+      case 'activate': {
+        await verifyOwnedPayPalSubscription(db, subscriptionId, uid);
         await paypalSubscriptionAction(subscriptionId, act as 'cancel' | 'suspend' | 'activate');
-        const latest2 = await getPayPalSubscription(subscriptionId);
-        await applyPayPalSubscription(db, latest2 as PayPalSubscription);
-        return Response.json({ ok: true, ...(await applyPayPalSubscription(db, latest2 as PayPalSubscription)) });
+        const latest = await getPayPalSubscription(subscriptionId);
+        const result = await applyPayPalSubscription(db, latest);
+        return Response.json({ ok: true, ...result });
+      }
 
-      case 'capture':
-        if (!subscriptionId) return Response.json({ error: 'No PayPal subscription linked.' }, { status: 409 });
-        await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
+      case 'capture': {
+        await verifyOwnedPayPalSubscription(db, subscriptionId, uid);
         const transaction = await capturePayPalSubscriptionPayment(subscriptionId);
         if (!transaction) return Response.json({ ok: true, pending: true });
-        const dbDoc = db.collection('payments').doc(transaction!.id);
-        await dbDoc.set(
-          {
-            provider: 'paypal',
-            source: 'capture',
-            status: 'completed',
-            customer: identity.uid,
-            subscription: subscriptionId,
-            created: Math.floor(Date.now() / 1000),
-            amount: Math.round((transaction.amount_with_breakdown?.gross_amount?.value || 0) * 100),
-            currency: (transaction.amount_with_breakdown?.gross_amount?.currency_code || 'USD').toLowerCase(),
-          },
-          { merge: true }
-        );
-        return Response.json({ ok: true, payment: transaction.id });
+        const payment = await savePayPalTransactionPayment(db, transaction, {
+          uid,
+          subscription: subscriptionId,
+        });
+        return Response.json({ ok: true, payment });
+      }
 
       case 'refund': {
-        const paymentId = String(body?.paymentId || '');
-        if (!paymentId) return Response.json({ error: 'paymentId required.' }, { status: 400 });
-        await verifyOwnedPayPalSubscription(db, subscriptionId || '', identity.uid);
-        await refundPayPalPayment(db, paymentId, body?.amount);
+        const paymentId = text(body.paymentId);
+        if (!paymentId) return Response.json({ error: 'paymentId is required.' }, { status: 400 });
+        const amount = typeof body.amount === 'number' ? body.amount : undefined;
+        await refundPayPalPayment(db, paymentId, amount);
         return Response.json({ ok: true });
       }
 
       case 'revise': {
-        if (!subscriptionId) return Response.json({ error: 'No PayPal subscription linked.' }, { status: 409 });
-        await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
-        const requested = String(body?.plan || '') as PaidTier;
-        if (requested !== 'plus' && requested !== 'pro') return Response.json({ error: 'Choose plus or pro.' }, { status: 400 });
-        const planId = paypalConfig()?.planIds[requested];
-        if (!planId) return Response.json({ error: 'Plan not configured.' }, { status: 503 });
+        await verifyOwnedPayPalSubscription(db, subscriptionId, uid);
+        const requested = normalizePlan(body.plan) as PlanTier;
+        if (requested === 'free')
+          return Response.json({ error: 'Choose Pro or Ultra.' }, { status: 400 });
+        if (!paypalConfig()?.planIds[requested])
+          return Response.json({ error: 'Plan not configured in PayPal.' }, { status: 503 });
         const site = siteOrigin();
         if (!site) return notConfigured();
         const revision = await revisePayPalSubscription({
@@ -137,15 +174,13 @@ async function action(request: Request) {
         });
         return Response.json({ ok: true, url: revision.url, planId: revision.planId });
       }
-
-      default:
-        return Response.json({ error: 'Unsupported action.' }, { status: 400 });
     }
-  } catch (error: any) {
-    if (error instanceof PayPalError) {
+  } catch (error) {
+    if (error instanceof PayPalError)
       return Response.json({ error: error.message }, { status: error.status });
-    }
     console.error('Admin PayPal action failed:', error);
     return Response.json({ error: 'Action failed. Please try again.' }, { status: 502 });
   }
+
+  return Response.json({ error: 'Unsupported action.' }, { status: 400 });
 }

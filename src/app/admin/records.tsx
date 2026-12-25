@@ -31,7 +31,7 @@ const descriptions: Record<Source, string> = {
   transactions: 'Review posted and scheduled entries in each account’s base currency.',
   budgets: 'Review category limits. Open a budget to inspect its recorded spending.',
   investments: 'Review holdings at purchase cost in each account’s base currency.',
-  subscriptions: 'Subscription states for Free, Plus and Pro. Changes are managed through the billing provider.',
+  subscriptions: 'Subscription states for Free, Pro and Ultra. Changes are managed through the billing provider.',
   payments: 'Recorded subscription payments from PayPal. Totals are grouped by currency.',
   assets: 'Maintain the reference prices shown in portfolios and watchlists.',
   plans: 'Manage public pricing cards. Checkout prices are configured separately in PayPal.',

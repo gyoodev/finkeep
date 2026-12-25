@@ -141,7 +141,7 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
                     <FormItem>
                       <FormLabel>Plan Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g. Plus" {...field} />
+                        <Input placeholder="e.g. Ultra" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -185,7 +185,7 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
                   name="price"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Price (USD per month)</FormLabel>
+                      <FormLabel>Price (USD one-time / access period)</FormLabel>
                       <FormControl>
                         <Input type="number" step=".01" min="0" placeholder="9.99" {...field} />
                       </FormControl>

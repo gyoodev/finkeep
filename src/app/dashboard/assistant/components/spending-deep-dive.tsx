@@ -37,7 +37,7 @@ export function SpendingDeepDive() {
         icon={ChartNoAxesCombined}
         title="Spending Deep Dive"
         description="Category changes compared with the previous month."
-        badge={<ToolBadge>Plus</ToolBadge>}
+        badge={<ToolBadge>Pro</ToolBadge>}
       />
 
       {!visible.length ? (

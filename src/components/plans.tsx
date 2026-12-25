@@ -34,8 +34,8 @@ import { cn } from '@/lib/utils';
 
 const icons: Record<PlanTier, LucideIcon> = {
   free: Wallet,
-  plus: Sparkles,
-  pro: Crown,
+  pro: Sparkles,
+  ultra: Crown,
 };
 
 const tools = [
@@ -113,7 +113,7 @@ export function Plans({ account, status, offline }: Props) {
   }, [billing]);
 
   const activePlan: PlanTier | null =
-    account === 'free' || account === 'pro' ? account : null;
+    account === 'free' || account === 'pro' || account === 'ultra' ? account : null;
   const manage =
     billing &&
     ((!!status && !['canceled', 'incomplete_expired', 'expired'].includes(status)) ||
@@ -153,16 +153,16 @@ export function Plans({ account, status, offline }: Props) {
         ? 'Your subscription couldn’t be verified. Reload before making billing changes.'
         : 'Start with everyday budgeting, step up to Pro for planning tools, or choose Ultra for the complete wealth toolkit.';
 
-  async function checkout(requested: PlanTier) {
+  async function openRequest(payload: Record<string, unknown>, busyKey: Busy = 'portal') {
     if (busy) return;
-    setBusy(manage ? 'portal' : requested);
+    setBusy(busyKey);
     setError('');
     setNotice('');
     try {
       const res = await authenticatedFetch('/api/billing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan: requested }),
+        body: JSON.stringify(payload),
       });
       let message = '';
       let url: unknown;
@@ -173,22 +173,31 @@ export function Plans({ account, status, offline }: Props) {
       } catch {
         /* Fall back to the HTTP status message. */
       }
-      if (!res.ok) throw new Error(message || 'We couldn’t open checkout.');
+      if (!res.ok) throw new Error(message || 'We couldn’t open billing.');
       if (typeof url !== 'string' || !/^https:\/\//i.test(url))
-        throw new Error('The checkout link could not be opened.');
+        throw new Error('The billing link could not be opened.');
       location.assign(url);
     } catch (cause) {
       setError(
         cause instanceof Error && cause.message
           ? cause.message
-          : 'We couldn’t open checkout. Check your connection and try again, or contact support.',
+          : 'We couldn’t open billing. Check your connection and try again, or contact support.',
       );
       setBusy(null);
     }
   }
 
+  async function checkout(requested: PlanTier) {
+    if (requested === 'free') return;
+    await openRequest({ action: 'pay-one-time', plan: requested }, requested);
+  }
+
+  async function openManage() {
+    await openRequest({ action: 'manage' });
+  }
+
   const visibleRows = PLAN_COMPARISON.filter(
-    (row) => !differences || row.free !== row.plus || row.plus !== row.pro,
+    (row) => !differences || row.free !== row.pro || row.pro !== row.ultra,
   );
   const unavailable = account === 'loading' || account === 'error';
   const extraPlans = (plans || []).filter((plan) => !PLAN_ORDER.some((tier) => docMatches(plan, tier)));
@@ -224,7 +233,7 @@ export function Plans({ account, status, offline }: Props) {
           </div>
         ) : manage ? (
           <Button
-            onClick={() => void checkout('pro')}
+            onClick={() => void openManage()}
             disabled={busy !== null || offline || unavailable}
             className="rounded-full bg-lime-200 text-emerald-950 hover:bg-lime-100"
           >
@@ -336,7 +345,11 @@ export function Plans({ account, status, offline }: Props) {
                 <strong className="text-4xl">${priceLabel(price)}</strong>
                 <span className="hint">
                   {' '}
-                  {tier === 'free' ? 'forever' : billing ? 'USD / month' : 'USD / month list price'}
+                  {tier === 'free'
+                    ? 'forever'
+                    : catalog.billingModel === 'one-time'
+                      ? `one-time · ${catalog.interval === 'year' ? '12 months' : '1 month'} access`
+                      : 'USD / month'}
                 </span>
               </div>
               <ul className="space-y-3 flex-1">
@@ -396,7 +409,7 @@ export function Plans({ account, status, offline }: Props) {
                 )
               ) : activePlan === tier ? (
                 manage ? (
-                  <Button onClick={() => void checkout(tier)} disabled={disabled}>
+                  <Button onClick={() => void openManage()} disabled={disabled}>
                     {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
                     Manage subscription
                   </Button>
@@ -446,7 +459,7 @@ export function Plans({ account, status, offline }: Props) {
 
       <p className="hint">
         {billing
-          ? 'Confirm the final price, currency and renewal terms in PayPal before subscribing. AI requests and scan attempts count toward monthly limits.'
+          ? 'Pro is a one-time $14.99 payment for 1 month of access. Ultra is a one-time $24.99 payment for 12 months of access. Confirm the final price, currency and terms in PayPal before paying. AI requests and scan attempts count toward monthly limits.'
           : 'Billing is off in this deployment. Plan cards are shown as a preview and no payment details are collected.'}
       </p>
 
@@ -546,8 +559,8 @@ export function Plans({ account, status, offline }: Props) {
               : 'No. Billing is disabled. A paid subscription requires a separate checkout.',
           ],
           [
-            'What do Plus and Pro add?',
-            'Plus adds unlimited accounts, budgets and goals, higher AI limits, cash-flow forecasts and Scenario Lab, the Goal Roadmap, Spending Deep Dive and custom dashboard layout. Pro adds Portfolio X-ray, the Debt Payoff Optimizer, the Monthly AI Advisor Report and printable PDF reports.',
+            'What do Pro and Ultra add?',
+            'Pro adds unlimited accounts, budgets and goals, higher AI limits, cash-flow forecasts and Scenario Lab, the Goal Roadmap, Spending Deep Dive, custom dashboard layout, Portfolio X-ray, the Debt Payoff Optimizer, the Monthly AI Advisor Report and printable PDF reports. Ultra adds everything in Pro plus higher AI and scan limits, advanced AI insights, priority support, custom reporting and team collaboration.',
           ],
           [
             'How do receipt scans work?',

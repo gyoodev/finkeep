@@ -3,14 +3,18 @@ import { preflight, withApiCors } from '@/lib/cors';
 import { verifyBearerRequest } from '@/lib/server-auth';
 import {
   ACTIVE_SUBSCRIPTION_STATUSES,
+  PLAN_CATALOG,
+  isSubscriptionActive,
   normalizePlan,
-  normalizePayPalStatus,
+  planTermMonths,
+  resolveSubscriptionPlan,
   type PlanTier,
 } from '@/lib/plans';
 import {
   applyPayPalSubscription,
   capturePayPalSubscriptionPayment,
   createPayPalSubscription,
+  normalizePayPalStatus,
   paypalConfig,
   paypalManagementUrl,
   PayPalError,
@@ -46,21 +50,29 @@ async function overview(request: Request) {
   if (!identity.ok) return Response.json({ error: identity.error }, { status: identity.status });
   const { db } = initializeFirebase();
   const current = (await db.collection('subscriptions').doc(identity.uid).get()).data() || {};
-  const status = String(current.status || 'none');
+  const rawStatus = String(current.status || 'none');
+  const expiry = typeof current.expiresAt === 'string' ? Date.parse(current.expiresAt) : NaN;
+  const expired =
+    !!current.expiresAt &&
+    Number.isFinite(expiry) &&
+    expiry <= Date.now() &&
+    ACTIVE_SUBSCRIPTION_STATUSES.includes(rawStatus);
+  const status = expired ? 'expired' : rawStatus;
   const subscription = typeof current.subscription === 'string' ? current.subscription : null;
   const payments = (
     await db.collection('payments').where('customer', '==', identity.uid).limit(20).get()
   ).docs
-    .map((doc) => ({ id: doc.id, ...doc.data() }))
+    .map((doc) => ({ id: doc.id, ...(doc.data() as { created?: number; [key: string]: unknown }) }))
     .sort((a, b) => Number(b.created || 0) - Number(a.created || 0))
     .slice(0, 12);
   return Response.json({
-    plan: normalizePlan(current.plan ?? current.tier),
+    plan: resolveSubscriptionPlan({ ...current, status }),
     status,
     provider: current.provider || 'paypal',
     subscription,
     paypalPlanId: current.paypalPlanId || null,
     created: current.created || null,
+    expiresAt: current.expiresAt || null,
     managementUrl:
       subscription && ACTIVE_SUBSCRIPTION_STATUSES.includes(status) ? paypalManagementUrl() : null,
     payments,
@@ -97,10 +109,10 @@ async function billing(request: Request) {
       current?.provider === 'paypal' && typeof current.subscription === 'string'
         ? current.subscription
         : '';
-    const isActive =
-      !!current && ACTIVE_SUBSCRIPTION_STATUSES.includes(String(current.status));
+    const isActive = isSubscriptionActive(current);
+    const currentPlan = isActive ? normalizePlan(current?.plan ?? current?.tier) : 'free';
 
-    if (action === 'manage' || (!action && isActive && subscriptionId && (!plan || plan === normalizePlan(current.plan))))
+    if (action === 'manage' || (!action && isActive && subscriptionId && (!plan || normalizePlan(plan) === currentPlan)))
       return Response.json({ url: paypalManagementUrl(), mode: 'manage' });
 
     if (action === 'cancel' || action === 'suspend' || action === 'activate') {
@@ -133,36 +145,26 @@ async function billing(request: Request) {
       return Response.json({ ok: true, payment });
     }
 
-    if (action === 'pay-one-time') {
-      if (!plan)
-        return Response.json({ error: 'Choose a plan to subscribe.' }, { status: 400 });
-      const requested: PaidTier = plan === 'pro' ? 'pro' : 'ultra';
-      const planDef = PLAN_CATALOG[requested];
-      const billingModel = planDef.billingModel || 'recurring';
-      const interval = planDef.interval || 'month';
-      const months = billingModel === 'one-time' ? (interval === 'year' ? 12 : 1) : null;
-      
-      const site = siteOrigin();
-      if (!site) return notConfigured();
-      
+    if (action === 'pay-one-time' || (action === undefined && plan)) {
+      const requested: PaidTier = plan === 'ultra' ? 'ultra' : 'pro';
+      const periodMonths = planTermMonths(requested);
+      if (!periodMonths)
+        return Response.json({ error: 'This plan is not available for one-time checkout.' }, { status: 400 });
+
       const result = await createPayPalSubscription({
         plan: requested,
         uid: identity.uid,
         email: identity.email,
-        returnUrl: `${site}/api/paypal/return?checkout=success&period=${months}`,
+        returnUrl: `${site}/api/paypal/return?period=${periodMonths}`,
         cancelUrl: `${site}/dashboard/pricing?checkout=cancelled`,
       });
-      
-      // Store the plan info for expiry calculation
-      const { db } = initializeFirebase();
-      const expiryDate = months ? new Date(Date.now() + months * 30 * 86400000).toISOString() : null;
-      const subscription = await verifyOwnedPayPalSubscription(db, result.id, identity.uid);
-      await applyPayPalSubscription(db, subscription, 'active', expiryDate);
-      
-      return Response.json({ url: result.url, mode: 'checkout-one-time', periodMonths: months });
+      // Access is granted only after PayPal approval is confirmed by the return
+      // route or the verified webhook. applyPayPalSubscription sets expiresAt
+      // from the plan term (Pro = 1 month, Ultra = 12 months).
+      return Response.json({ url: result.url, mode: 'checkout-one-time', periodMonths });
     }
 
-    const requested: PaidTier = plan === 'pro' ? 'pro' : 'ultra';
+    const requested: PaidTier = plan === 'ultra' ? 'ultra' : 'pro';
     if (subscriptionId && isActive) {
       const latest = await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
       if (ACTIVE_SUBSCRIPTION_STATUSES.includes(normalizePayPalStatus(latest.status))) {

@@ -30,7 +30,7 @@ export default function BudgetsPage() {
                 {month} · Active budgets show recorded expenses by category. Prior manual funding remains in History.
             </p>
         </div>
-        {plus||budgetItems.length<PLAN_LIMITS.free.budgets?<AddBudgetSheet />:<a className="text-sm font-semibold text-primary hover:underline" href="/dashboard/pricing">Upgrade to Plus for unlimited budgets</a>}
+        {plus||budgetItems.length<PLAN_LIMITS.free.budgets?<AddBudgetSheet />:<a className="text-sm font-semibold text-primary hover:underline" href="/dashboard/pricing">Upgrade to Pro for unlimited budgets</a>}
       </div>
 
         {isLoading ? (

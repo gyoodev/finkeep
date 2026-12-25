@@ -11,7 +11,11 @@ export type PlanFeature =
   | 'portfolioXray'
   | 'debtOptimizer'
   | 'advisorReport'
-  | 'printReports';
+  | 'printReports'
+  | 'advancedAI'
+  | 'prioritySupport'
+  | 'customReporting'
+  | 'teamCollaboration';
 
 export const PLAN_FEATURES: Record<PlanTier, PlanFeature[]> = {
   free: [],
@@ -171,7 +175,8 @@ export function normalizePlan(value: unknown): PlanTier {
   const name = String(value ?? '')
     .trim()
     .toLowerCase();
-  if (name === 'pro' || name === 'free') return name;
+  if (name === 'ultra') return 'ultra';
+  if (name === 'pro' || name === 'plus') return 'pro';
   return 'free';
 }
 
@@ -185,18 +190,63 @@ export function planHas(plan: PlanTier, feature: PlanFeature): boolean {
 
 export const ACTIVE_SUBSCRIPTION_STATUSES = ['active', 'trialing'];
 
+/** Number of months a one-time plan grants access for (Pro = 1, Ultra = 12). */
+export function planTermMonths(plan: PlanTier): number | null {
+  if (plan === 'free') return null;
+  const definition = PLAN_CATALOG[plan];
+  if (definition.billingModel !== 'one-time') return null;
+  return definition.interval === 'year' ? 12 : 1;
+}
+
+/** End of the active period for a one-time plan, preserving the day of month. */
+export function planPeriodEnd(plan: PlanTier, from = new Date()): Date | null {
+  const months = planTermMonths(plan);
+  if (!months) return null;
+  const end = new Date(from.getTime());
+  const day = end.getUTCDate();
+  end.setUTCDate(1);
+  end.setUTCMonth(end.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+  end.setUTCDate(Math.min(day, lastDay));
+  return end;
+}
+
+/** True when a subscription document has an active status and is not past its expiry. */
+export function isSubscriptionActive(data: unknown, now = Date.now()): boolean {
+  if (!data || typeof data !== 'object') return false;
+  const record = data as { status?: unknown; expiresAt?: unknown };
+  if (typeof record.status === 'string' && !ACTIVE_SUBSCRIPTION_STATUSES.includes(record.status))
+    return false;
+  if (record.expiresAt) {
+    const expiry = Date.parse(String(record.expiresAt));
+    if (Number.isFinite(expiry) && expiry <= now) return false;
+  }
+  return true;
+}
+
 /**
  * Resolve the effective tier from a `subscriptions/{uid}` document.
  * Supports the current `plan` field as well as legacy `pro: true` records.
  */
 export function resolveSubscriptionPlan(data: unknown): PlanTier {
   if (!data || typeof data !== 'object') return 'free';
-  const record = data as { plan?: unknown; tier?: unknown; pro?: unknown; ultra?: unknown; status?: unknown };
+  const record = data as {
+    plan?: unknown;
+    tier?: unknown;
+    pro?: unknown;
+    ultra?: unknown;
+    status?: unknown;
+    expiresAt?: unknown;
+  };
   if (
     typeof record.status === 'string' &&
     !ACTIVE_SUBSCRIPTION_STATUSES.includes(record.status)
   ) {
     return 'free';
+  }
+  if (record.expiresAt) {
+    const expiry = Date.parse(String(record.expiresAt));
+    if (Number.isFinite(expiry) && expiry <= Date.now()) return 'free';
   }
   const explicit = normalizePlan(record.plan ?? record.tier);
   if (explicit !== 'free') return explicit;

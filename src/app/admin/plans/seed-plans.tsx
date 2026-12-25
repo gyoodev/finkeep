@@ -30,7 +30,7 @@ export function SeedPlans() {
       await write('Default plans seeded', changes);
       toast({
         title: 'Plans ready',
-        description: 'Free, Plus and Pro are saved in Firestore.',
+        description: 'Free, Pro and Ultra are saved in Firestore.',
       });
     } catch (error) {
       console.error('Could not seed default plans:', error);

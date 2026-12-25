@@ -11,7 +11,7 @@ import { day, dateKey, sum } from '@/lib/finance';
 import type { Plan, Transaction } from '@/lib/types';
 import { failure, money, sources, when, useAdminWrite, type Entry, type Source } from './admin-data';
 import { PlanSheet } from './plans/plan-sheet';
-import { paypalManagementUrl } from '@/lib/paypal';
+import { paypalManagementUrl } from '@/lib/paypal-url';
 
 export function AssetEditor({ item }: { item?: Entry }) {
   const { firestore, user } = useFirebase();
@@ -144,7 +144,7 @@ function Role({ item }: { item: Entry }) {
           !confirm(
             `${next === 'admin' ? 'Grant full administrator access, including private financial records, to' : 'Remove administrator access from'} ${item.fields.email} (${item.id})?`,
           )
-          )
+        )
           return;
         wait(true);
         try {
@@ -357,6 +357,11 @@ export function Details({
           ))}
         </dl>
         {source === 'budgets' && <Spending item={item} currency={currency} />}
+        {uid && (
+          <Link className="block text-primary break-all" href={`/admin/users?uid=${encodeURIComponent(uid)}`}>
+            Find profile · {uid} →
+          </Link>
+        )}
         {source === 'users' && (
           <>
             <div className="grid gap-3">
@@ -404,48 +409,30 @@ export function Details({
             <Button>Edit plan</Button>
           </PlanSheet>
         )}
-        {source === 'subscriptions' && (
-          d.fields.provider === 'paypal' && d.fields.subscription && (
-            <div className="border-t pt-4">
-              <div className="space-y-3 text-sm">
-                <Button
-                  variant="outline"
-                  onClick={() => window.location.href = paypalManagementUrl()}
-                >
-                  Manage in PayPal
-                </Button>
-                <p className="text-muted-foreground text-xs">
-                  Status: <Strong>{d.fields.status || '—'}</Strong>
-                  {d.fields.status === 'active' && ' · Active'}
-                  {d.fields.status === 'canceled' && ' · Canceled'}
-                  {d.fields.status === 'suspended' && ' · Suspended'}
-                  {d.fields.status === 'expired' && ' · Expired'}
-                </p>
-              </div>
-            </div>
-          )}
-          {['plans', 'contactMessages', 'investments', 'budgets'].includes(source) && (
-            <div className="border-t pt-4">
-              {owner && (
-                <p className="hint mb-2">
-                  Removal affects this user's records. Other transactions and history are retained.
-                </p>
-              )}
-              <Button
-                disabled={busy}
-                variant="destructive"
-                onClick={() => change(`${sources[source]} record deleted`)}
-              >
-                Delete record
+        {source === 'subscriptions' && d.provider === 'paypal' && d.subscription && (
+          <div className="border-t pt-4">
+            <div className="space-y-3 text-sm">
+              <Button type="button" variant="outline" onClick={() => window.location.href = paypalManagementUrl()}>
+                Manage in PayPal
               </Button>
+              <p className="text-muted-foreground text-xs">
+                Status:{' '}
+                <span className="font-medium">
+                  {d.status || '—'}
+                  {d.status === 'active' && ' · Active'}
+                  {d.status === 'canceled' && ' · Canceled'}
+                  {d.status === 'suspended' && ' · Suspended'}
+                  {d.status === 'expired' && ' · Expired'}
+                </span>
+              </p>
             </div>
-          )}
+          </div>
         )}
         {['plans', 'contactMessages', 'investments', 'budgets'].includes(source) && (
           <div className="border-t pt-4">
             {owner && (
               <p className="hint mb-2">
-                Removal affects this user's records. Other transactions and history are retained.
+                Removal affects this user’s records. Other transactions and history are retained.
               </p>
             )}
             <Button
@@ -456,123 +443,6 @@ export function Details({
               Delete record
             </Button>
           </div>
-        )}
-        {loading ? (
-          <div className="p-5 space-y-3">
-            {[1, 2, 3].map((n) => (
-              <Skeleton key={n} className="h-14" />
-            ))}
-          </div>
-        ) : error ? (
-          <div role="alert" className="p-6">
-            Unable to read records. Check deployed permissions.{' '}
-            <Button variant="outline" onClick={retry}>
-              Retry
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center gap-3 px-4 py-3 bg-muted/50 border-b text-xs font-medium text-muted-foreground">
-              {inbox && (
-                <input
-                  type="checkbox"
-                  aria-label="Select this page"
-                  checked={all}
-                  onChange={() => {
-                    const ids = visible.map((r) => r.item.ref.path);
-                    select(
-                      all ? checked.filter((p) => !ids.includes(p)) : [...new Set([...checked, ...ids])],
-                    );
-                  }}
-                />
-              )}
-              <button className="flex gap-2 flex-1" onClick={() => sortBy('title')}>
-                {label}
-                <ArrowUpDown size={14} />
-              </button>
-              <span className="hidden sm:block w-32">{group}</span>
-              <button className="flex justify-end gap-2 sm:w-48 mr-7" onClick={() => sortBy('sort')}>
-                {value}
-                <ArrowUpDown size={14} />
-              </button>
-            </div>
-            {!visible.length && (
-              <div className="p-10 text-center hint">
-                {text || tag ? 'No matches in loaded records.' : 'No records yet.'}{' '}
-                {(text || tag) && (
-                  <button
-                    className="text-primary"
-                    onClick={() => {
-                      search('');
-                      filter('');
-                      match('');
-                      reset();
-                    }}
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </div>
-            )}
-            {visible.map(({ item, title, detail, tag, value }) => (
-              <div key={item.ref.path} className="flex items-center gap-3 px-4 border-b hover:bg-muted/40">
-                {inbox && (
-                  <input
-                    type="checkbox"
-                    aria-label={`Select ${title}`}
-                    checked={checked.includes(item.ref.path)}
-                    onChange={(e) =>
-                      select(
-                        e.target.checked
-                          ? [...checked, item.ref.path]
-                          : checked.filter((p) => p !== item.ref.path),
-                      )
-                    }
-                  />
-                )}
-                <button
-                  onClick={() => open(item.ref.path)}
-                  className="flex flex-1 items-center gap-3 min-w-0 text-left py-4 text-sm"
-                >
-                  <div className="flex-1 min-w-0">
-                    <b className="block truncate">{title}</b>
-                    <span className="block truncate text-xs text-muted-foreground mt-1">{detail}</span>
-                    <span className="sm:hidden text-primary text-xs">{tag}</span>
-                  </div>
-                  <span className="hidden sm-block w-32 truncate">
-                    <span
-                      className={`text-xs rounded-full font-medium px-2.5 py-1 ${['New', 'admin', 'active', 'Featured', 'Last 15 min', 'Income'].includes(tag) ? 'bg-accent text-primary' : 'bg-muted text-muted-foreground'}`}
-                    >
-                      {tag}
-                    </span>
-                  </span>
-                  <span className="text-right max-w-[42%] sm:w-48 text-xs sm:text-sm">{value}</span>
-                  <ChevronRight size={15} className="text-muted-foreground" />
-                </button>
-              </div>
-            ))}
-            <div className="flex gap-2 p-4 flex-wrap items-center">
-              <span className="hint mr-auto">
-                Page {current + 1} of {pages}
-              </span>
-              {more && (
-                <Button variant="outline" size="sm" onClick={() => load((n) => n + 100)}>
-                  Load 100 more
-                </Button>
-              )}
-              <Button size="sm" variant="outline" disabled={!current} onClick={() => go(current - 1)}>
-                Previous
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={current >= pages - 1}
-                onClick={() => go(current + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </>
         )}
       </SheetContent>
     </Sheet>

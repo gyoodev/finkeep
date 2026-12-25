@@ -237,7 +237,7 @@ export function Manager({ kind }: { kind: Kind }) {
             e.preventDefault();
             if (!plus && !selected.id && ((account && list.length >= PLAN_LIMITS.free.accounts) || (goal && list.length >= PLAN_LIMITS.free.goals)))
               return alert(
-                `Free includes ${PLAN_LIMITS.free.accounts} accounts and ${PLAN_LIMITS.free.goals} goals. See Upgrade to Plus for unlimited tracking.`,
+                `Free includes ${PLAN_LIMITS.free.accounts} accounts and ${PLAN_LIMITS.free.goals} goals. See Upgrade to Pro for unlimited tracking.`,
               );
             const fields = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
             const item: Item = {

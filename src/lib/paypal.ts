@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
-import { ACTIVE_SUBSCRIPTION_STATUSES, PLAN_CATALOG, type PlanTier } from '@/lib/plans';
+import {
+  ACTIVE_SUBSCRIPTION_STATUSES,
+  PLAN_CATALOG,
+  normalizePlan,
+  planPeriodEnd,
+  type PlanTier,
+} from '@/lib/plans';
 
 type PaidTier = Exclude<PlanTier, 'free'>;
 
@@ -74,17 +80,13 @@ export function paypalConfig(): PayPalConfig | null {
     clientSecret,
     webhookId: process.env.PAYPAL_WEBHOOK_ID?.trim() || undefined,
     planIds: {
-      plus: process.env.PAYPAL_PLUS_PLAN_ID?.trim() || undefined,
       pro: process.env.PAYPAL_PRO_PLAN_ID?.trim() || undefined,
+      ultra: process.env.PAYPAL_ULTRA_PLAN_ID?.trim() || undefined,
     },
   };
 }
 
-export function paypalManagementUrl() {
-  return process.env.PAYPAL_ENV?.trim().toLowerCase() === 'live'
-    ? 'https://www.paypal.com/myaccount/autopay/'
-    : 'https://www.sandbox.paypal.com/myaccount/autopay/';
-}
+export { paypalManagementUrl } from '@/lib/paypal-url';
 
 let tokenCache: { key: string; token: string; expiresAt: number } | null = null;
 
@@ -240,6 +242,12 @@ function epochSeconds(value?: string) {
   return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : Math.floor(Date.now() / 1000);
 }
 
+function validExpiry(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : undefined;
+}
+
 export async function applyPayPalSubscription(
   db: Firestore,
   subscription: PayPalSubscription,
@@ -258,26 +266,72 @@ export async function applyPayPalSubscription(
         ? 'ultra'
         : null;
   const status = normalizePayPalStatus(statusOverride ?? subscription.status);
-  const active = ACTIVE_SUBSCRIPTION_STATUSES.includes(status);
-  const plan: PlanTier = active && tier ? tier : 'free';
   const created = epochSeconds(subscription.create_time);
   const ref = db.collection('subscriptions').doc(uid);
   const mappingRef = db.collection('paypalSubscriptions').doc(subscription.id);
 
+  let result: { uid: string; plan: PlanTier; status: string; expiresAt: string | null } = {
+    uid,
+    plan: 'free',
+    status,
+    expiresAt: null,
+  };
+
   await db.runTransaction(async (tx) => {
     const previous = (await tx.get(ref)).data();
     const sameSubscription = previous?.subscription === subscription.id;
+    const now = new Date();
+    const previousExpiry = validExpiry(previous?.expiresAt);
+    const previousExpired = !!previousExpiry && Date.parse(previousExpiry) <= now.getTime();
     const previousActive =
-      !!previous && ACTIVE_SUBSCRIPTION_STATUSES.includes(String(previous.status));
-    if (typeof previous?.created === 'number' && previous.created > created) return;
+      !!previous &&
+      ACTIVE_SUBSCRIPTION_STATUSES.includes(String(previous.status)) &&
+      !previousExpired;
+    if (typeof previous?.created === 'number' && previous.created > created) {
+      result = {
+        uid,
+        plan: (previous?.plan as PlanTier) || 'free',
+        status: String(previous?.status || status),
+        expiresAt: previousExpiry ?? null,
+      };
+      return;
+    }
     // A pending or canceled subscription must not replace a different active one,
     // while a newer active subscription may replace an older active record.
     if (
       previousActive &&
       !sameSubscription &&
-      (!active || (typeof previous.created === 'number' && previous.created >= created))
-    )
+      (!ACTIVE_SUBSCRIPTION_STATUSES.includes(status) ||
+        (typeof previous.created === 'number' && previous.created >= created))
+    ) {
+      result = {
+        uid,
+        plan: (previous?.plan as PlanTier) || 'free',
+        status: String(previous?.status || status),
+        expiresAt: previousExpiry ?? null,
+      };
       return;
+    }
+
+    let expiresAt = validExpiry(expiryDate) ?? null;
+    if (!expiresAt && ACTIVE_SUBSCRIPTION_STATUSES.includes(status) && tier) {
+      // Same subscription and same plan keeps its paid period (e.g. later webhook or return refresh).
+      const samePlan = normalizePlan(previous?.plan ?? previous?.tier) === tier;
+      if (sameSubscription && samePlan && previousExpiry && !previousExpired) {
+        expiresAt = previousExpiry;
+      } else {
+        const end = planPeriodEnd(tier, now);
+        expiresAt = end ? end.toISOString() : null;
+      }
+    } else if (!expiresAt && previousExpiry) {
+      expiresAt = previousExpiry;
+    }
+
+    const expiryPassed = !!expiresAt && Date.parse(expiresAt) <= now.getTime();
+    const active = ACTIVE_SUBSCRIPTION_STATUSES.includes(status) && !expiryPassed;
+    const effectiveStatus = ACTIVE_SUBSCRIPTION_STATUSES.includes(status) && expiryPassed ? 'expired' : status;
+    const plan: PlanTier = active && tier ? tier : 'free';
+
     tx.set(ref, {
       uid,
       created,
@@ -288,23 +342,27 @@ export async function applyPayPalSubscription(
         subscription.custom_id ||
         uid,
       subscription: subscription.id,
-      status,
+      status: effectiveStatus,
       plan,
       tier: plan,
       pro: plan !== 'free',
+      ultra: plan === 'ultra',
+      billingModel: tier ? PLAN_CATALOG[tier].billingModel || 'recurring' : null,
+      interval: tier ? PLAN_CATALOG[tier].interval || null : null,
       paypalPlanId: subscription.plan_id || null,
-      ...(expiryDate ? { expiresAt: expiryDate } : {}),
+      expiresAt,
     });
     tx.set(mappingRef, {
       uid,
       subscription: subscription.id,
       plan: tier ?? 'free',
-      status,
+      status: effectiveStatus,
       updatedAt: new Date().toISOString(),
     });
+    result = { uid, plan, status: effectiveStatus, expiresAt };
   });
 
-  return { uid, plan, status };
+  return result;
 }
 
 function currencyDecimals(code: string) {
