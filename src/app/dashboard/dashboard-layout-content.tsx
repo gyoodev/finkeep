@@ -25,12 +25,16 @@ import { useWorkspace } from './workspace';
 import { groups } from '@/components/main-nav';
 import { Bell, Search, Moon, Sun, PanelLeft, Plus, Home, ArrowLeftRight, PiggyBank } from 'lucide-react';
 import { Dialog, DialogTitle, DialogContent } from '@/components/ui/dialog';
+import { useAppSettings } from '@/components/app-settings-provider';
+import { isToolEnabled } from '@/lib/app-settings';
 import { EntrySheet } from './entry';
 import { DeviceAlerts } from './device';
 
 export function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const { firestore } = useFirebase();
+  const { settings } = useAppSettings();
+  const siteName = settings.siteName || 'FinKeep';
   const [isClient, setIsClient] = useState(false);
   const [menu, openMenu] = useState(false);
   const [collapsed, collapse] = useState(false);
@@ -123,7 +127,7 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
             <SheetHeader className="flex h-14 items-center border-b px-4 lg:h-16 lg:px-6">
               <Link href="/" className="flex items-center gap-2 font-semibold">
                 <Logo />
-                <span className="font-bold">FinKeep</span>
+                <span className="font-bold">{siteName}</span>
               </Link>
               <SheetTitle className="sr-only">Menu</SheetTitle>
               <SheetDescription className="sr-only">
@@ -147,7 +151,7 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
           </Button>
           <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
             <Logo />
-            <span className="font-bold">FinKeep</span>
+            <span className="font-bold">{siteName}</span>
           </Link>
         </div>
 
@@ -222,12 +226,19 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
           </div>
         </main>
       </div>
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-card border-t grid grid-cols-5 text-xs pb-[env(safe-area-inset-bottom)]">
+      <nav
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-card border-t grid text-xs pb-[env(safe-area-inset-bottom)]"
+        style={{
+          gridTemplateColumns: `repeat(${isToolEnabled(settings, 'budgets') ? 5 : 4}, minmax(0, 1fr))`,
+        }}
+      >
         {[
           [Home, 'Home', '/dashboard'],
           [ArrowLeftRight, 'Activity', '/dashboard/transactions'],
           [Plus, 'Add', ''],
-          [PiggyBank, 'Budgets', '/dashboard/budgets'],
+          ...(isToolEnabled(settings, 'budgets')
+            ? [[PiggyBank, 'Budgets', '/dashboard/budgets']]
+            : []),
           [Menu, 'More', ''],
         ].map(([Icon, label, href]: any) => {
           const style = `flex flex-col items-center gap-1 py-3 ${path === href ? 'text-primary font-bold' : ''}`;

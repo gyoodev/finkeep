@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowUpRight, Sparkles } from 'lucide-react';
 import { AssistantChat } from '@/components/assistant-chat';
+import { ToolGate } from '@/components/tool-gate';
 import { Capture } from '../plan/capture';
 import { BudgetPlanner } from './components/budget-planner';
 import { InvestmentSuggester } from './components/investment-suggester';
@@ -13,7 +14,8 @@ import { AdvisorReport } from './components/advisor-report';
 
 export default function AssistantPage() {
   return (
-    <div className="assistant-page space-y-5">
+    <ToolGate tool="aiAssistant">
+      <div className="assistant-page space-y-5">
       <div className="line flex-wrap items-end no-print">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
@@ -71,6 +73,7 @@ export default function AssistantPage() {
           <SpendingSummarizer />
         </div>
       </details>
-    </div>
+      </div>
+    </ToolGate>
   );
 }

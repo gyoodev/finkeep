@@ -1,4 +1,5 @@
 import { initializeFirebase } from '@/app/firebase-admin';
+import { billingEnabled } from '@/lib/app-settings-server';
 import { preflight, withApiCors } from '@/lib/cors';
 import { verifyAdminRequest } from '@/lib/server-auth';
 import { ACTIVE_SUBSCRIPTION_STATUSES, normalizePlan, type PlanTier } from '@/lib/plans';
@@ -42,7 +43,7 @@ function text(value: unknown) {
 }
 
 async function overview(request: Request) {
-  if (process.env.NEXT_PUBLIC_BILLING !== 'true') return notConfigured();
+  if (!(await billingEnabled())) return notConfigured();
   const admin = await verifyAdminRequest(request);
   if (!admin.ok) return Response.json({ error: admin.error }, { status: admin.status });
   const { db } = initializeFirebase();
@@ -91,7 +92,7 @@ async function resolveOwnerUid(
 }
 
 async function action(request: Request) {
-  if (process.env.NEXT_PUBLIC_BILLING !== 'true') return notConfigured();
+  if (!(await billingEnabled())) return notConfigured();
   const admin = await verifyAdminRequest(request);
   if (!admin.ok) return Response.json({ error: admin.error }, { status: admin.status });
 

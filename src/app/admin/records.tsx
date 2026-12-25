@@ -11,6 +11,7 @@ import { useFirestore } from '@/firebase';
 import { toast } from '@/hooks/use-toast';
 import { PlanSheet } from './plans/plan-sheet';
 import { SeedPlans } from './plans/seed-plans';
+import { AssetPriceRefresh } from './assets/refresh-prices';
 import { AssetEditor, Details } from './record-actions';
 import {
   failure,
@@ -303,7 +304,12 @@ function Browser({
               </PlanSheet>
             </>
           )}
-          {source === 'assets' && <AssetEditor />}
+          {source === 'assets' && (
+            <>
+              <AssetPriceRefresh />
+              <AssetEditor />
+            </>
+          )}
         </div>
       </div>
       {owner && (

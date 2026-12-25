@@ -1,4 +1,5 @@
 import { initializeFirebase } from '@/app/firebase-admin';
+import { billingEnabled } from '@/lib/app-settings-server';
 import { preflight, withApiCors } from '@/lib/cors';
 import { verifyBearerRequest } from '@/lib/server-auth';
 import {
@@ -45,7 +46,7 @@ function notConfigured() {
 }
 
 async function overview(request: Request) {
-  if (process.env.NEXT_PUBLIC_BILLING !== 'true') return notConfigured();
+  if (!(await billingEnabled())) return notConfigured();
   const identity = await verifyBearerRequest(request);
   if (!identity.ok) return Response.json({ error: identity.error }, { status: identity.status });
   const { db } = initializeFirebase();
@@ -80,7 +81,7 @@ async function overview(request: Request) {
 }
 
 async function billing(request: Request) {
-  if (process.env.NEXT_PUBLIC_BILLING !== 'true') return notConfigured();
+  if (!(await billingEnabled())) return notConfigured();
   const identity = await verifyBearerRequest(request);
   if (!identity.ok) return Response.json({ error: identity.error }, { status: identity.status });
 

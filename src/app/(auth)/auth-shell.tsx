@@ -12,6 +12,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Logo } from '@/components/logo';
+import { useAppSettings } from '@/components/app-settings-provider';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
@@ -64,6 +65,8 @@ export function GoogleIcon(props: SVGProps<SVGSVGElement>) {
 }
 
 export function AuthShell({ children }: { children: ReactNode }) {
+  const { settings } = useAppSettings();
+  const siteName = settings.siteName || 'FinKeep';
   return (
     <div className="relative min-h-screen overflow-hidden bg-[radial-gradient(circle_at_top_left,hsl(var(--accent))_0%,transparent_42%),radial-gradient(circle_at_bottom_right,hsl(var(--accent))_0%,transparent_38%)] bg-background">
       <div
@@ -94,7 +97,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
               <span className="rounded-2xl bg-white/10 p-1.5 ring-1 ring-white/15">
                 <Logo className="h-9 w-9" />
               </span>
-              <span className="text-xl font-extrabold tracking-tight">FinKeep</span>
+              <span className="text-xl font-extrabold tracking-tight">{siteName}</span>
             </Link>
 
             <div className="relative mt-14 space-y-5">
@@ -140,7 +143,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
                 className="inline-flex items-center gap-2 text-lg font-extrabold tracking-tight lg:hidden"
               >
                 <Logo className="h-8 w-8" />
-                FinKeep
+                {siteName}
               </Link>
               <Link
                 href="/"

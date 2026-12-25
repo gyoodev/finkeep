@@ -5,6 +5,7 @@ import { useData } from "@/context/data-context";
 import { AddBudgetSheet } from "./components/add-budget-sheet";
 import { useMemo } from "react";
 import {useWorkspace} from '../workspace'
+import { ToolGate } from '@/components/tool-gate';
 import { PLAN_LIMITS } from '@/lib/plans';
 
 export default function BudgetsPage() {
@@ -22,6 +23,7 @@ export default function BudgetsPage() {
 
 
   return (
+    <ToolGate tool="budgets">
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
@@ -50,5 +52,6 @@ export default function BudgetsPage() {
             </div>
         )}
     </div>
+    </ToolGate>
   );
 }

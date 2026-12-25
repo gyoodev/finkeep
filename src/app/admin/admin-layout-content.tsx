@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetTitle, SheetContent, SheetDescription } from '@/components/ui/sheet';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useAdmin } from '@/hooks/use-admin';
+import { useAppSettings } from '@/components/app-settings-provider';
 
 export function AdminLayoutContent({ children }: { children: ReactNode }) {
   const { user, firestore } = useFirebase();
@@ -56,6 +57,8 @@ function AdminFrame({ children }: { children: ReactNode }) {
   const [search, show] = useState(false);
   const [query, find] = useState('');
   const [dark, theme] = useState(() => localStorage.theme === 'dark');
+  const { settings } = useAppSettings();
+  const siteName = settings.siteName || 'FinKeep';
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
   }, [dark]);
@@ -86,7 +89,7 @@ function AdminFrame({ children }: { children: ReactNode }) {
         </Button>
         <Link href="/admin" className="flex items-center gap-2 font-bold tracking-tight">
           <Logo />
-          <span className="hidden sm:inline">FinKeep</span>
+          <span className="hidden sm:inline">{siteName}</span>
           <span className="text-xs px-2 py-1 bg-accent text-primary rounded-lg">Admin</span>
         </Link>
         <span className="hidden lg:block pl-5 text-muted-foreground text-sm">

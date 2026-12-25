@@ -21,6 +21,8 @@ import { collection, orderBy, query } from 'firebase/firestore';
 import { FirebaseContext, useMemoFirebase, useLiveCollection } from '@/firebase';
 import { authenticatedFetch } from '@/lib/api';
 import { Button } from '@/components/ui/button';
+import { useAppSettings } from '@/components/app-settings-provider';
+import { isToolEnabled, requiredToolForHref } from '@/lib/app-settings';
 import type { Plan } from '@/lib/types';
 import {
   PLAN_CATALOG,
@@ -76,7 +78,12 @@ function priceLabel(value: number) {
 }
 
 export function Plans({ account, status, offline }: Props) {
-  const billing = process.env.NEXT_PUBLIC_BILLING === 'true';
+  const { settings } = useAppSettings();
+  const billing = settings.billingEnabled;
+  const visibleTools = tools.filter(({ href }) => {
+    const tool = requiredToolForHref(href);
+    return !tool || isToolEnabled(settings, tool);
+  });
   const context = useContext(FirebaseContext);
   const db = context?.firestore;
   const plansQuery = useMemoFirebase(
@@ -249,9 +256,9 @@ export function Plans({ account, status, offline }: Props) {
         </p>
       )}
 
-      {!billing && (
+      {!billing && !!visibleTools.length && (
         <div className="metrics grid gap-4 lg:grid-cols-3">
-          {tools.map(({ icon: Icon, name, text, href, action }) => (
+          {visibleTools.map(({ icon: Icon, name, text, href, action }) => (
             <section className="panel flex flex-col" key={name}>
               <div className="metric-icon">
                 <Icon />

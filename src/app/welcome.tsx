@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { FirebaseContext } from '@/firebase/provider';
 import { Logo } from '@/components/logo';
+import { useAppSettings } from '@/components/app-settings-provider';
+import { isToolEnabled } from '@/lib/app-settings';
 import { ContactForm } from './contact-form';
 import '@fontsource/instrument-serif/latin-400-italic.css';
 import './welcome.css';
@@ -264,19 +266,22 @@ const faq = [
 ];
 export default function LandingPage() {
   const firebase = useContext(FirebaseContext);
+  const { settings } = useAppSettings();
   const [menu, toggle] = useState(false);
   const user = firebase?.user;
   const start = user ? '/dashboard' : '/signup';
+  const siteName = settings.siteName || 'FinKeep';
+  const showToolkit = isToolEnabled(settings, 'publicToolkit');
   return (
     <div className="welcome" id="top">
       <div className="intro">
         <header className="wrap">
           <a href="#top" className="brand">
             <Logo />
-            FinKeep
+            {siteName}
           </a>
           <nav id="welcome-links" data-open={menu} onClick={() => toggle(false)}>
-            <a href="#features">Features</a>
+            {showToolkit && <a href="#features">Features</a>}
             <a href="#how">How it works</a>
             <Link href="/pricing">Pricing</Link>
             <a href="#questions">FAQ</a>
@@ -309,22 +314,24 @@ export default function LandingPage() {
               <br />
               <em>in focus.</em>
             </h1>
-            <p>Track expenses, plan monthly budgets, and reach your savings goals with FinKeep’s personal finance tools.</p>
+            <p>{settings.siteDescription}</p>
             <div className="actions">
               <Link className="pill" href={start}>
                 {user ? 'Open dashboard' : 'Get started free'}
                 <ArrowRight size={19} />
               </Link>
-              <a href="#features">
-                <Play size={15} fill="currentColor" />
-                Try the demo
-              </a>
+              {showToolkit && (
+                <a href="#features">
+                  <Play size={15} fill="currentColor" />
+                  Try the demo
+                </a>
+              )}
             </div>
           </div>
           <Preview />
         </main>
       </div>
-      <Toolkit />
+      {showToolkit && <Toolkit />}
       <section id="how">
         <div className="wrap">
           <h2>How it works</h2>
@@ -366,15 +373,15 @@ export default function LandingPage() {
           <h2>
             Get in <em>touch.</em>
           </h2>
-          <a href="mailto:contact@finkeep.app">
+          <a href={`mailto:${settings.supportEmail}`}>
             <Mail size={18} />
-            contact@finkeep.app
+            {settings.supportEmail}
           </a>
         </div>
         {firebase && <ContactForm />}
       </section>
       <footer className="wrap line">
-        <span>© {new Date().getFullYear()} FinKeep</span>
+        <span>© {new Date().getFullYear()} {siteName}</span>
         <Link href="/pricing">Plans & pricing</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>

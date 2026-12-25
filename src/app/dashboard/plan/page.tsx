@@ -1,6 +1,8 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
 import { groups, plan } from '@/components/main-nav';
+import { ToolGate } from '@/components/tool-gate';
+import { toolForPlanView } from '@/lib/app-settings';
 import { Manager } from './manager';
 import { CalendarView, Reports, Worth, Calculators } from './analysis';
 import { Capture } from './capture';
@@ -19,9 +21,11 @@ export default function PlanPage() {
     scan: <Capture />,
   };
   return (
-    <div key={view} className="space-y-5">
-      <h1>{title || 'Tool unavailable'}</h1>
-      {title && (tools[view] || <Manager kind={view as Kind} />)}
-    </div>
+    <ToolGate tool={toolForPlanView(view)}>
+      <div key={view} className="space-y-5">
+        <h1>{title || 'Tool unavailable'}</h1>
+        {title && (tools[view] || <Manager kind={view as Kind} />)}
+      </div>
+    </ToolGate>
   );
 }

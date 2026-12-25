@@ -3,9 +3,12 @@
 import { useEffect, useState } from 'react';
 import { Bot } from 'lucide-react';
 import { AssistantChat } from '@/components/assistant-chat';
+import { useAppSettings } from '@/components/app-settings-provider';
+import { isToolEnabled } from '@/lib/app-settings';
 import { cn } from '@/lib/utils';
 
 export function AssistantWidget() {
+  const { settings } = useAppSettings();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -17,6 +20,8 @@ export function AssistantWidget() {
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
   }, [open]);
+
+  if (!isToolEnabled(settings, 'aiAssistant')) return null;
 
   function show() {
     setMounted(true);

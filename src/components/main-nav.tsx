@@ -33,6 +33,8 @@ import {
 } from 'lucide-react';
 import type { NavItem } from '@/lib/types';
 import { useAdmin } from '@/hooks/use-admin';
+import { useAppSettings } from '@/components/app-settings-provider';
+import { isToolEnabled, requiredToolForHref } from '@/lib/app-settings';
 import { cn } from '@/lib/utils';
 
 export const plan = (view: string) => `/dashboard/plan?view=${view}`;
@@ -85,6 +87,7 @@ export const adminGroups: Record<string, NavItem[]> = {
     { href: '/admin/payments', label: 'Payments', icon: Package },
   ],
   Administration: [
+    { href: '/admin/settings', label: 'Settings', icon: Settings },
     { href: '/admin/content', label: 'Site content', icon: NotepadText },
     { href: '/admin/history', label: 'Activity log', icon: History },
   ],
@@ -93,6 +96,7 @@ export const adminGroups: Record<string, NavItem[]> = {
 export function MainNav({ onNavigate, view }: { onNavigate?: () => void; view?: string }) {
   const pathname = usePathname();
   const { isAdmin } = useAdmin();
+  const { settings } = useAppSettings();
 
   const isRouteActive = (href: string) => {
     if (href.includes('?')) return pathname === '/dashboard/plan' && href === plan(view || 'accounts');
@@ -102,8 +106,14 @@ export function MainNav({ onNavigate, view }: { onNavigate?: () => void; view?: 
     return pathname.startsWith(href);
   };
 
-  const renderNavItems = (items: NavItem[]) =>
-    items.map((item) => (
+  const renderNavItems = (items: NavItem[], filterTools = false) =>
+    items
+      .filter((item) => {
+        if (!filterTools) return true;
+        const tool = requiredToolForHref(item.href);
+        return !tool || isToolEnabled(settings, tool);
+      })
+      .map((item) => (
       <Link
         key={item.href}
         href={item.href}
@@ -127,7 +137,7 @@ export function MainNav({ onNavigate, view }: { onNavigate?: () => void; view?: 
             <h3 className="px-3 mt-2 mb-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-[.15em]">
               {name}
             </h3>
-            {renderNavItems(items)}
+            {renderNavItems(items, true)}
           </div>
         ))}
 

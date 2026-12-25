@@ -1,4 +1,5 @@
 import { initializeFirebase } from '@/app/firebase-admin';
+import { billingEnabled } from '@/lib/app-settings-server';
 import {
   applyPayPalSubscription,
   getPayPalSubscription,
@@ -21,7 +22,7 @@ const SUBSCRIPTION_EVENTS = new Set([
 ]);
 
 export async function POST(request: Request) {
-  if (process.env.NEXT_PUBLIC_BILLING !== 'true')
+  if (!(await billingEnabled()))
     return Response.json({ error: 'Billing is not configured.' }, { status: 503 });
   try {
     const config = paypalConfig();

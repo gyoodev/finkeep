@@ -12,10 +12,13 @@ import { FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ReactNode } from 'react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { useAppSettings } from '@/components/app-settings-provider';
 
 export function LegalContentPage({ pageId, content }: { pageId: string, content?: ReactNode }) {
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
+  const { settings } = useAppSettings();
+  const siteName = settings.siteName || 'FinKeep';
 
   const contentRef = useMemoFirebase(() => {
     if (!firestore || pageId === 'faq') return null; // Don't fetch for FAQ page as it has its own logic
@@ -29,7 +32,7 @@ export function LegalContentPage({ pageId, content }: { pageId: string, content?
         <div className="flex items-center justify-between w-full max-w-6xl px-6 py-2 bg-card/80 backdrop-blur-sm rounded-full border border-border/50 shadow-lg">
           <Link href="/" className="flex items-center gap-2">
             <Logo />
-            <span className="text-xl font-bold tracking-tight">FinKeep</span>
+            <span className="text-xl font-bold tracking-tight">{siteName}</span>
           </Link>
           <div className="flex items-center gap-2">
             {isUserLoading ? (
@@ -57,7 +60,7 @@ export function LegalContentPage({ pageId, content }: { pageId: string, content?
       <footer className="border-t">
         <div className="container mx-auto py-8 px-4 md:px-6 flex flex-col md:flex-row items-center justify-between gap-4">
             <p className="text-sm text-muted-foreground">
-            &copy; {new Date().getFullYear()} FinKeep. All rights reserved.
+            &copy; {new Date().getFullYear()} {siteName}. All rights reserved.
             </p>
             <div className="flex gap-4 text-sm">
                 <Link href="/terms" className="text-muted-foreground hover:text-primary">Terms of Use</Link>
