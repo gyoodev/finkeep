@@ -173,7 +173,7 @@ export function AssistantChat({
   onClose?: () => void;
   className?: string;
 }) {
-  const { f, data, month, plan, can, billing, uid } = useWorkspace();
+  const { f, data, month, plan, can, uid } = useWorkspace();
   const { firestore } = useFirebase();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatId, setChatId] = useState<string | null>(null);
@@ -275,7 +275,6 @@ export function AssistantChat({
   }
 
   function showUpsell(feature: string, required: PlanTier) {
-    if (!billing) return;
     const message: ChatMessage = {
       id: Date.now().toString(),
       sender: 'bot',
@@ -290,7 +289,7 @@ export function AssistantChat({
   function failureMessage(error: unknown, fallback: string): ChatMessage {
     const detail = error instanceof Error && error.message ? error.message : '';
     const status = error instanceof ChatRequestError ? error.status : 0;
-    const planError = billing && (status === 403 || status === 429);
+    const planError = status === 403 || status === 429;
     return {
       id: (Date.now() + 1).toString(),
       text:
@@ -437,7 +436,7 @@ export function AssistantChat({
     void sendMessage(input);
   }
 
-  const planBadge = billing ? (
+  const planBadge =
     plan === 'free' ? (
       <Link
         href="/dashboard/pricing"
@@ -452,15 +451,10 @@ export function AssistantChat({
         onClick={() => onClose?.()}
         className="inline-flex shrink-0 items-center gap-1 rounded-full bg-lime-200/95 px-2.5 py-1 text-[11px] font-extrabold text-emerald-950 transition hover:bg-lime-100"
       >
-        {plan === 'pro' ? <Crown size={12} /> : <Sparkles size={12} />}
+        {plan === 'ultra' ? <Crown size={12} /> : <Sparkles size={12} />}
         {planName(plan)}
       </Link>
-    )
-  ) : (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-lime-200/95 px-2.5 py-1 text-[11px] font-extrabold text-emerald-950">
-      <Sparkles size={12} /> All access
-    </span>
-  );
+    );
 
   return (
     <section
@@ -580,7 +574,7 @@ export function AssistantChat({
                 );
               })}
             </div>
-            {billing && plan === 'free' && (
+            {plan === 'free' && (
               <p className="text-[11px] leading-relaxed text-muted-foreground">
                 Pro adds cash-flow forecasts, the Goal Roadmap, Spending Deep Dive, Portfolio X-ray, the Debt
                 Payoff Optimizer and the monthly Advisor Report. Ultra adds everything in Pro with higher limits

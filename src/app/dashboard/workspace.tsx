@@ -23,11 +23,16 @@ function useStore() {
   const { userData: data } = useData();
   const { firestore, user } = useFirebase();
   const uid = user!.uid;
-  const billing = process.env.NEXT_PUBLIC_BILLING === 'true';
-  const subscription = useLiveDoc<{ plan?: PlanTier; tier?: string; pro: boolean; status: string }>(
-    useMemoFirebase(() => (billing ? doc(firestore, 'subscriptions', uid) : null), [billing, firestore, uid]),
-  );
-  const plan: PlanTier = billing ? resolveSubscriptionPlan(subscription.data) : 'ultra';
+  const subscription = useLiveDoc<{
+    plan?: PlanTier;
+    tier?: string;
+    pro?: boolean;
+    ultra?: boolean;
+    status?: string;
+    expiresAt?: string;
+  }>(useMemoFirebase(() => doc(firestore, 'subscriptions', uid), [firestore, uid]));
+  const plan: PlanTier =
+    data.userProfile?.role === 'admin' ? 'ultra' : resolveSubscriptionPlan(subscription.data);
   const pro = plan === 'pro';
   const plus = planAtLeast(plan, 'pro');
   const can = (feature: PlanFeature) => planHas(plan, feature);
@@ -117,7 +122,6 @@ function useStore() {
     plus,
     plan,
     can,
-    billing,
     subscription,
   };
 }

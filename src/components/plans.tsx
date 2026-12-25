@@ -62,7 +62,7 @@ const tools = [
   },
 ];
 
-type AccountState = 'included' | 'loading' | 'error' | PlanTier;
+type AccountState = 'loading' | 'error' | PlanTier;
 type Props = { account?: AccountState; status?: string; offline?: boolean };
 type Busy = PlanTier | 'portal' | null;
 
@@ -80,8 +80,8 @@ export function Plans({ account, status, offline }: Props) {
   const context = useContext(FirebaseContext);
   const db = context?.firestore;
   const plansQuery = useMemoFirebase(
-    () => (db && billing ? query(collection(db, 'plans'), orderBy('price')) : null),
-    [db, billing],
+    () => (db ? query(collection(db, 'plans'), orderBy('price')) : null),
+    [db],
   );
   const { data: plans } = useLiveCollection<Plan>(plansQuery);
   const [busy, setBusy] = useState<Busy>(null);
@@ -121,32 +121,31 @@ export function Plans({ account, status, offline }: Props) {
       activePlan === 'ultra');
   const signedIn = !!account || !!context?.user;
   const destination = signedIn ? '/dashboard/pricing' : '/signup';
-  const dashboardHref = signedIn ? '/dashboard' : '/signup';
 
-  const label = !billing
-    ? 'Full access included'
-    : account === 'loading'
+  const label =
+    account === 'loading'
       ? 'Checking your plan…'
       : account === 'error'
         ? 'Plan unavailable'
         : activePlan
           ? `Current plan · ${planName(activePlan)}`
-          : 'Choose a plan';
+          : billing
+            ? 'Choose a plan'
+            : 'Plan access';
 
-  const heading = !billing
-    ? 'All tools, free to use.'
-    : account === 'loading'
+  const heading =
+    account === 'loading'
       ? 'Checking your plan…'
       : account === 'error'
         ? 'Plan unavailable'
         : activePlan === 'pro' || activePlan === 'ultra'
-          ? `Your ${planName(activePlan)} subscription`
+          ? `Your ${planName(activePlan)} plan`
           : activePlan === 'free'
             ? 'You’re on Free'
             : 'Find your plan';
 
   const description = !billing
-    ? 'Billing is currently disabled, so every Pro and Ultra feature is included for all accounts. The plans below show list pricing for when billing is enabled.'
+    ? 'Billing checkout is disabled in this deployment. Your access follows your current plan; contact an administrator to change plans.'
     : manage
       ? `Subscription status: ${status || 'active'}. Review invoices, payment details and plan changes in PayPal.`
       : account === 'error'
@@ -220,18 +219,7 @@ export function Plans({ account, status, offline }: Props) {
           <h2 className="!text-3xl sm:!text-4xl mt-5 mb-3">{heading}</h2>
           <p className="text-sm text-emerald-50 leading-relaxed">{description}</p>
         </div>
-        {!billing ? (
-          <div className="sm:text-right">
-            <div className="mb-4">
-              <strong className="text-5xl tracking-tight">$0</strong> / month
-            </div>
-            <Button asChild className="rounded-full bg-lime-200 text-emerald-950 hover:bg-lime-100">
-              <Link href={dashboardHref}>
-                {signedIn ? 'Open dashboard' : 'Create free account'} <ArrowRight />
-              </Link>
-            </Button>
-          </div>
-        ) : manage ? (
+        {manage ? (
           <Button
             onClick={() => void openManage()}
             disabled={busy !== null || offline || unavailable}
@@ -289,7 +277,7 @@ export function Plans({ account, status, offline }: Props) {
           const catalog = PLAN_CATALOG[tier];
           const doc = (plans || []).find((plan) => docMatches(plan, tier)) || null;
           const Icon = icons[tier];
-          const current = billing && activePlan === tier;
+          const current = activePlan === tier;
           const price =
             tier === 'free'
               ? 0
@@ -300,11 +288,9 @@ export function Plans({ account, status, offline }: Props) {
           const descriptionText = doc?.description?.trim() || catalog.description;
           const badge = current
             ? 'Current plan'
-            : !billing && tier !== 'free'
-              ? 'Included now'
-              : (doc?.isPopular ?? catalog.isPopular)
-                ? 'Most popular'
-                : null;
+            : (doc?.isPopular ?? catalog.isPopular)
+              ? 'Most popular'
+              : null;
           const full = tier === 'pro';
           const highlighted = !full && (doc?.isPopular ?? catalog.isPopular);
           const busyHere = busy === tier || (manage && busy === 'portal');
@@ -331,7 +317,7 @@ export function Plans({ account, status, offline }: Props) {
                   <span
                     className={cn(
                       'rounded-full px-3 py-1 text-xs font-semibold',
-                      current || (!billing && tier !== 'free')
+                      current
                         ? 'bg-primary text-primary-foreground'
                         : 'bg-accent text-accent-foreground',
                     )}
@@ -361,14 +347,7 @@ export function Plans({ account, status, offline }: Props) {
                 ))}
               </ul>
 
-              {!billing ? (
-                <Button asChild variant={tier === 'free' ? 'default' : 'outline'}>
-                  <Link href={dashboardHref}>
-                    {signedIn ? 'Open dashboard' : 'Create free account'}
-                    <ArrowRight />
-                  </Link>
-                </Button>
-              ) : unavailable ? (
+              {unavailable ? (
                 <Button variant="outline" disabled>
                   {account === 'loading' ? (
                     <>
@@ -384,30 +363,11 @@ export function Plans({ account, status, offline }: Props) {
                   variant={tier === 'free' || tier === 'pro' ? 'outline' : 'default'}
                 >
                   <Link href={destination}>
-                    {tier === 'free' ? 'Start free' : `Choose ${planName(tier)}`}
+                    {tier === 'free' ? 'Start free' : `${billing ? 'Choose' : 'View'} ${planName(tier)}`}
                     <ArrowRight />
                   </Link>
                 </Button>
-              ) : !activePlan ? null : tier === 'free' ? (
-                activePlan === 'free' ? (
-                  <Button asChild variant="outline">
-                    <Link href="/dashboard">Open dashboard</Link>
-                  </Button>
-                ) : manage ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => void checkout('pro')}
-                    disabled={disabled}
-                  >
-                    {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
-                    Change plan
-                  </Button>
-                ) : (
-                  <Button asChild variant="outline">
-                    <Link href="/dashboard">Open dashboard</Link>
-                  </Button>
-                )
-              ) : activePlan === tier ? (
+              ) : !activePlan ? null : activePlan === tier ? (
                 manage ? (
                   <Button onClick={() => void openManage()} disabled={disabled}>
                     {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
@@ -416,6 +376,16 @@ export function Plans({ account, status, offline }: Props) {
                 ) : (
                   <Button asChild variant="outline">
                     <Link href="/dashboard">Open dashboard</Link>
+                  </Button>
+                )
+              ) : !billing ? (
+                planAtLeast(activePlan, tier) ? (
+                  <Button asChild variant="outline">
+                    <Link href="/dashboard">Included in {planName(activePlan)}</Link>
+                  </Button>
+                ) : (
+                  <Button variant={tier === 'pro' ? 'default' : 'outline'} disabled>
+                    Billing disabled
                   </Button>
                 )
               ) : planAtLeast(activePlan, tier) ? (
@@ -460,7 +430,7 @@ export function Plans({ account, status, offline }: Props) {
       <p className="hint">
         {billing
           ? 'Pro is a one-time $14.99 payment for 1 month of access. Ultra is a one-time $24.99 payment for 12 months of access. Confirm the final price, currency and terms in PayPal before paying. AI requests and scan attempts count toward monthly limits.'
-          : 'Billing is off in this deployment. Plan cards are shown as a preview and no payment details are collected.'}
+          : 'Billing checkout is disabled in this deployment. Plan limits and tool access are still enforced according to the account’s current plan; an administrator can change it.'}
       </p>
 
       {extraPlans.map((plan) => (
@@ -479,18 +449,16 @@ export function Plans({ account, status, offline }: Props) {
 
       <section className="panel">
         <div className="line flex-wrap">
-          <h2>{billing ? 'Compare plans' : 'Included features'}</h2>
-          {billing && (
-            <label className="flex gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="accent-primary"
-                checked={differences}
-                onChange={(e) => filter(e.target.checked)}
-              />
-              Only differences
-            </label>
-          )}
+          <h2>Compare plans</h2>
+          <label className="flex gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="accent-primary"
+              checked={differences}
+              onChange={(e) => filter(e.target.checked)}
+            />
+            Only differences
+          </label>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[34rem] text-sm text-left">
@@ -499,24 +467,18 @@ export function Plans({ account, status, offline }: Props) {
                 <th scope="col" className="pb-3">
                   Feature
                 </th>
-                {billing ? (
-                  PLAN_ORDER.map((tier) => (
-                    <th
-                      key={tier}
-                      scope="col"
-                      className={cn(
-                        'pb-3 pl-3 text-right',
-                        activePlan === tier && 'text-primary',
-                      )}
-                    >
-                      {planName(tier)}
-                    </th>
-                  ))
-                ) : (
-                  <th scope="col" className="pb-3 pl-3 text-right">
-                    Your access
+                {PLAN_ORDER.map((tier) => (
+                  <th
+                    key={tier}
+                    scope="col"
+                    className={cn(
+                      'pb-3 pl-3 text-right',
+                      activePlan === tier && 'text-primary',
+                    )}
+                  >
+                    {planName(tier)}
                   </th>
-                )}
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -525,23 +487,19 @@ export function Plans({ account, status, offline }: Props) {
                   <th scope="row" className="py-3 pr-2 font-medium">
                     {row.feature}
                   </th>
-                  {billing ? (
-                    PLAN_ORDER.map((tier) => (
-                      <td
-                        key={tier}
-                        className={cn(
-                          'pl-3 text-right',
-                          activePlan === tier
-                            ? 'font-semibold text-primary'
-                            : 'text-muted-foreground',
-                        )}
-                      >
-                        {row[tier]}
-                      </td>
-                    ))
-                  ) : (
-                    <td className="pl-3 text-right font-semibold text-primary">{row.pro}</td>
-                  )}
+                  {PLAN_ORDER.map((tier) => (
+                    <td
+                      key={tier}
+                      className={cn(
+                        'pl-3 text-right',
+                        activePlan === tier
+                          ? 'font-semibold text-primary'
+                          : 'text-muted-foreground',
+                      )}
+                    >
+                      {row[tier]}
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>

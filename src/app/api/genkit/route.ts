@@ -78,44 +78,45 @@ async function processRequest(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid flow specified.' }, { status: 400 });
     }
 
-    const billing = process.env.NEXT_PUBLIC_BILLING === 'true';
-    let tier: PlanTier = 'ultra';
-
-    if (billing) {
-      const { db } = initializeFirebase();
-      const scan = flow === 'extractEntry' && !!input?.image;
-      const requiredPlan = REQUIRED_PLAN_FOR_FLOW[flow];
-      const usageRef = db
-        .collection('usage')
-        .doc(`${uid}_${new Date().toISOString().slice(0, 7)}_${scan ? 'scan' : 'ai'}`);
-      const subRef = db.collection('subscriptions').doc(uid);
-      const gate = await db.runTransaction(async (tx) => {
-        const [subSnap, usageSnap] = await Promise.all([tx.get(subRef), tx.get(usageRef)]);
-        const plan = resolveSubscriptionPlan(subSnap.data());
-        if (requiredPlan && !planAtLeast(plan, requiredPlan)) {
-          return {
-            allowed: false,
-            status: 403,
-            error: `${planName(requiredPlan)} is required for this tool. Upgrade in Plans & pricing.`,
-          };
-        }
-        const used = usageSnap.data()?.count || 0;
-        const limit = scan ? PLAN_LIMITS[plan].scans : PLAN_LIMITS[plan].ai;
-        if (used >= limit) {
-          return {
-            allowed: false,
-            status: 429,
-            error: `Monthly ${scan ? 'receipt scan' : 'AI request'} limit reached for the ${planName(plan)} plan. Upgrade in Plans & pricing.`,
-          };
-        }
-        tx.set(usageRef, { count: used + 1 });
-        return { allowed: true, plan };
-      });
-      if (!gate.allowed) {
-        return NextResponse.json({ error: gate.error }, { status: gate.status });
+    let tier: PlanTier = 'free';
+    const { db } = initializeFirebase();
+    const scan = flow === 'extractEntry' && !!input?.image;
+    const requiredPlan = REQUIRED_PLAN_FOR_FLOW[flow];
+    const usageRef = db
+      .collection('usage')
+      .doc(`${uid}_${new Date().toISOString().slice(0, 7)}_${scan ? 'scan' : 'ai'}`);
+    const subRef = db.collection('subscriptions').doc(uid);
+    const userRef = db.collection('users').doc(uid);
+    const gate = await db.runTransaction(async (tx) => {
+      const [subSnap, usageSnap, userSnap] = await Promise.all([
+        tx.get(subRef),
+        tx.get(usageRef),
+        tx.get(userRef),
+      ]);
+      const plan = userSnap.data()?.role === 'admin' ? 'ultra' : resolveSubscriptionPlan(subSnap.data());
+      if (requiredPlan && !planAtLeast(plan, requiredPlan)) {
+        return {
+          allowed: false,
+          status: 403,
+          error: `${planName(requiredPlan)} is required for this tool. Upgrade in Plans & pricing.`,
+        };
       }
-      tier = gate.plan ?? 'free';
+      const used = usageSnap.data()?.count || 0;
+      const limit = scan ? PLAN_LIMITS[plan].scans : PLAN_LIMITS[plan].ai;
+      if (used >= limit) {
+        return {
+          allowed: false,
+          status: 429,
+          error: `Monthly ${scan ? 'receipt scan' : 'AI request'} limit reached for the ${planName(plan)} plan. Upgrade in Plans & pricing.`,
+        };
+      }
+      tx.set(usageRef, { count: used + 1 });
+      return { allowed: true, plan };
+    });
+    if (!gate.allowed) {
+      return NextResponse.json({ error: gate.error }, { status: gate.status });
     }
+    tier = gate.plan ?? 'free';
 
     const flowToCall = callableFlows[flow as keyof typeof callableFlows];
     const safeInput =

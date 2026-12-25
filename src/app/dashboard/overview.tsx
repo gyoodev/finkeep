@@ -173,11 +173,13 @@ const defaults = [
 ];
 export default function Dashboard() {
   const { f, data, uid, money, month, hidden, hide, edit, can } = useWorkspace();
+  const customDashboard = can('customDashboard');
   const [customize, toggle] = useState(false);
   const key = `layout-${uid}`;
   const [order, setOrder] = useState<string[]>(
     () => JSON.parse(localStorage.getItem(key) || 'null') || defaults,
   );
+  const visibleOrder = customDashboard ? order : defaults;
   function save(list: string[]) {
     setOrder(list);
     localStorage.setItem(key, JSON.stringify(list));
@@ -263,28 +265,28 @@ export default function Dashboard() {
           <span className="hidden sm:inline ml-2">Customize</span>
         </Button>
       </div>
-      {customize && (
+      {customize && customDashboard && (
         <div className="panel">
-          {[...order, ...defaults.filter((n) => !order.includes(n))].map((n, i) => (
+          {[...visibleOrder, ...defaults.filter((n) => !visibleOrder.includes(n))].map((n, i) => (
             <div className="line" key={n}>
               <label>
                 <input
                   type="checkbox"
-                  checked={order.includes(n)}
-                  onChange={() => save(order.includes(n) ? order.filter((x) => x !== n) : [...order, n])}
+                  checked={visibleOrder.includes(n)}
+                  onChange={() => save(visibleOrder.includes(n) ? visibleOrder.filter((x) => x !== n) : [...visibleOrder, n])}
                 />{' '}
                 {n}
               </label>
-              {order.includes(n) && (
+              {visibleOrder.includes(n) && (
                 <div>
                   {[-1, 1].map((d) => (
                     <button
                       className="disabled:opacity-20 p-1"
                       key={d}
-                      disabled={!order[i + d]}
+                      disabled={!visibleOrder[i + d]}
                       aria-label={d < 0 ? 'Move up' : 'Move down'}
                       onClick={() => {
-                        const list = [...order];
+                        const list = [...visibleOrder];
                         list.splice(i, 1);
                         list.splice(i + d, 0, n);
                         save(list);
@@ -392,7 +394,7 @@ export default function Dashboard() {
         </div>
       )}
       <div className="grid xl:grid-cols-2 gap-5">
-        {order.map((n) => {
+        {visibleOrder.map((n) => {
           const i = defaults.indexOf(n);
           return (
             <section className="panel" key={n}>
