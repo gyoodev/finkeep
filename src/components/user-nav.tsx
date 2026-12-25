@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAdmin } from '@/hooks/use-admin';
 import { useData } from '@/context/data-context';
 import { Skeleton } from './ui/skeleton';
@@ -20,8 +21,18 @@ import { useFirebase } from '@/firebase';
 
 export function UserNav() {
   const {auth}=useFirebase();
+  const router = useRouter();
   const { isAdmin } = useAdmin();
   const { userData, isLoading } = useData();
+
+  async function handleLogout() {
+    try {
+      await auth.signOut();
+    } finally {
+      router.replace('/login');
+      router.refresh();
+    }
+  }
 
   if (isLoading || !userData.userProfile) {
     return <Skeleton className="h-8 w-8 rounded-full" />;
@@ -65,7 +76,7 @@ export function UserNav() {
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={()=>auth.signOut()}>
+          <DropdownMenuItem onSelect={() => void handleLogout()}>
             Log out
         </DropdownMenuItem>
       </DropdownMenuContent>

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { Capacitor } from '@capacitor/core';
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 import { App } from '@capacitor/app';
@@ -25,6 +26,7 @@ async function authenticate() {
 
 export function DeviceLock({ children }: { children: ReactNode }) {
   const { user, auth } = useFirebase();
+  const router = useRouter();
   const key = `lock-${user?.uid}`;
   const [locked, lock] = useState(() => native && !!localStorage.getItem(key));
   useEffect(() => {
@@ -47,7 +49,17 @@ export function DeviceLock({ children }: { children: ReactNode }) {
         >
           Unlock
         </Button>
-        <Button variant="ghost" onClick={() => auth.signOut()}>
+        <Button
+          variant="ghost"
+          onClick={async () => {
+            try {
+              await auth.signOut();
+            } finally {
+              router.replace('/login');
+              router.refresh();
+            }
+          }}
+        >
           Sign out
         </Button>
       </main>

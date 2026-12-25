@@ -4,17 +4,23 @@ import { AssetPriceProvider, DataProvider } from '@/context';
 import { DashboardLayoutContent } from './dashboard-layout-content';
 import { useUser } from '@/firebase';
 import { Workspace } from './workspace';
-import Link from 'next/link';
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const {user,isUserLoading}=useUser();
-  if(isUserLoading) return <div className="m-8 h-48 rounded-2xl animate-pulse bg-muted"/>;
-  if(!user) return <main className="panel m-12"><Link href="/login">Sign in to open FinKeep →</Link></main>;
+  const { user, isUserLoading } = useUser();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isUserLoading && !user) router.replace('/login');
+  }, [isUserLoading, user, router]);
+
+  if (isUserLoading || !user)
+    return <div className="m-8 h-48 rounded-2xl animate-pulse bg-muted" />;
   return (
     <AssetPriceProvider key={user.uid}>
       <DataProvider>
