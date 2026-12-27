@@ -9,7 +9,7 @@ import {
   PayPalError,
   verifyPayPalWebhook,
 } from '../src/lib/paypal';
-import { siteOrigin } from '../src/lib/site-url';
+import { checkoutOrigin, requestOrigin, siteOrigin } from '../src/lib/site-url';
 
 const paypalKeys = [
   'PAYPAL_CLIENT_ID',
@@ -231,4 +231,26 @@ test('site origin accepts HTTPS and localhost development origins', async () => 
   );
   await withEnv({ SITE_URL: 'http://example.com' }, () => assert.equal(siteOrigin(), null));
   await withEnv({ SITE_URL: 'not a url' }, () => assert.equal(siteOrigin(), null));
+});
+
+test('checkout origin falls back to the request origin when SITE_URL is unset', async () => {
+  const local = new Request('http://localhost:9002/api/billing', { method: 'POST' });
+  await withEnv({}, () => {
+    assert.equal(requestOrigin(local), 'http://localhost:9002');
+    assert.equal(checkoutOrigin(local), 'http://localhost:9002');
+  });
+  const proxied = new Request('http://internal:3000/api/billing', {
+    headers: {
+      'x-forwarded-host': 'finkeep.app',
+      'x-forwarded-proto': 'https',
+    },
+  });
+  await withEnv({}, () => {
+    assert.equal(requestOrigin(proxied), 'https://finkeep.app');
+  });
+  const insecure = new Request('http://example.com/api/billing');
+  await withEnv({}, () => assert.equal(requestOrigin(insecure), null));
+  await withEnv({ SITE_URL: 'https://finkeep.app' }, () => {
+    assert.equal(checkoutOrigin(local), 'https://finkeep.app');
+  });
 });

@@ -223,7 +223,12 @@ export async function createPayPalOrder(input: {
   cancelUrl: string;
 }) {
   const config = paypalConfig();
-  if (!config) throw new PayPalError('PayPal checkout is not configured on the server.', 503);
+  if (!config) {
+    console.error(
+      'PayPal checkout is disabled: set PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET on the server.',
+    );
+    throw new PayPalError('PayPal checkout is not configured on the server.', 503);
+  }
   if (!Number.isFinite(input.amount) || input.amount <= 0)
     throw new PayPalError('This plan does not have a valid checkout price.', 400);
   const value = (Math.round(input.amount * 100) / 100).toFixed(2);

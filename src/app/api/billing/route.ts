@@ -15,7 +15,7 @@ import {
   PayPalError,
   type PayPalOrderRecord,
 } from '@/lib/paypal';
-import { siteOrigin } from '@/lib/site-url';
+import { checkoutOrigin } from '@/lib/site-url';
 
 export async function OPTIONS(request: Request) {
   return preflight(request);
@@ -94,7 +94,7 @@ async function billing(request: Request) {
   const action = body.action === undefined ? undefined : String(body.action);
   if (action !== undefined && action !== 'pay-one-time' && action !== 'checkout')
     return Response.json({ error: 'Unsupported billing action.' }, { status: 400 });
-  const site = siteOrigin();
+  const site = checkoutOrigin(request);
   if (!site) return notConfigured();
 
   try {

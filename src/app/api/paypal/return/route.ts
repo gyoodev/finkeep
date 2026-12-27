@@ -10,10 +10,10 @@ import {
   type PayPalOrder,
   type PayPalOrderRecord,
 } from '@/lib/paypal';
-import { siteOrigin } from '@/lib/site-url';
+import { checkoutOrigin } from '@/lib/site-url';
 
 function destination(request: Request, result: string) {
-  const base = siteOrigin() || new URL(request.url).origin;
+  const base = checkoutOrigin(request) || new URL(request.url).origin;
   return Response.redirect(new URL(`/dashboard/pricing?checkout=${result}`, base), 303);
 }
 
