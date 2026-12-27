@@ -166,7 +166,7 @@ test('Orders v2 checkout uses the saved interval, discounted amount, and USD', a
         {
           id: 'ORDER-ABC123',
           status: 'CREATED',
-          links: [{ rel: 'approve', href: 'https://www.sandbox.paypal.com/checkoutnow?token=ORDER-ABC123' }],
+          links: [{ rel: 'payer-action', href: 'https://www.sandbox.paypal.com/checkoutnow?token=ORDER-ABC123' }],
         },
         { status: 201 },
       );
@@ -201,19 +201,21 @@ test('Orders v2 checkout uses the saved interval, discounted amount, and USD', a
             description: string;
             amount: { currency_code: string; value: string };
           }>;
-          application_context: { return_url: string; cancel_url: string };
+          payment_source: { paypal: { experience_context: { return_url: string; cancel_url: string } } };
         };
         assert.equal(body.intent, 'CAPTURE');
         assert.equal(body.purchase_units[0].custom_id, 'uid-1');
         assert.match(body.purchase_units[0].description, /12 months access/);
         assert.deepEqual(body.purchase_units[0].amount, { currency_code: 'USD', value: '84.15' });
-        assert.equal(body.application_context.return_url, 'https://finkeep.app/api/paypal/return');
+        const context = body.payment_source.paypal.experience_context;
+        assert.equal(context.return_url, 'https://finkeep.app/api/paypal/return');
         assert.equal(
-          body.application_context.cancel_url,
+          context.cancel_url,
           'https://finkeep.app/dashboard/pricing?checkout=cancelled',
         );
         const headers = create?.init?.headers as Record<string, string>;
-        assert.match(headers['PayPal-Request-Id'], /^[0-9a-f]{64}$/);
+        assert.match(headers['PayPal-Request-Id'], /^[0-9a-f-]{36}$/);
+        assert.equal(headers.Prefer, 'return=representation');
       },
     );
   } finally {

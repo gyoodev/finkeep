@@ -30,7 +30,7 @@ export async function POST(request: Request) {
 type PaidTier = Exclude<PlanTier, 'free'>;
 
 function notConfigured() {
-  return Response.json({ error: 'Billing is not configured.' }, { status: 503 });
+  return Response.json({ error: 'Checkout is disabled or the server could not verify billing settings. Please contact support.' }, { status: 503 });
 }
 
 async function overview(request: Request) {
@@ -95,7 +95,7 @@ async function billing(request: Request) {
   if (action !== undefined && action !== 'pay-one-time' && action !== 'checkout')
     return Response.json({ error: 'Unsupported billing action.' }, { status: 400 });
   const site = checkoutOrigin(request);
-  if (!site) return notConfigured();
+  if (!site) return Response.json({ error: 'Checkout requires a valid HTTPS site URL.' }, { status: 503 });
 
   try {
     const { db } = initializeFirebase();
@@ -130,7 +130,7 @@ async function billing(request: Request) {
       status: 'created',
       createdAt: new Date().toISOString(),
     };
-    await db.collection('paypalOrders').doc(result.id).set(order);
+    await db.collection('paypalOrders').doc(result.id).create(order);
     // Access is granted only after the capture is confirmed by the return route
     // or the verified PAYMENT.CAPTURE.COMPLETED webhook.
     return Response.json({

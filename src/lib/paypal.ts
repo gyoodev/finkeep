@@ -105,6 +105,7 @@ async function accessToken(config: PayPalConfig) {
   if (tokenCache?.key === key && tokenCache.expiresAt > Date.now() + 60_000)
     return tokenCache.token;
   const response = await fetch(`${config.baseUrl}/v1/oauth2/token`, {
+    signal: AbortSignal.timeout(8000),
     method: 'POST',
     headers: {
       Authorization: `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64')}`,
@@ -140,6 +141,7 @@ async function paypalRequest<T>(
 ) {
   const token = await accessToken(config);
   const response = await fetch(`${config.baseUrl}${path}`, {
+    signal: AbortSignal.timeout(12000),
     method: init.method || 'GET',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -244,23 +246,24 @@ export async function createPayPalOrder(input: {
         amount: { currency_code: 'USD', value },
       },
     ],
-    application_context: {
-      brand_name: 'FinKeep',
-      locale: 'en-US',
-      shipping_preference: 'NO_SHIPPING',
-      user_action: 'PAY_NOW',
-      return_url: input.returnUrl,
-      cancel_url: input.cancelUrl,
+    payment_source: {
+      paypal: {
+        experience_context: {
+          brand_name: 'FinKeep',
+          locale: 'en-US',
+          shipping_preference: 'NO_SHIPPING',
+          user_action: 'PAY_NOW',
+          return_url: input.returnUrl,
+          cancel_url: input.cancelUrl,
+        },
+      },
     },
   };
-  const idempotencyKey = createHash('sha256')
-    .update(`${input.uid}:${input.plan}:${months}:${value}:${randomUUID()}`)
-    .digest('hex');
   const order = await paypalRequest<PayPalOrder>(
     config,
     '/v2/checkout/orders',
-    { method: 'POST', body: JSON.stringify(payload) },
-    idempotencyKey,
+    { method: 'POST', body: JSON.stringify(payload), headers: { Prefer: 'return=representation' } },
+    randomUUID(),
   );
   const url = approvalLink(order.links);
   if (!order.id || typeof url !== 'string') {
@@ -288,7 +291,7 @@ export async function capturePayPalOrder(orderId: string) {
   return paypalRequest<PayPalOrder>(
     config,
     `/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`,
-    { method: 'POST', body: '{}' },
+    { method: 'POST', body: '{}', headers: { Prefer: 'return=representation' } },
     idempotencyKey,
   );
 }

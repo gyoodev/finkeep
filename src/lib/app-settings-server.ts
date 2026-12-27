@@ -70,5 +70,18 @@ export async function readServerAppSettings(): Promise<AppSettings> {
 
 /** Runtime billing switch controlled from /admin/settings. */
 export async function billingEnabled(): Promise<boolean> {
-  return (await loadServerAppSettings()).billingEnabled;
+  if (!canReadSettings()) return defaultAppSettings().billingEnabled;
+  // Cold Firestore connections can exceed the short metadata rendering budget.
+  // A failed read must not silently override an administrator's billing switch.
+  try {
+    const { db } = initializeFirebase();
+    const snapshot = await withTimeout(
+      db.collection(SETTINGS_COLLECTION).doc(SETTINGS_DOC_ID).get(),
+      8000,
+    );
+    return normalizeAppSettings(snapshot.data()).billingEnabled;
+  } catch (error) {
+    console.error('Unable to verify billing settings:', error);
+    return false;
+  }
 }
