@@ -5,26 +5,15 @@ import { verifyBearerRequest } from '@/lib/server-auth';
 import { loadPlanPricing } from '@/lib/plan-config-server';
 import {
   ACTIVE_SUBSCRIPTION_STATUSES,
-  PLAN_CATALOG,
-  isSubscriptionActive,
-  normalizePlan,
   planTermMonths,
   resolveSubscriptionPlan,
+  type BillingInterval,
   type PlanTier,
 } from '@/lib/plans';
 import {
-  applyPayPalSubscription,
-  capturePayPalSubscriptionPayment,
-  createPayPalSubscription,
-  normalizePayPalStatus,
-  paypalConfig,
-  paypalManagementUrl,
+  createPayPalOrder,
   PayPalError,
-  paypalSubscriptionAction,
-  revisePayPalSubscription,
-  savePayPalTransactionPayment,
-  syncPayPalPayments,
-  verifyOwnedPayPalSubscription,
+  type PayPalOrderRecord,
 } from '@/lib/paypal';
 import { siteOrigin } from '@/lib/site-url';
 
@@ -39,8 +28,6 @@ export async function POST(request: Request) {
 }
 
 type PaidTier = Exclude<PlanTier, 'free'>;
-type Action = 'manage' | 'change' | 'cancel' | 'suspend' | 'activate' | 'capture' | 'sync' | 'pay-one-time';
-const ACTIONS: Action[] = ['manage', 'change', 'cancel', 'suspend', 'activate', 'capture', 'sync', 'pay-one-time'];
 
 function notConfigured() {
   return Response.json({ error: 'Billing is not configured.' }, { status: 503 });
@@ -60,7 +47,15 @@ async function overview(request: Request) {
     expiry <= Date.now() &&
     ACTIVE_SUBSCRIPTION_STATUSES.includes(rawStatus);
   const status = expired ? 'expired' : rawStatus;
-  const subscription = typeof current.subscription === 'string' ? current.subscription : null;
+  const plan = resolveSubscriptionPlan({ ...current, status });
+  const interval: BillingInterval | null =
+    current.interval === 'month' || current.interval === 'year' ? current.interval : null;
+  const periodMonths =
+    current.periodMonths === 1 || current.periodMonths === 12
+      ? current.periodMonths
+      : plan !== 'free'
+        ? planTermMonths(plan, interval ?? undefined)
+        : null;
   const payments = (
     await db.collection('payments').where('customer', '==', identity.uid).limit(20).get()
   ).docs
@@ -68,15 +63,15 @@ async function overview(request: Request) {
     .sort((a, b) => Number(b.created || 0) - Number(a.created || 0))
     .slice(0, 12);
   return Response.json({
-    plan: resolveSubscriptionPlan({ ...current, status }),
+    plan,
     status,
     provider: current.provider || 'paypal',
-    subscription,
-    paypalPlanId: current.paypalPlanId || null,
+    interval,
+    periodMonths,
+    orderId: current.orderId || null,
+    captureId: current.captureId || null,
     created: current.created || null,
     expiresAt: current.expiresAt || null,
-    managementUrl:
-      subscription && ACTIVE_SUBSCRIPTION_STATUSES.includes(status) ? paypalManagementUrl() : null,
     payments,
   });
 }
@@ -91,111 +86,60 @@ async function billing(request: Request) {
     const parsed = await request.json();
     if (parsed && typeof parsed === 'object') body = parsed as Record<string, unknown>;
   } catch {
-    /* Legacy clients without a JSON body default to Pro checkout below. */
+    return Response.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
   const plan = body.plan === undefined ? undefined : String(body.plan);
-  if (plan !== undefined && plan !== 'pro' && plan !== 'ultra')
+  if (plan !== 'pro' && plan !== 'ultra')
     return Response.json({ error: 'Choose Pro or Ultra to subscribe.' }, { status: 400 });
   const action = body.action === undefined ? undefined : String(body.action);
-  if (action !== undefined && !ACTIONS.includes(action as Action))
+  if (action !== undefined && action !== 'pay-one-time' && action !== 'checkout')
     return Response.json({ error: 'Unsupported billing action.' }, { status: 400 });
-  if (action === 'change' && !plan)
-    return Response.json({ error: 'Choose a plan to switch to.' }, { status: 400 });
   const site = siteOrigin();
   if (!site) return notConfigured();
 
   try {
     const { db } = initializeFirebase();
-    const current = (await db.collection('subscriptions').doc(identity.uid).get()).data();
-    const subscriptionId =
-      current?.provider === 'paypal' && typeof current.subscription === 'string'
-        ? current.subscription
-        : '';
-    const isActive = isSubscriptionActive(current);
-    const currentPlan = isActive ? normalizePlan(current?.plan ?? current?.tier) : 'free';
-
-    if (action === 'manage' || (!action && isActive && subscriptionId && (!plan || normalizePlan(plan) === currentPlan)))
-      return Response.json({ url: paypalManagementUrl(), mode: 'manage' });
-
-    if (action === 'cancel' || action === 'suspend' || action === 'activate') {
-      if (!subscriptionId)
-        return Response.json({ error: 'No PayPal subscription is linked to your account.' }, { status: 409 });
-      await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
-      const latest = await paypalSubscriptionAction(subscriptionId, action);
-      return Response.json({ ok: true, ...(await applyPayPalSubscription(db, latest)) });
-    }
-
-    if (action === 'sync') {
-      if (!subscriptionId)
-        return Response.json({ error: 'No PayPal subscription is linked to your account.' }, { status: 409 });
-      const latest = await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
-      const result = await applyPayPalSubscription(db, latest);
-      const paymentsSynced = await syncPayPalPayments(db, subscriptionId, 35);
-      return Response.json({ ok: true, ...result, paymentsSynced });
-    }
-
-    if (action === 'capture') {
-      if (!subscriptionId)
-        return Response.json({ error: 'No PayPal subscription is linked to your account.' }, { status: 409 });
-      await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
-      const transaction = await capturePayPalSubscriptionPayment(subscriptionId);
-      if (!transaction) return Response.json({ ok: true, pending: true });
-      const payment = await savePayPalTransactionPayment(db, transaction, {
-        uid: identity.uid,
-        subscription: subscriptionId,
-      });
-      return Response.json({ ok: true, payment });
-    }
-
-    if (action === 'pay-one-time' || (action === undefined && plan)) {
-      const requested: PaidTier = plan === 'ultra' ? 'ultra' : 'pro';
-      const pricing = await loadPlanPricing(db, requested);
-      const periodMonths = planTermMonths(requested, pricing.interval);
-      if (!periodMonths)
-        return Response.json({ error: 'This plan is not available for one-time checkout.' }, { status: 400 });
-
-      const result = await createPayPalSubscription({
-        plan: requested,
-        uid: identity.uid,
-        email: identity.email,
-        returnUrl: `${site}/api/paypal/return?period=${periodMonths}&interval=${pricing.interval}`,
-        cancelUrl: `${site}/dashboard/pricing?checkout=cancelled`,
-      });
-      // Access is granted only after PayPal approval is confirmed by the return
-      // route or the verified webhook. applyPayPalSubscription sets expiresAt
-      // from the saved plan's access period (Monthly = 1 month, Yearly = 12 months).
-      return Response.json({
-        url: result.url,
-        mode: 'checkout-one-time',
-        periodMonths,
-        interval: pricing.interval,
-      });
-    }
-
     const requested: PaidTier = plan === 'ultra' ? 'ultra' : 'pro';
-    if (subscriptionId && isActive) {
-      const latest = await verifyOwnedPayPalSubscription(db, subscriptionId, identity.uid);
-      if (ACTIVE_SUBSCRIPTION_STATUSES.includes(normalizePayPalStatus(latest.status))) {
-        if (latest.plan_id === paypalConfig()?.planIds[requested])
-          return Response.json({ url: paypalManagementUrl(), mode: 'manage' });
-        const revision = await revisePayPalSubscription({
-          subscriptionId,
-          plan: requested,
-          returnUrl: `${site}/api/paypal/return`,
-          cancelUrl: `${site}/dashboard/pricing?checkout=cancelled`,
-        });
-        return Response.json({ url: revision.url, mode: 'change' });
-      }
-    }
+    const pricing = await loadPlanPricing(db, requested);
+    const periodMonths = planTermMonths(requested, pricing.interval);
+    const amountMinor = Math.round(pricing.finalPrice * 100);
+    if (!periodMonths || !Number.isFinite(amountMinor) || amountMinor <= 0)
+      return Response.json(
+        { error: 'This plan is not available for checkout.' },
+        { status: 400 },
+      );
 
-    const result = await createPayPalSubscription({
+    const result = await createPayPalOrder({
       plan: requested,
+      interval: pricing.interval,
+      months: periodMonths,
+      amount: pricing.finalPrice,
       uid: identity.uid,
-      email: identity.email,
       returnUrl: `${site}/api/paypal/return`,
       cancelUrl: `${site}/dashboard/pricing?checkout=cancelled`,
     });
-    return Response.json({ url: result.url, mode: 'checkout' });
+    const order: PayPalOrderRecord = {
+      uid: identity.uid,
+      plan: requested,
+      interval: pricing.interval,
+      periodMonths,
+      amount: amountMinor,
+      currency: 'usd',
+      promoPercent:
+        pricing.promoEnabled && pricing.promoPercent > 0 ? pricing.promoPercent : null,
+      status: 'created',
+      createdAt: new Date().toISOString(),
+    };
+    await db.collection('paypalOrders').doc(result.id).set(order);
+    // Access is granted only after the capture is confirmed by the return route
+    // or the verified PAYMENT.CAPTURE.COMPLETED webhook.
+    return Response.json({
+      url: result.url,
+      mode: 'checkout',
+      orderId: result.id,
+      periodMonths,
+      interval: pricing.interval,
+    });
   } catch (error) {
     if (error instanceof PayPalError)
       return Response.json({ error: error.message }, { status: error.status });

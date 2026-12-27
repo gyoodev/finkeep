@@ -66,8 +66,15 @@ const tools = [
 ];
 
 type AccountState = 'loading' | 'error' | PlanTier;
-type Props = { account?: AccountState; status?: string; offline?: boolean };
-type Busy = PlanTier | 'portal' | null;
+type Props = { account?: AccountState; status?: string; expiresAt?: string; offline?: boolean };
+type Busy = PlanTier | null;
+
+function dateLabel(value?: string) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  return date.toLocaleDateString(undefined, { dateStyle: 'long' });
+}
 
 function docMatches(doc: Plan, tier: PlanTier) {
   return doc.tier === tier || doc.name.trim().toLowerCase() === tier;
@@ -78,7 +85,7 @@ function priceLabel(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
-export function Plans({ account, status, offline }: Props) {
+export function Plans({ account, status, expiresAt, offline }: Props) {
   const { settings } = useAppSettings();
   const billing = settings.billingEnabled;
   const visibleTools = tools.filter(({ href }) => {
@@ -104,9 +111,9 @@ export function Plans({ account, status, offline }: Props) {
     if (!result) return;
     setNotice(
       result === 'success'
-        ? 'Payment approved. Your plan updates here as soon as the billing provider confirms it.'
+        ? 'Payment confirmed. Your plan is active for the period shown.'
         : result === 'pending'
-          ? 'PayPal approved your subscription. Your plan will update once payment confirmation completes.'
+          ? 'PayPal is still confirming your payment. Your plan updates once the payment completes.'
           : result === 'cancelled'
             ? 'Checkout was cancelled. No charge was made.'
             : 'We could not confirm the checkout. Check your plan status here or contact support.',
@@ -122,11 +129,8 @@ export function Plans({ account, status, offline }: Props) {
 
   const activePlan: PlanTier | null =
     account === 'free' || account === 'pro' || account === 'ultra' ? account : null;
-  const manage =
-    billing &&
-    ((!!status && !['canceled', 'incomplete_expired', 'expired'].includes(status)) ||
-      activePlan === 'pro' ||
-      activePlan === 'ultra');
+  const activePaid = activePlan === 'pro' || activePlan === 'ultra';
+  const expiryLabel = activePaid ? dateLabel(expiresAt) : null;
   const signedIn = !!account || !!context?.user;
   const destination = signedIn ? '/dashboard/pricing' : '/signup';
 
@@ -154,13 +158,15 @@ export function Plans({ account, status, offline }: Props) {
 
   const description = !billing
     ? 'Billing checkout is disabled in this deployment. Your access follows your current plan; contact an administrator to change plans.'
-    : manage
-      ? `Subscription status: ${status || 'active'}. Review invoices, payment details and plan changes in PayPal.`
-      : account === 'error'
-        ? 'Your subscription couldn’t be verified. Reload before making billing changes.'
-        : 'Start with everyday budgeting, step up to Pro for planning tools, or choose Ultra for the complete wealth toolkit.';
+    : account === 'error'
+      ? 'Your subscription couldn’t be verified. Reload before making billing changes.'
+      : activePaid
+        ? `One-time access${expiryLabel ? ` active until ${expiryLabel}` : ''}. Purchases do not renew automatically; buying again extends from your expiry date.`
+        : activePlan === 'free' && status === 'expired'
+          ? 'Your previous plan has expired. Choose Pro or Ultra below to restore access. Purchases are one-time and do not renew automatically.'
+          : 'Start with everyday budgeting, step up to Pro for planning tools, or choose Ultra for the complete wealth toolkit.';
 
-  async function openRequest(payload: Record<string, unknown>, busyKey: Busy = 'portal') {
+  async function openRequest(payload: Record<string, unknown>, busyKey: Busy) {
     if (busy) return;
     setBusy(busyKey);
     setError('');
@@ -199,10 +205,6 @@ export function Plans({ account, status, offline }: Props) {
     await openRequest({ action: 'pay-one-time', plan: requested }, requested);
   }
 
-  async function openManage() {
-    await openRequest({ action: 'manage' });
-  }
-
   const visibleRows = PLAN_COMPARISON.filter(
     (row) => !differences || row.free !== row.pro || row.pro !== row.ultra,
   );
@@ -227,18 +229,9 @@ export function Plans({ account, status, offline }: Props) {
           <h2 className="!text-3xl sm:!text-4xl mt-5 mb-3">{heading}</h2>
           <p className="text-sm text-emerald-50 leading-relaxed">{description}</p>
         </div>
-        {manage ? (
-          <Button
-            onClick={() => void openManage()}
-            disabled={busy !== null || offline || unavailable}
-            className="rounded-full bg-lime-200 text-emerald-950 hover:bg-lime-100"
-          >
-            {busy === 'portal' ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
-            Manage subscription
-          </Button>
-        ) : !signedIn ? (
+        {!signedIn && (
           <Layers size={62} className="hidden lg:block text-lime-200 mr-6" strokeWidth={1.3} />
-        ) : null}
+        )}
       </section>
 
       {notice && (
@@ -298,7 +291,9 @@ export function Plans({ account, status, offline }: Props) {
               : null;
           const full = tier === 'pro';
           const highlighted = !full && (doc?.isPopular ?? catalog.isPopular);
-          const busyHere = busy === tier || (manage && busy === 'portal');
+          const busyHere = busy === tier;
+          const lowerTierWhilePaid =
+            activePaid && PLAN_ORDER.indexOf(tier) < PLAN_ORDER.indexOf(activePlan!);
           const disabled = busy !== null || offline || unavailable;
 
           return (
@@ -381,49 +376,23 @@ export function Plans({ account, status, offline }: Props) {
                   </Link>
                 </Button>
               ) : !activePlan ? null : activePlan === tier ? (
-                manage ? (
-                  <Button onClick={() => void openManage()} disabled={disabled}>
+                activePaid && billing ? (
+                  <Button variant="outline" onClick={() => void checkout(tier)} disabled={disabled}>
                     {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
-                    Manage subscription
+                    Extend {planName(tier)}
                   </Button>
                 ) : (
                   <Button asChild variant="outline">
-                    <Link href="/dashboard">Open dashboard</Link>
+                    <Link href="/dashboard">Current plan · Open dashboard</Link>
                   </Button>
                 )
+              ) : lowerTierWhilePaid || planAtLeast(activePlan, tier) ? (
+                <Button asChild variant="outline">
+                  <Link href="/dashboard">Included in {planName(activePlan)}</Link>
+                </Button>
               ) : !billing ? (
-                planAtLeast(activePlan, tier) ? (
-                  <Button asChild variant="outline">
-                    <Link href="/dashboard">Included in {planName(activePlan)}</Link>
-                  </Button>
-                ) : (
-                  <Button variant={tier === 'pro' ? 'default' : 'outline'} disabled>
-                    Billing disabled
-                  </Button>
-                )
-              ) : planAtLeast(activePlan, tier) ? (
-                manage ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => void checkout(tier)}
-                    disabled={disabled}
-                  >
-                    {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
-                    Change plan
-                  </Button>
-                ) : (
-                  <Button asChild variant="outline">
-                    <Link href="/dashboard">Included in {planName(activePlan)}</Link>
-                  </Button>
-                )
-              ) : manage ? (
-                <Button
-                  variant={tier === 'pro' ? 'default' : 'outline'}
-                  onClick={() => void checkout(tier)}
-                  disabled={disabled}
-                >
-                  {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
-                  Change plan
+                <Button variant={tier === 'pro' ? 'default' : 'outline'} disabled>
+                  Billing disabled
                 </Button>
               ) : (
                 <Button
@@ -432,7 +401,7 @@ export function Plans({ account, status, offline }: Props) {
                   disabled={disabled}
                 >
                   {busyHere ? <Loader2 className="animate-spin" /> : <ArrowUpRight />}
-                  {tier === 'pro' ? 'Upgrade to Pro' : 'Upgrade to Ultra'}
+                  {activePaid ? `Upgrade to ${planName(tier)}` : `Choose ${planName(tier)}`}
                 </Button>
               )}
             </section>
@@ -524,10 +493,10 @@ export function Plans({ account, status, offline }: Props) {
         <h2>Billing questions</h2>
         {[
           [
-            billing ? 'Where can I change my subscription?' : 'Will I be charged automatically?',
+            billing ? 'Do paid plans renew automatically?' : 'Will I be charged automatically?',
             billing
-              ? 'Open My plan & billing from the dashboard, then choose Manage subscription to review invoices, payment details and plan changes in PayPal.'
-              : 'No. Billing is disabled. A paid subscription requires a separate checkout.',
+              ? 'No. Pro and Ultra are one-time PayPal purchases for the access period shown. You can buy again before expiry to extend access; active time is carried forward.'
+              : 'No. Billing is disabled. A paid plan requires a separate checkout.'
           ],
           [
             'What do Pro and Ultra add?',

@@ -1,25 +1,13 @@
 import { initializeFirebase } from '@/app/firebase-admin';
 import { billingEnabled } from '@/lib/app-settings-server';
 import {
-  applyPayPalSubscription,
-  getPayPalSubscription,
+  applyPayPalOrderCapture,
+  paypalCaptureFromResource,
   paypalConfig,
-  recordPayPalPayment,
   PayPalError,
   verifyPayPalWebhook,
   type PayPalEvent,
 } from '@/lib/paypal';
-
-// PayPal event types that change subscription access. Each event refreshes the
-// subscription from PayPal so out-of-order deliveries use its latest status.
-const SUBSCRIPTION_EVENTS = new Set([
-  'BILLING.SUBSCRIPTION.ACTIVATED',
-  'BILLING.SUBSCRIPTION.RE-ACTIVATED',
-  'BILLING.SUBSCRIPTION.UPDATED',
-  'BILLING.SUBSCRIPTION.SUSPENDED',
-  'BILLING.SUBSCRIPTION.CANCELLED',
-  'BILLING.SUBSCRIPTION.EXPIRED',
-]);
 
 export async function POST(request: Request) {
   if (!(await billingEnabled()))
@@ -47,16 +35,13 @@ export async function POST(request: Request) {
       return Response.json({ ok: true, ignored: true });
 
     const { db } = initializeFirebase();
-    if (event.event_type === 'PAYMENT.SALE.COMPLETED') {
-      await recordPayPalPayment(db, resource);
-    } else if (SUBSCRIPTION_EVENTS.has(event.event_type)) {
-      const id = typeof resource.id === 'string' ? resource.id.trim() : '';
-      if (!id) return Response.json({ ok: true, ignored: true });
-      const latest = await getPayPalSubscription(id);
-      // applyPayPalSubscription preserves an existing paid period for the same
-      // subscription/plan and derives the term (Pro 1 month, Ultra 12 months)
-      // when activation is first confirmed.
-      await applyPayPalSubscription(db, latest);
+    if (event.event_type === 'PAYMENT.CAPTURE.COMPLETED') {
+      const parsed = paypalCaptureFromResource(resource);
+      if (!parsed) return Response.json({ ok: true, ignored: true });
+      const order = await db.collection('paypalOrders').doc(parsed.orderId).get();
+      if (!order.exists) return Response.json({ ok: true, ignored: true });
+      // Idempotent with the browser return route: each order grants access once.
+      await applyPayPalOrderCapture(db, parsed.orderId, parsed.capture);
     }
     return Response.json({ ok: true });
   } catch (error) {

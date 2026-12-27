@@ -4,10 +4,8 @@ import { PLAN_CATALOG } from '../src/lib/plans';
 import { loadPlanPricing } from '../src/lib/plan-config-server';
 import { matchesPlanSeed, PLAN_SEEDS } from '../src/lib/plan-seed';
 import {
-  createPayPalSubscription,
-  normalizePayPalStatus,
+  createPayPalOrder,
   paypalConfig,
-  paypalManagementUrl,
   PayPalError,
   verifyPayPalWebhook,
 } from '../src/lib/paypal';
@@ -19,8 +17,6 @@ const paypalKeys = [
   'PAYPAL_ENV',
   'PAYPAL_API_BASE',
   'PAYPAL_WEBHOOK_ID',
-  'PAYPAL_PRO_PLAN_ID',
-  'PAYPAL_ULTRA_PLAN_ID',
 ] as const;
 
 async function withEnv(
@@ -106,45 +102,24 @@ test('server plan pricing reads saved periods, dual prices and promotions', asyn
   assert.equal(fallback.finalPrice, PLAN_CATALOG.ultra.priceYearly);
 });
 
-test('PayPal statuses normalize to billing states', () => {
-  assert.equal(normalizePayPalStatus('ACTIVE'), 'active');
-  assert.equal(normalizePayPalStatus('TRIALING'), 'active');
-  assert.equal(normalizePayPalStatus('APPROVAL_PENDING'), 'pending');
-  assert.equal(normalizePayPalStatus('APPROVED'), 'pending');
-  assert.equal(normalizePayPalStatus('SUSPENDED'), 'suspended');
-  assert.equal(normalizePayPalStatus('CANCELLED'), 'canceled');
-  assert.equal(normalizePayPalStatus('EXPIRED'), 'expired');
-  assert.equal(normalizePayPalStatus(undefined), 'unknown');
-});
-
-test('PayPal config reads sandbox/live settings and rejects insecure API bases', async () => {
+test('PayPal config needs credentials but no subscription plan IDs', async () => {
   await withEnv({}, () => assert.equal(paypalConfig(), null));
   await withEnv(
     {
       PAYPAL_CLIENT_ID: 'client',
       PAYPAL_CLIENT_SECRET: 'secret',
-      PAYPAL_PRO_PLAN_ID: 'P-pro',
-      PAYPAL_ULTRA_PLAN_ID: 'P-ultra',
       PAYPAL_WEBHOOK_ID: 'WH-1',
     },
     () => {
       const sandbox = paypalConfig();
       assert.equal(sandbox?.baseUrl, 'https://api-m.sandbox.paypal.com');
-      assert.deepEqual(sandbox?.planIds, { pro: 'P-pro', ultra: 'P-ultra' });
       assert.equal(sandbox?.webhookId, 'WH-1');
-      assert.match(paypalManagementUrl(), /sandbox/);
+      assert.equal('planIds' in (sandbox || {}), false);
     },
   );
   await withEnv(
-    {
-      PAYPAL_CLIENT_ID: 'client',
-      PAYPAL_CLIENT_SECRET: 'secret',
-      PAYPAL_ENV: 'live',
-    },
-    () => {
-      assert.equal(paypalConfig()?.baseUrl, 'https://api-m.paypal.com');
-      assert.equal(paypalManagementUrl(), 'https://www.paypal.com/myaccount/autopay/');
-    },
+    { PAYPAL_CLIENT_ID: 'client', PAYPAL_CLIENT_SECRET: 'secret', PAYPAL_ENV: 'live' },
+    () => assert.equal(paypalConfig()?.baseUrl, 'https://api-m.paypal.com'),
   );
   await withEnv(
     {
@@ -167,10 +142,9 @@ test('PayPal webhook verification requires configured id and signature headers',
     clientId: 'client',
     clientSecret: 'secret',
     webhookId: 'WH-1',
-    planIds: {},
   };
   assert.equal(
-    await verifyPayPalWebhook(config, new Headers(), { event_type: 'PAYMENT.SALE.COMPLETED' }),
+    await verifyPayPalWebhook(config, new Headers(), { event_type: 'PAYMENT.CAPTURE.COMPLETED' }),
     false,
   );
   await assert.rejects(
@@ -179,7 +153,7 @@ test('PayPal webhook verification requires configured id and signature headers',
   );
 });
 
-test('PayPal checkout creates a subscription with approval redirects', async () => {
+test('Orders v2 checkout uses the saved interval, discounted amount, and USD', async () => {
   const original = globalThis.fetch;
   const calls: { url: string; init?: RequestInit }[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -187,17 +161,12 @@ test('PayPal checkout creates a subscription with approval redirects', async () 
     calls.push({ url, init });
     if (url.endsWith('/v1/oauth2/token'))
       return Response.json({ access_token: 'token', expires_in: 3600 });
-    if (url.endsWith('/v1/billing/subscriptions'))
+    if (url.endsWith('/v2/checkout/orders'))
       return Response.json(
         {
-          id: 'I-ABC123',
-          status: 'APPROVAL_PENDING',
-          links: [
-            {
-              rel: 'approve',
-              href: 'https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=BA-1',
-            },
-          ],
+          id: 'ORDER-ABC123',
+          status: 'CREATED',
+          links: [{ rel: 'approve', href: 'https://www.sandbox.paypal.com/checkoutnow?token=ORDER-ABC123' }],
         },
         { status: 201 },
       );
@@ -206,33 +175,38 @@ test('PayPal checkout creates a subscription with approval redirects', async () 
   try {
     await withEnv(
       {
-        PAYPAL_CLIENT_ID: 'checkout-client',
+        PAYPAL_CLIENT_ID: 'orders-checkout-client',
         PAYPAL_CLIENT_SECRET: 'secret',
-        PAYPAL_PRO_PLAN_ID: 'P-pro',
       },
       async () => {
-        const result = await createPayPalSubscription({
+        const result = await createPayPalOrder({
           plan: 'pro',
+          interval: 'year',
+          months: 12,
+          amount: 84.15,
           uid: 'uid-1',
-          email: 'user@example.com',
           returnUrl: 'https://finkeep.app/api/paypal/return',
           cancelUrl: 'https://finkeep.app/dashboard/pricing?checkout=cancelled',
         });
         assert.deepEqual(result, {
-          id: 'I-ABC123',
-          url: 'https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=BA-1',
+          id: 'ORDER-ABC123',
+          url: 'https://www.sandbox.paypal.com/checkoutnow?token=ORDER-ABC123',
         });
-        const create = calls.find((call) => call.url.endsWith('/v1/billing/subscriptions'));
+        const create = calls.find((call) => call.url.endsWith('/v2/checkout/orders'));
         assert.equal(create?.init?.method, 'POST');
         const body = JSON.parse(String(create?.init?.body)) as {
-          plan_id: string;
-          custom_id: string;
-          subscriber: { email_address: string };
+          intent: string;
+          purchase_units: Array<{
+            custom_id: string;
+            description: string;
+            amount: { currency_code: string; value: string };
+          }>;
           application_context: { return_url: string; cancel_url: string };
         };
-        assert.equal(body.plan_id, 'P-pro');
-        assert.equal(body.custom_id, 'uid-1');
-        assert.equal(body.subscriber.email_address, 'user@example.com');
+        assert.equal(body.intent, 'CAPTURE');
+        assert.equal(body.purchase_units[0].custom_id, 'uid-1');
+        assert.match(body.purchase_units[0].description, /12 months access/);
+        assert.deepEqual(body.purchase_units[0].amount, { currency_code: 'USD', value: '84.15' });
         assert.equal(body.application_context.return_url, 'https://finkeep.app/api/paypal/return');
         assert.equal(
           body.application_context.cancel_url,
@@ -240,20 +214,6 @@ test('PayPal checkout creates a subscription with approval redirects', async () 
         );
         const headers = create?.init?.headers as Record<string, string>;
         assert.match(headers['PayPal-Request-Id'], /^[0-9a-f]{64}$/);
-
-        await assert.rejects(
-          () =>
-            createPayPalSubscription({
-              plan: 'ultra',
-              uid: 'uid-1',
-              returnUrl: 'https://finkeep.app/api/paypal/return',
-              cancelUrl: 'https://finkeep.app/dashboard/pricing?checkout=cancelled',
-            }),
-          (error: unknown) =>
-            error instanceof PayPalError &&
-            error.status === 503 &&
-            /Ultra PayPal checkout is not configured/.test(error.message),
-        );
       },
     );
   } finally {

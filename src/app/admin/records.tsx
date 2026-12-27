@@ -33,8 +33,8 @@ const descriptions: Record<Source, string> = {
   transactions: 'Review posted and scheduled entries in each account’s base currency.',
   budgets: 'Review category limits. Open a budget to inspect its recorded spending.',
   investments: 'Review holdings at purchase cost in each account’s base currency.',
-  subscriptions: 'Subscription states for Free, Pro and Ultra. Changes are managed through the billing provider.',
-  payments: 'Recorded subscription payments from PayPal. Totals are grouped by currency.',
+  subscriptions: 'Plan access periods for Free, Pro and Ultra, with expiry and PayPal order details.',
+  payments: 'Recorded one-time PayPal payments. Totals are grouped by currency.',
   assets: 'Maintain the reference prices shown in portfolios and watchlists.',
   plans: 'Manage public pricing cards, access periods, monthly and yearly prices, promotions and features. Checkout is charged separately by PayPal.',
   sessions: 'Last dashboard heartbeat per user. Activity is an estimate, updated every five minutes.',
@@ -95,10 +95,10 @@ function describe(item: Entry, source: Source, currency: string) {
     case 'subscriptions':
       return data(
         d.customer,
-        `${d.plan || (d.pro ? 'pro' : 'free')} · ${d.uid}`,
+        `${d.plan || (d.pro ? 'pro' : 'free')} · ${d.periodMonths === 12 ? '12 months' : d.periodMonths === 1 ? '1 month' : d.interval || 'access'} · ${d.uid}`,
         d.status,
-        when(d.created),
-        timestamp(d.created),
+        d.expiresAt ? `Expires ${when(d.expiresAt)}` : when(d.created),
+        timestamp(d.expiresAt || d.created),
       );
     case 'payments':
       return data(

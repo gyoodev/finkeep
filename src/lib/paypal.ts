@@ -1,41 +1,43 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import {
   ACTIVE_SUBSCRIPTION_STATUSES,
   PLAN_CATALOG,
+  addPlanMonths,
+  normalizeBillingInterval,
   normalizePlan,
-  planPeriodEnd,
+  normalizePromoPercent,
+  type BillingInterval,
   type PlanTier,
 } from '@/lib/plans';
-import { loadPlanPricing } from '@/lib/plan-config-server';
 
 type PaidTier = Exclude<PlanTier, 'free'>;
 
 type PayPalLink = { href?: string; rel?: string; method?: string };
 
-export type PayPalTransaction = {
+export type PayPalAmount = { currency_code?: string; value?: string };
+
+export type PayPalCapture = {
   id: string;
   status?: string;
-  time?: string;
-  amount_with_breakdown?: {
-    gross_amount?: { value?: string; currency_code?: string };
-  };
-};
-
-export type PayPalTransactionList = {
-  transactions?: PayPalTransaction[];
-  total_items?: number;
-  total_pages?: number;
-};
-
-export type PayPalSubscription = {
-  id: string;
-  plan_id?: string;
-  status?: string;
-  custom_id?: string;
+  amount?: PayPalAmount;
   create_time?: string;
-  subscriber?: { email_address?: string; payer_id?: string };
+  final_capture?: boolean;
+  supplementary_data?: { related_ids?: { order_id?: string } };
+};
+
+export type PayPalOrder = {
+  id: string;
+  status?: string;
+  intent?: string;
+  create_time?: string;
+  payer?: { email_address?: string; payer_id?: string };
   links?: PayPalLink[];
+  purchase_units?: Array<{
+    custom_id?: string;
+    amount?: PayPalAmount;
+    payments?: { captures?: PayPalCapture[] };
+  }>;
 };
 
 export type PayPalEvent = {
@@ -49,7 +51,20 @@ export type PayPalConfig = {
   clientId: string;
   clientSecret: string;
   webhookId?: string;
-  planIds: Partial<Record<PaidTier, string>>;
+};
+
+export type PayPalOrderRecord = {
+  uid: string;
+  plan: PaidTier;
+  interval: BillingInterval;
+  periodMonths: number;
+  amount: number;
+  currency: string;
+  promoPercent: number | null;
+  status: 'created' | 'applied';
+  createdAt: string;
+  captureId?: string;
+  processedAt?: string;
 };
 
 export class PayPalError extends Error {
@@ -80,14 +95,8 @@ export function paypalConfig(): PayPalConfig | null {
     clientId,
     clientSecret,
     webhookId: process.env.PAYPAL_WEBHOOK_ID?.trim() || undefined,
-    planIds: {
-      pro: process.env.PAYPAL_PRO_PLAN_ID?.trim() || undefined,
-      ultra: process.env.PAYPAL_ULTRA_PLAN_ID?.trim() || undefined,
-    },
   };
 }
-
-export { paypalManagementUrl } from '@/lib/paypal-url';
 
 let tokenCache: { key: string; token: string; expiresAt: number } | null = null;
 
@@ -158,84 +167,19 @@ async function paypalRequest<T>(
   return (await response.json()) as T;
 }
 
-export async function createPayPalSubscription(input: {
-  plan: PlanTier;
-  uid: string;
-  email?: string;
-  returnUrl: string;
-  cancelUrl: string;
-}) {
-  if (input.plan === 'free') throw new PayPalError('Choose a paid plan to subscribe.', 400);
-  const config = paypalConfig();
-  if (!config) throw new PayPalError('PayPal checkout is not configured on the server.', 503);
-  const planId = config.planIds[input.plan];
-  if (!planId)
-    throw new PayPalError(
-      `${PLAN_CATALOG[input.plan].name} PayPal checkout is not configured.`,
-      503,
-    );
-
-  const payload = {
-    plan_id: planId,
-    custom_id: input.uid,
-    ...(input.email ? { subscriber: { email_address: input.email } } : {}),
-    application_context: {
-      brand_name: 'FinKeep',
-      locale: 'en-US',
-      shipping_preference: 'NO_SHIPPING',
-      user_action: 'SUBSCRIBE_NOW',
-      return_url: input.returnUrl,
-      cancel_url: input.cancelUrl,
-    },
-  };
-  const idempotencyKey = createHash('sha256')
-    .update(`${input.uid}:${input.plan}:${Math.floor(Date.now() / 1800000)}`)
-    .digest('hex');
-  const subscription = await paypalRequest<PayPalSubscription>(
-    config,
-    '/v1/billing/subscriptions',
-    { method: 'POST', body: JSON.stringify(payload) },
-    idempotencyKey,
-  );
-  const approval = subscription.links?.find(
-    (link) => link.rel === 'approve' || link.rel === 'payer-action',
-  )?.href;
-  if (typeof approval !== 'string' || !/^https:\/\//i.test(approval)) {
-    console.error('PayPal create subscription returned no approval link:', subscription.id);
-    throw new PayPalError('PayPal did not return a checkout link. Please try again.', 502);
-  }
-  return { id: subscription.id, url: approval };
+function approvalLink(links?: PayPalLink[]) {
+  const href = links?.find((link) => link.rel === 'approve' || link.rel === 'payer-action')?.href;
+  return typeof href === 'string' && /^https:\/\//i.test(href) ? href : null;
 }
 
-export async function getPayPalSubscription(subscriptionId: string) {
-  if (!/^[A-Za-z0-9-]{3,80}$/.test(subscriptionId))
-    throw new PayPalError('Invalid PayPal subscription.', 400);
-  const config = paypalConfig();
-  if (!config) throw new PayPalError('PayPal is not configured on the server.', 503);
-  return paypalRequest<PayPalSubscription>(
-    config,
-    `/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}`,
-  );
+function assertOrderId(orderId: string) {
+  if (!/^[A-Za-z0-9-]{3,80}$/.test(orderId))
+    throw new PayPalError('Invalid PayPal order.', 400);
 }
 
-export function normalizePayPalStatus(status: unknown) {
-  switch (String(status ?? '').toUpperCase()) {
-    case 'ACTIVE':
-    case 'TRIALING':
-      return 'active';
-    case 'APPROVAL_PENDING':
-    case 'APPROVED':
-      return 'pending';
-    case 'SUSPENDED':
-      return 'suspended';
-    case 'CANCELLED':
-    case 'CANCELED':
-      return 'canceled';
-    case 'EXPIRED':
-      return 'expired';
-    default:
-      return String(status ?? 'unknown').toLowerCase();
-  }
+function assertPaymentId(paymentId: string) {
+  if (!/^[A-Za-z0-9-]{3,80}$/.test(paymentId))
+    throw new PayPalError('Invalid PayPal payment.', 400);
 }
 
 function epochSeconds(value?: string) {
@@ -247,126 +191,6 @@ function validExpiry(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : undefined;
-}
-
-export async function applyPayPalSubscription(
-  db: Firestore,
-  subscription: PayPalSubscription,
-  statusOverride?: string,
-  expiryDate?: string,
-) {
-  const config = paypalConfig();
-  if (!config) throw new PayPalError('PayPal is not configured on the server.', 503);
-  const uid = typeof subscription.custom_id === 'string' ? subscription.custom_id.trim() : '';
-  if (!uid || !subscription.id)
-    throw new PayPalError('PayPal subscription is missing its FinKeep account.', 400);
-  const tier: PaidTier | null =
-    subscription.plan_id === config.planIds.pro
-      ? 'pro'
-      : subscription.plan_id === config.planIds.ultra
-        ? 'ultra'
-        : null;
-  const status = normalizePayPalStatus(statusOverride ?? subscription.status);
-  const created = epochSeconds(subscription.create_time);
-  const pricing = tier ? await loadPlanPricing(db, tier) : null;
-  const ref = db.collection('subscriptions').doc(uid);
-  const mappingRef = db.collection('paypalSubscriptions').doc(subscription.id);
-
-  let result: { uid: string; plan: PlanTier; status: string; expiresAt: string | null } = {
-    uid,
-    plan: 'free',
-    status,
-    expiresAt: null,
-  };
-
-  await db.runTransaction(async (tx) => {
-    const previous = (await tx.get(ref)).data();
-    const sameSubscription = previous?.subscription === subscription.id;
-    const now = new Date();
-    const previousExpiry = validExpiry(previous?.expiresAt);
-    const previousExpired = !!previousExpiry && Date.parse(previousExpiry) <= now.getTime();
-    const previousActive =
-      !!previous &&
-      ACTIVE_SUBSCRIPTION_STATUSES.includes(String(previous.status)) &&
-      !previousExpired;
-    if (typeof previous?.created === 'number' && previous.created > created) {
-      result = {
-        uid,
-        plan: (previous?.plan as PlanTier) || 'free',
-        status: String(previous?.status || status),
-        expiresAt: previousExpiry ?? null,
-      };
-      return;
-    }
-    // A pending or canceled subscription must not replace a different active one,
-    // while a newer active subscription may replace an older active record.
-    if (
-      previousActive &&
-      !sameSubscription &&
-      (!ACTIVE_SUBSCRIPTION_STATUSES.includes(status) ||
-        (typeof previous.created === 'number' && previous.created >= created))
-    ) {
-      result = {
-        uid,
-        plan: (previous?.plan as PlanTier) || 'free',
-        status: String(previous?.status || status),
-        expiresAt: previousExpiry ?? null,
-      };
-      return;
-    }
-
-    let expiresAt = validExpiry(expiryDate) ?? null;
-    if (!expiresAt && ACTIVE_SUBSCRIPTION_STATUSES.includes(status) && tier) {
-      // Same subscription and same plan keeps its paid period (e.g. later webhook or return refresh).
-      const samePlan = normalizePlan(previous?.plan ?? previous?.tier) === tier;
-      if (sameSubscription && samePlan && previousExpiry && !previousExpired) {
-        expiresAt = previousExpiry;
-      } else {
-        const end = planPeriodEnd(tier, now, pricing?.interval);
-        expiresAt = end ? end.toISOString() : null;
-      }
-    } else if (!expiresAt && previousExpiry) {
-      expiresAt = previousExpiry;
-    }
-
-    const expiryPassed = !!expiresAt && Date.parse(expiresAt) <= now.getTime();
-    const active = ACTIVE_SUBSCRIPTION_STATUSES.includes(status) && !expiryPassed;
-    const effectiveStatus = ACTIVE_SUBSCRIPTION_STATUSES.includes(status) && expiryPassed ? 'expired' : status;
-    const plan: PlanTier = active && tier ? tier : 'free';
-
-    tx.set(ref, {
-      uid,
-      created,
-      provider: 'paypal',
-      customer:
-        subscription.subscriber?.payer_id ||
-        subscription.subscriber?.email_address ||
-        subscription.custom_id ||
-        uid,
-      subscription: subscription.id,
-      status: effectiveStatus,
-      plan,
-      tier: plan,
-      pro: plan !== 'free',
-      ultra: plan === 'ultra',
-      billingModel: tier ? PLAN_CATALOG[tier].billingModel || 'recurring' : null,
-      interval: tier ? pricing?.interval || PLAN_CATALOG[tier].interval || null : null,
-      promoPercent:
-        tier && pricing?.promoEnabled ? pricing.promoPercent : null,
-      paypalPlanId: subscription.plan_id || null,
-      expiresAt,
-    });
-    tx.set(mappingRef, {
-      uid,
-      subscription: subscription.id,
-      plan: tier ?? 'free',
-      status: effectiveStatus,
-      updatedAt: new Date().toISOString(),
-    });
-    result = { uid, plan, status: effectiveStatus, expiresAt };
-  });
-
-  return result;
 }
 
 function currencyDecimals(code: string) {
@@ -382,47 +206,256 @@ function currencyDecimals(code: string) {
   }
 }
 
-export async function recordPayPalPayment(db: Firestore, resource: Record<string, unknown>) {
-  const saleId = typeof resource.id === 'string' ? resource.id : '';
-  const subscriptionId =
-    typeof resource.billing_agreement_id === 'string' ? resource.billing_agreement_id : '';
-  if (!saleId || !subscriptionId) return;
-  const amount = resource.amount as { total?: unknown; currency?: unknown } | undefined;
-  const total = Number(amount?.total);
-  const currency = typeof amount?.currency === 'string' ? amount.currency : 'USD';
-  if (!Number.isFinite(total)) return;
+function periodMonths(interval: BillingInterval, months?: unknown) {
+  const numeric = Number(months);
+  if (numeric === 12 || numeric === 1) return numeric;
+  return interval === 'year' ? 12 : 1;
+}
 
-  let uid = '';
-  const mapping = (await db.collection('paypalSubscriptions').doc(subscriptionId).get()).data();
-  if (typeof mapping?.uid === 'string') uid = mapping.uid;
-  if (!uid) {
-    const snap = await db
-      .collection('subscriptions')
-      .where('subscription', '==', subscriptionId)
-      .limit(1)
-      .get();
-    uid = snap.docs[0]?.id || '';
-  }
-
-  const createTime =
-    typeof resource.create_time === 'string' ? Date.parse(resource.create_time) : NaN;
-  const doc = db.collection('payments').doc(saleId);
-  const existing = (await doc.get()).data();
-  await doc.set(
-    {
-      provider: 'paypal',
-      source: existing?.source || 'sale',
-      status: existing?.status === 'refunded' ? 'refunded' : 'completed',
-      customer: uid || subscriptionId,
-      subscription: subscriptionId,
-      created: Number.isFinite(createTime)
-        ? Math.floor(createTime / 1000)
-        : Math.floor(Date.now() / 1000),
-      amount: Math.round(total * 10 ** currencyDecimals(currency)),
-      currency: currency.toLowerCase(),
+/** Create a standard PayPal Checkout order for a one-time plan purchase. */
+export async function createPayPalOrder(input: {
+  plan: PaidTier;
+  interval: BillingInterval;
+  months: number;
+  amount: number;
+  uid: string;
+  returnUrl: string;
+  cancelUrl: string;
+}) {
+  const config = paypalConfig();
+  if (!config) throw new PayPalError('PayPal checkout is not configured on the server.', 503);
+  if (!Number.isFinite(input.amount) || input.amount <= 0)
+    throw new PayPalError('This plan does not have a valid checkout price.', 400);
+  const value = (Math.round(input.amount * 100) / 100).toFixed(2);
+  const months = input.months === 12 ? 12 : 1;
+  const period = months === 12 ? '12 months' : '1 month';
+  const payload = {
+    intent: 'CAPTURE',
+    purchase_units: [
+      {
+        reference_id: `${input.plan}-${months}m`,
+        description: `FinKeep ${PLAN_CATALOG[input.plan].name} · ${period} access`,
+        custom_id: input.uid,
+        amount: { currency_code: 'USD', value },
+      },
+    ],
+    application_context: {
+      brand_name: 'FinKeep',
+      locale: 'en-US',
+      shipping_preference: 'NO_SHIPPING',
+      user_action: 'PAY_NOW',
+      return_url: input.returnUrl,
+      cancel_url: input.cancelUrl,
     },
-    { merge: true },
+  };
+  const idempotencyKey = createHash('sha256')
+    .update(`${input.uid}:${input.plan}:${months}:${value}:${randomUUID()}`)
+    .digest('hex');
+  const order = await paypalRequest<PayPalOrder>(
+    config,
+    '/v2/checkout/orders',
+    { method: 'POST', body: JSON.stringify(payload) },
+    idempotencyKey,
   );
+  const url = approvalLink(order.links);
+  if (!order.id || typeof url !== 'string') {
+    console.error('PayPal create order returned no approval link:', order.id);
+    throw new PayPalError('PayPal did not return a checkout link. Please try again.', 502);
+  }
+  return { id: order.id, url };
+}
+
+export async function getPayPalOrder(orderId: string) {
+  assertOrderId(orderId);
+  const config = paypalConfig();
+  if (!config) throw new PayPalError('PayPal is not configured on the server.', 503);
+  return paypalRequest<PayPalOrder>(
+    config,
+    `/v2/checkout/orders/${encodeURIComponent(orderId)}`,
+  );
+}
+
+export async function capturePayPalOrder(orderId: string) {
+  assertOrderId(orderId);
+  const config = paypalConfig();
+  if (!config) throw new PayPalError('PayPal is not configured on the server.', 503);
+  const idempotencyKey = createHash('sha256').update(`capture:${orderId}`).digest('hex');
+  return paypalRequest<PayPalOrder>(
+    config,
+    `/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`,
+    { method: 'POST', body: '{}' },
+    idempotencyKey,
+  );
+}
+
+/** Return the first completed capture on a PayPal order, or the first capture present. */
+export function extractPayPalCapture(order: PayPalOrder): PayPalCapture | null {
+  for (const unit of order.purchase_units || []) {
+    const captures = unit.payments?.captures || [];
+    const capture = captures.find((item) => item.status === 'COMPLETED') ?? captures[0];
+    if (capture?.id) return capture;
+  }
+  return null;
+}
+
+function objectRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+}
+
+/** Extract a completed capture and its PayPal order id from a webhook resource. */
+export function paypalCaptureFromResource(resource: Record<string, unknown>) {
+  if (typeof resource.id !== 'string' || !resource.id) return null;
+  const supplementary = objectRecord(resource.supplementary_data);
+  const related = objectRecord(supplementary?.related_ids);
+  const orderId = typeof related?.order_id === 'string' ? related.order_id : '';
+  if (!orderId) return null;
+  const amount = objectRecord(resource.amount);
+  const capture: PayPalCapture = {
+    id: resource.id,
+    status: typeof resource.status === 'string' ? resource.status : undefined,
+    create_time: typeof resource.create_time === 'string' ? resource.create_time : undefined,
+    amount: amount
+      ? {
+          currency_code:
+            typeof amount.currency_code === 'string' ? amount.currency_code : undefined,
+          value: typeof amount.value === 'string' ? amount.value : undefined,
+        }
+      : undefined,
+  };
+  return { orderId, capture };
+}
+
+function captureAmount(capture: PayPalCapture) {
+  const total = Number(capture.amount?.value);
+  const currency = String(capture.amount?.currency_code || 'USD').toLowerCase();
+  if (!Number.isFinite(total) || total < 0) return null;
+  return {
+    minor: Math.round(total * 10 ** currencyDecimals(currency)),
+    currency,
+  };
+}
+
+/**
+ * Apply a completed PayPal standard-checkout capture to the account's
+ * subscription record. Idempotent: a repeated return/webhook for the same
+ * order returns the stored result without extending access again.
+ */
+export async function applyPayPalOrderCapture(
+  db: Firestore,
+  orderId: string,
+  capture: PayPalCapture,
+  payer?: PayPalOrder['payer'],
+) {
+  assertOrderId(orderId);
+  if (!capture.id) throw new PayPalError('PayPal capture is missing its id.', 400);
+  assertPaymentId(capture.id);
+  if (String(capture.status || '').toUpperCase() !== 'COMPLETED')
+    throw new PayPalError('PayPal capture is not completed.', 400);
+  const captured = captureAmount(capture);
+  if (!captured) throw new PayPalError('PayPal capture is missing its amount.', 400);
+
+  const orderRef = db.collection('paypalOrders').doc(orderId);
+  let result: {
+    uid: string;
+    plan: PlanTier;
+    status: string;
+    expiresAt: string | null;
+    applied: boolean;
+  } = { uid: '', plan: 'free', status: 'unknown', expiresAt: null, applied: false };
+
+  await db.runTransaction(async (tx) => {
+    const order = (await tx.get(orderRef)).data() as Partial<PayPalOrderRecord> | undefined;
+    const uid = typeof order?.uid === 'string' ? order.uid.trim() : '';
+    if (!order || !uid) throw new PayPalError('PayPal order was not found.', 404);
+    const plan = normalizePlan(String(order.plan || ''));
+    if (plan === 'free') throw new PayPalError('PayPal order has no paid plan.', 400);
+    const interval = normalizeBillingInterval(order.interval, 'month');
+    const months = periodMonths(interval, order.periodMonths);
+    const expectedMinor = Number(order.amount);
+    const expectedCurrency = String(order.currency || 'usd').toLowerCase();
+    if (!Number.isFinite(expectedMinor) || expectedMinor <= 0)
+      throw new PayPalError('PayPal order has no valid amount.', 400);
+    if (captured.minor !== expectedMinor || captured.currency !== expectedCurrency)
+      throw new PayPalError('Captured amount does not match the order.', 409);
+    if (order.captureId && order.captureId !== capture.id)
+      throw new PayPalError('This order was already captured by a different payment.', 409);
+
+    const subscriptionRef = db.collection('subscriptions').doc(uid);
+    const previous = (await tx.get(subscriptionRef)).data();
+    if (order.status === 'applied') {
+      const previousPlan = normalizePlan(previous?.plan ?? previous?.tier);
+      result = {
+        uid,
+        plan: previousPlan === 'free' ? plan : previousPlan,
+        status: String(previous?.status || 'active'),
+        expiresAt: validExpiry(previous?.expiresAt) ?? null,
+        applied: false,
+      };
+      return;
+    }
+
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const previousExpiry = validExpiry(previous?.expiresAt);
+    const previousExpiryMs = previousExpiry ? Date.parse(previousExpiry) : NaN;
+    const previousActive =
+      !!previous &&
+      ACTIVE_SUBSCRIPTION_STATUSES.includes(String(previous.status)) &&
+      Number.isFinite(previousExpiryMs) &&
+      previousExpiryMs > now.getTime();
+    const base = previousActive ? new Date(previousExpiryMs) : now;
+    const expiresAt = addPlanMonths(base, months).toISOString();
+
+    const paymentRef = db.collection('payments').doc(capture.id);
+    const previousPayment = (await tx.get(paymentRef)).data();
+    const created = epochSeconds(capture.create_time);
+    const customer = payer?.payer_id || payer?.email_address || uid;
+
+    tx.set(subscriptionRef, {
+      uid,
+      created,
+      provider: 'paypal',
+      customer,
+      status: 'active',
+      plan,
+      tier: plan,
+      pro: true,
+      ultra: plan === 'ultra',
+      billingModel: 'one-time',
+      interval,
+      periodMonths: months,
+      startedAt: nowIso,
+      expiresAt,
+      orderId,
+      captureId: capture.id,
+      amount: expectedMinor,
+      currency: expectedCurrency,
+      promoPercent: order.promoPercent ? normalizePromoPercent(order.promoPercent) : null,
+    });
+    tx.set(paymentRef, {
+      provider: 'paypal',
+      source: 'capture',
+      status: previousPayment?.status === 'refunded' ? 'refunded' : 'completed',
+      ...(previousPayment?.refundedAt ? { refundedAt: previousPayment.refundedAt } : {}),
+      customer: uid,
+      orderId,
+      plan,
+      interval,
+      periodMonths: months,
+      created,
+      amount: expectedMinor,
+      currency: expectedCurrency,
+    });
+    tx.set(orderRef, {
+      ...order,
+      status: 'applied',
+      captureId: capture.id,
+      processedAt: nowIso,
+    });
+    result = { uid, plan, status: 'active', expiresAt, applied: true };
+  });
+
+  return result;
 }
 
 export async function verifyPayPalWebhook(
@@ -458,214 +491,13 @@ export async function verifyPayPalWebhook(
   return result.verification_status === 'SUCCESS';
 }
 
-function assertSubscriptionId(subscriptionId: string) {
-  if (!/^[A-Za-z0-9-]{3,80}$/.test(subscriptionId))
-    throw new PayPalError('Invalid PayPal subscription.', 400);
-}
-
-function approvalLink(links?: PayPalLink[]) {
-  const href = links?.find((link) => link.rel === 'approve' || link.rel === 'payer-action')?.href;
-  return typeof href === 'string' && /^https:\/\//i.test(href) ? href : null;
-}
-
-function actionKey(subscriptionId: string, action: string) {
+function actionKey(paymentId: string, action: string) {
   return createHash('sha256')
-    .update(`${subscriptionId}:${action}:${Math.floor(Date.now() / 1800000)}`)
+    .update(`${paymentId}:${action}:${Math.floor(Date.now() / 1800000)}`)
     .digest('hex');
 }
 
-/** Verify a subscription belongs to a FinKeep account before acting on it. */
-export async function verifyOwnedPayPalSubscription(
-  db: Firestore,
-  subscriptionId: string,
-  uid: string,
-) {
-  const subscription = await getPayPalSubscription(subscriptionId);
-  if (subscription.custom_id?.trim() !== uid)
-    throw new PayPalError('This PayPal subscription does not belong to your account.', 403);
-  const mapping = (await db.collection('paypalSubscriptions').doc(subscriptionId).get()).data();
-  if (mapping && mapping.uid !== uid)
-    throw new PayPalError('This PayPal subscription does not belong to your account.', 403);
-  return subscription;
-}
-
-/** Revise an active subscription to another paid plan; buyer approval is required. */
-export async function revisePayPalSubscription(input: {
-  subscriptionId: string;
-  plan: PaidTier;
-  returnUrl: string;
-  cancelUrl: string;
-}) {
-  assertSubscriptionId(input.subscriptionId);
-  const config = paypalConfig();
-  if (!config) throw new PayPalError('PayPal checkout is not configured on the server.', 503);
-  const planId = config.planIds[input.plan];
-  if (!planId)
-    throw new PayPalError(
-      `${PLAN_CATALOG[input.plan].name} PayPal checkout is not configured.`,
-      503,
-    );
-  const response = await paypalRequest<{ links?: PayPalLink[]; plan_id?: string }>(
-    config,
-    `/v1/billing/subscriptions/${encodeURIComponent(input.subscriptionId)}/revise`,
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        plan_id: planId,
-        application_context: {
-          brand_name: 'FinKeep',
-          shipping_preference: 'NO_SHIPPING',
-          user_action: 'SUBSCRIBE_NOW',
-          return_url: input.returnUrl,
-          cancel_url: input.cancelUrl,
-        },
-      }),
-    },
-    actionKey(`${input.subscriptionId}:${planId}`, 'revise'),
-  );
-  const url = approvalLink(response.links);
-  if (!url) {
-    console.error('PayPal revise subscription returned no approval link:', input.subscriptionId);
-    throw new PayPalError('PayPal did not return a plan change link. Please try again.', 502);
-  }
-  return { id: input.subscriptionId, planId, url };
-}
-
-export async function paypalSubscriptionAction(
-  subscriptionId: string,
-  action: 'cancel' | 'suspend' | 'activate',
-) {
-  assertSubscriptionId(subscriptionId);
-  const config = paypalConfig();
-  if (!config) throw new PayPalError('PayPal is not configured on the server.', 503);
-  await paypalRequest<unknown>(
-    config,
-    `/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}/${action}`,
-    { method: 'POST' },
-    actionKey(subscriptionId, action),
-  );
-  return getPayPalSubscription(subscriptionId);
-}
-
-/** Capture an authorized payment on a subscription (only for authorized billing plans). */
-export async function capturePayPalSubscriptionPayment(subscriptionId: string) {
-  assertSubscriptionId(subscriptionId);
-  const config = paypalConfig();
-  if (!config) throw new PayPalError('PayPal is not configured on the server.', 503);
-  return paypalRequest<PayPalTransaction | undefined>(
-    config,
-    `/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}/capture`,
-    { method: 'POST' },
-    actionKey(subscriptionId, 'capture'),
-  );
-}
-
-export async function listPayPalSubscriptionTransactions(
-  subscriptionId: string,
-  startTime: string,
-  endTime: string,
-) {
-  assertSubscriptionId(subscriptionId);
-  const config = paypalConfig();
-  if (!config) throw new PayPalError('PayPal is not configured on the server.', 503);
-  const params = new URLSearchParams({ start_time: startTime, end_time: endTime });
-  return paypalRequest<PayPalTransactionList>(
-    config,
-    `/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}/transactions?${params}`,
-  );
-}
-
-export function paypalTransactionPayment(
-  transaction: PayPalTransaction,
-  context: { uid?: string; subscription?: string },
-) {
-  const gross = transaction.amount_with_breakdown?.gross_amount;
-  const total = Number(gross?.value);
-  if (!transaction.id || !Number.isFinite(total)) return null;
-  const currency = (gross?.currency_code || 'USD').toLowerCase();
-  const time = transaction.time ? Date.parse(transaction.time) : NaN;
-  return {
-    id: transaction.id,
-    fields: {
-      provider: 'paypal',
-      source: 'capture',
-      status: String(transaction.status || 'COMPLETED').toLowerCase(),
-      customer: context.uid || context.subscription || '',
-      subscription: context.subscription || '',
-      created: Number.isFinite(time)
-        ? Math.floor(time / 1000)
-        : Math.floor(Date.now() / 1000),
-      amount: Math.round(total * 10 ** currencyDecimals(currency)),
-      currency,
-    },
-  };
-}
-
-/** Idempotently save a captured/transaction payment without losing refund state. */
-export async function savePayPalTransactionPayment(
-  db: Firestore,
-  transaction: PayPalTransaction,
-  context: { uid?: string; subscription?: string },
-) {
-  const payment = paypalTransactionPayment(transaction, context);
-  if (!payment || !payment.fields.customer) return null;
-  const doc = db.collection('payments').doc(payment.id);
-  const existing = (await doc.get()).data();
-  await doc.set(
-    {
-      ...payment.fields,
-      ...(existing?.source ? { source: existing.source } : {}),
-      ...(existing?.status === 'refunded' ? { status: 'refunded' } : {}),
-      ...(existing?.refundedAt ? { refundedAt: existing.refundedAt } : {}),
-    },
-    { merge: true },
-  );
-  return payment.id;
-}
-
-/** Idempotently record completed subscription transactions from PayPal. */
-export async function syncPayPalPayments(
-  db: Firestore,
-  subscriptionId: string,
-  days = 35,
-) {
-  const mapping = (await db.collection('paypalSubscriptions').doc(subscriptionId).get()).data();
-  let uid = typeof mapping?.uid === 'string' ? mapping.uid : '';
-  if (!uid) {
-    const snap = await db
-      .collection('subscriptions')
-      .where('subscription', '==', subscriptionId)
-      .limit(1)
-      .get();
-    uid = snap.docs[0]?.id || '';
-  }
-  const now = Date.now();
-  let start = now - Math.max(1, days) * 86_400_000;
-  let saved = 0;
-  while (start < now) {
-    const end = Math.min(start + 30 * 86_400_000, now);
-    const page = await listPayPalSubscriptionTransactions(
-      subscriptionId,
-      new Date(start).toISOString(),
-      new Date(end).toISOString(),
-    );
-    for (const transaction of page.transactions || []) {
-      if (!['COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(String(transaction.status)))
-        continue;
-      if (
-        await savePayPalTransactionPayment(db, transaction, {
-          uid,
-          subscription: subscriptionId,
-        })
-      )
-        saved++;
-    }
-    start = end;
-  }
-  return saved;
-}
-
-/** Refund a recorded PayPal sale or captured subscription payment. */
+/** Refund a recorded PayPal payment (one-time order capture or legacy sale). */
 export async function refundPayPalPayment(db: Firestore, paymentId: string, amount?: number) {
   if (!/^[A-Za-z0-9-]{3,80}$/.test(paymentId))
     throw new PayPalError('Invalid PayPal payment.', 400);

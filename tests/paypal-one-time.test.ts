@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Firestore } from 'firebase-admin/firestore';
-import { applyPayPalSubscription, type PayPalSubscription } from '../src/lib/paypal';
+import { applyPayPalOrderCapture, type PayPalCapture, type PayPalOrderRecord } from '../src/lib/paypal';
+import { resolveSubscriptionPlan } from '../src/lib/plans';
 
 type Stored = Record<string, unknown>;
 
@@ -25,14 +26,7 @@ function fakeFirestore() {
     };
   };
   const db = {
-    collection: (name: string) => ({
-      doc: (id: string) => ref(name, id),
-      where: () => ({
-        limit: () => ({
-          get: async () => ({ docs: [] }),
-        }),
-      }),
-    }),
+    collection: (name: string) => ({ doc: (id: string) => ref(name, id) }),
     runTransaction: async <T>(run: (tx: unknown) => Promise<T>) => {
       const tx = {
         get: async (target: { get: () => Promise<unknown> }) => target.get(),
@@ -46,102 +40,123 @@ function fakeFirestore() {
   return { db: db as unknown as Firestore, docs };
 }
 
-function withPayPalEnv(run: () => Promise<void>) {
-  const keys = ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_PRO_PLAN_ID', 'PAYPAL_ULTRA_PLAN_ID'];
-  const saved = new Map(keys.map((key) => [key, process.env[key]]));
-  process.env.PAYPAL_CLIENT_ID = 'client';
-  process.env.PAYPAL_CLIENT_SECRET = 'secret';
-  process.env.PAYPAL_PRO_PLAN_ID = 'P-pro';
-  process.env.PAYPAL_ULTRA_PLAN_ID = 'P-ultra';
-  return run().finally(() => {
-    for (const key of keys) {
-      const value = saved.get(key);
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  });
+function order(overrides: Partial<PayPalOrderRecord> = {}): PayPalOrderRecord {
+  return {
+    uid: 'uid-1',
+    plan: 'pro',
+    interval: 'month',
+    periodMonths: 1,
+    amount: 1250,
+    currency: 'usd',
+    promoPercent: 15,
+    status: 'created',
+    createdAt: new Date().toISOString(),
+    ...overrides,
+  };
 }
 
-function subscription(
-  overrides: Partial<PayPalSubscription> & { id: string; plan_id: string },
-): PayPalSubscription {
+function capture(overrides: Partial<PayPalCapture> = {}): PayPalCapture {
   return {
-    custom_id: 'uid-1',
-    status: 'ACTIVE',
+    id: 'CAP-12345',
+    status: 'COMPLETED',
+    amount: { currency_code: 'USD', value: '12.50' },
     create_time: new Date().toISOString(),
     ...overrides,
   };
 }
 
-test('one-time PayPal activation grants the plan term and preserves it on refresh', async () => {
-  await withPayPalEnv(async () => {
-    const { db, docs } = fakeFirestore();
-    const start = Date.now();
-    const first = await applyPayPalSubscription(db, subscription({ id: 'I-PRO', plan_id: 'P-pro' }));
-    assert.equal(first.plan, 'pro');
-    assert.equal(first.status, 'active');
-    const saved = docs.get('subscriptions/uid-1')!;
-    assert.equal(saved.plan, 'pro');
-    assert.equal(saved.tier, 'pro');
-    assert.equal(saved.pro, true);
-    assert.equal(saved.ultra, false);
-    const expiry = Date.parse(String(saved.expiresAt));
-    assert.ok(expiry > start + 27 * 86_400_000, 'Pro expiry should be about one month away');
-    assert.ok(expiry < start + 32 * 86_400_000);
-
-    const refreshed = await applyPayPalSubscription(
-      db,
-      subscription({ id: 'I-PRO', plan_id: 'P-pro', create_time: String(saved.created) }),
-    );
-    assert.equal(refreshed.plan, 'pro');
-    assert.equal(docs.get('subscriptions/uid-1')!.expiresAt, saved.expiresAt);
-  });
+test('completed one-month capture grants Pro and writes the payment ledger', async () => {
+  const { db, docs } = fakeFirestore();
+  docs.set('paypalOrders/ORDER-1', order());
+  const before = Date.now();
+  const applied = await applyPayPalOrderCapture(db, 'ORDER-1', capture());
+  const saved = docs.get('subscriptions/uid-1')!;
+  assert.equal(applied.applied, true);
+  assert.equal(saved.plan, 'pro');
+  assert.equal(saved.tier, 'pro');
+  assert.equal(saved.pro, true);
+  assert.equal(saved.ultra, false);
+  assert.equal(saved.interval, 'month');
+  assert.equal(saved.periodMonths, 1);
+  assert.ok(Date.parse(String(saved.expiresAt)) > before + 27 * 86_400_000);
+  assert.equal(docs.get('payments/CAP-12345')?.source, 'capture');
+  assert.equal(docs.get('payments/CAP-12345')?.amount, 1250);
+  assert.equal(docs.get('paypalOrders/ORDER-1')?.status, 'applied');
+  assert.ok(docs.get('paypalOrders/ORDER-1')?.processedAt);
 });
 
-test('a pending or canceled new subscription cannot replace an active one', async () => {
-  await withPayPalEnv(async () => {
-    const { db, docs } = fakeFirestore();
-    await applyPayPalSubscription(db, subscription({ id: 'I-PRO', plan_id: 'P-pro' }));
-    const active = docs.get('subscriptions/uid-1')!;
-
-    const pending = await applyPayPalSubscription(
-      db,
-      subscription({ id: 'I-ULTRA', plan_id: 'P-ultra', status: 'APPROVAL_PENDING' }),
-    );
-    assert.equal(pending.plan, 'pro');
-    assert.equal(docs.get('subscriptions/uid-1')!.subscription, 'I-PRO');
-    assert.equal(docs.get('subscriptions/uid-1')!.expiresAt, active.expiresAt);
-
-    const upgraded = await applyPayPalSubscription(
-      db,
-      subscription({
-        id: 'I-ULTRA',
-        plan_id: 'P-ultra',
-        create_time: new Date(Date.now() + 1000).toISOString(),
-      }),
-    );
-    assert.equal(upgraded.plan, 'ultra');
-    const upgradedSaved = docs.get('subscriptions/uid-1')!;
-    assert.equal(upgradedSaved.plan, 'ultra');
-    assert.equal(upgradedSaved.ultra, true);
-    const expiry = Date.parse(String(upgradedSaved.expiresAt));
-    assert.ok(expiry > Date.now() + 360 * 86_400_000, 'Ultra expiry should be about 12 months away');
-    assert.ok(expiry < Date.now() + 370 * 86_400_000);
-  });
+test('completed yearly capture grants Ultra for twelve months', async () => {
+  const { db, docs } = fakeFirestore();
+  docs.set(
+    'paypalOrders/ORDER-2',
+    order({ plan: 'ultra', interval: 'year', periodMonths: 12, amount: 9900, promoPercent: null }),
+  );
+  const result = await applyPayPalOrderCapture(
+    db,
+    'ORDER-2',
+    capture({ id: 'CAP-YEAR', amount: { currency_code: 'USD', value: '99.00' } }),
+  );
+  const saved = docs.get('subscriptions/uid-1')!;
+  const days = (Date.parse(String(saved.expiresAt)) - Date.now()) / 86_400_000;
+  assert.equal(result.plan, 'ultra');
+  assert.equal(saved.periodMonths, 12);
+  assert.equal(saved.ultra, true);
+  assert.ok(days > 360 && days < 370);
 });
 
-test('an expired one-time access period resolves to Free', async () => {
-  await withPayPalEnv(async () => {
-    const { db, docs } = fakeFirestore();
-    await applyPayPalSubscription(
-      db,
-      subscription({ id: 'I-PRO', plan_id: 'P-pro' }),
-      'ACTIVE',
-      '2020-01-01T00:00:00.000Z',
-    );
-    const saved = docs.get('subscriptions/uid-1')!;
-    assert.equal(saved.plan, 'free');
-    assert.equal(saved.pro, false);
-    assert.equal(saved.status, 'expired');
+test('duplicate return or webhook application does not extend access twice', async () => {
+  const { db, docs } = fakeFirestore();
+  docs.set('paypalOrders/ORDER-3', order());
+  const first = await applyPayPalOrderCapture(db, 'ORDER-3', capture());
+  const expiresAt = docs.get('subscriptions/uid-1')?.expiresAt;
+  const retry = await applyPayPalOrderCapture(db, 'ORDER-3', capture());
+  assert.equal(first.applied, true);
+  assert.equal(retry.applied, false);
+  assert.equal(docs.get('subscriptions/uid-1')?.expiresAt, expiresAt);
+});
+
+test('capture amount, currency, and status must match the pending order', async () => {
+  const { db, docs } = fakeFirestore();
+  docs.set('paypalOrders/ORDER-4', order());
+  await assert.rejects(
+    () => applyPayPalOrderCapture(db, 'ORDER-4', capture({ amount: { currency_code: 'USD', value: '12.49' } })),
+    /Captured amount does not match the order/,
+  );
+  await assert.rejects(
+    () => applyPayPalOrderCapture(db, 'ORDER-4', capture({ amount: { currency_code: 'EUR', value: '12.50' } })),
+    /Captured amount does not match the order/,
+  );
+  await assert.rejects(
+    () => applyPayPalOrderCapture(db, 'ORDER-4', capture({ status: 'PENDING' })),
+    /capture is not completed/,
+  );
+});
+
+test('an active purchase extends from current expiry, while an expired purchase starts now', async () => {
+  const { db, docs } = fakeFirestore();
+  docs.set('paypalOrders/ORDER-5', order({ uid: 'uid-2' }));
+  const currentExpiry = new Date(Date.now() + 40 * 86_400_000).toISOString();
+  docs.set('subscriptions/uid-2', {
+    plan: 'pro',
+    tier: 'pro',
+    status: 'active',
+    expiresAt: currentExpiry,
   });
+  await applyPayPalOrderCapture(db, 'ORDER-5', capture({ id: 'CAP-EXTEND' }));
+  const extended = docs.get('subscriptions/uid-2')!;
+  assert.ok(Date.parse(String(extended.expiresAt)) > Date.parse(currentExpiry) + 27 * 86_400_000);
+
+  docs.set('paypalOrders/ORDER-6', order({ uid: 'uid-3' }));
+  docs.set('subscriptions/uid-3', {
+    plan: 'ultra',
+    tier: 'ultra',
+    status: 'expired',
+    expiresAt: '2020-01-01T00:00:00.000Z',
+  });
+  await applyPayPalOrderCapture(db, 'ORDER-6', capture({ id: 'CAP-REACTIVATE' }));
+  const reactivated = docs.get('subscriptions/uid-3')!;
+  assert.equal(reactivated.plan, 'pro');
+  const days = (Date.parse(String(reactivated.expiresAt)) - Date.now()) / 86_400_000;
+  assert.ok(days > 27 && days < 32);
+  assert.equal(resolveSubscriptionPlan({ ...reactivated, expiresAt: '2020-01-01T00:00:00.000Z' }), 'free');
 });

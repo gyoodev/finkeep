@@ -204,7 +204,7 @@ export function PlanSheet({ plan, children }: PlanSheetProps) {
           <SheetTitle>{plan ? 'Edit Plan' : 'Create New Plan'}</SheetTitle>
           <SheetDescription>
             {plan
-              ? 'Update the public pricing card, subscription period, prices and promotion.'
+              ? 'Update the public pricing card, access period, prices and promotion. Saved prices and promotions set the PayPal order amount.'
               : 'Fill in the details for the new plan.'}
           </SheetDescription>
         </SheetHeader>

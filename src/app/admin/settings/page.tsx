@@ -153,9 +153,9 @@ export default function AdminSettingsPage() {
         <CardHeader>
           <CardTitle>Billing</CardTitle>
           <CardDescription>
-            Checkout and billing management use PayPal. Turning billing off only disables checkout
-            and management; Free, Pro and Ultra plan limits and tool access are always enforced from
-            each account&apos;s stored subscription.
+            Checkout uses one-time PayPal Orders. Turning billing off only disables checkout and
+            PayPal return/webhook processing; Free, Pro and Ultra plan limits and tool access are
+            always enforced from each account&apos;s stored plan expiry.
           </CardDescription>
         </CardHeader>
         <CardContent>

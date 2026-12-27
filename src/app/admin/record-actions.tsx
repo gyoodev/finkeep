@@ -12,7 +12,6 @@ import type { Plan, Transaction } from '@/lib/types';
 import { failure, money, sources, when, useAdminWrite, type Entry, type Source } from './admin-data';
 import { normalizePlanTier, resolvePlanPricing } from '@/lib/plans';
 import { PlanSheet } from './plans/plan-sheet';
-import { paypalManagementUrl } from '@/lib/paypal-url';
 
 export function AssetEditor({ item }: { item?: Entry }) {
   const { firestore, user } = useFirebase();
@@ -310,9 +309,14 @@ export function Details({
     payments: { Customer: d.customer, Paid: money(d.amount, d.currency, true), Date: when(d.created) },
     subscriptions: {
       Customer: d.customer,
-      Subscription: d.subscription,
       Plan: d.plan || d.tier || (d.pro ? 'pro' : 'free'),
       Status: d.status,
+      'Billing model': d.billingModel,
+      Period: d.periodMonths === 12 ? '12 months' : d.periodMonths === 1 ? '1 month' : d.interval,
+      'Started at': when(d.startedAt),
+      'Expires at': when(d.expiresAt),
+      'Order ID': d.orderId,
+      'Capture ID': d.captureId,
       Created: when(d.created),
     },
     adminEvents: { Action: d.action, Target: d.target, Administrator: d.actor, When: when(d.createdAt) },
@@ -422,25 +426,7 @@ export function Details({
             <Button>Edit plan</Button>
           </PlanSheet>
         )}
-        {source === 'subscriptions' && d.provider === 'paypal' && d.subscription && (
-          <div className="border-t pt-4">
-            <div className="space-y-3 text-sm">
-              <Button type="button" variant="outline" onClick={() => window.location.href = paypalManagementUrl()}>
-                Manage in PayPal
-              </Button>
-              <p className="text-muted-foreground text-xs">
-                Status:{' '}
-                <span className="font-medium">
-                  {d.status || '—'}
-                  {d.status === 'active' && ' · Active'}
-                  {d.status === 'canceled' && ' · Canceled'}
-                  {d.status === 'suspended' && ' · Suspended'}
-                  {d.status === 'expired' && ' · Expired'}
-                </span>
-              </p>
-            </div>
-          </div>
-        )}
+
         {['plans', 'contactMessages', 'investments', 'budgets'].includes(source) && (
           <div className="border-t pt-4">
             {owner && (

@@ -337,6 +337,19 @@ export function planTermMonths(plan: PlanTier, interval?: BillingInterval): numb
   return active === 'year' ? 12 : 1;
 }
 
+/** Add calendar months to a date while preserving the day of month. */
+export function addPlanMonths(from: Date, months: number): Date {
+  const end = new Date(from.getTime());
+  const count = Math.max(0, Math.trunc(months));
+  if (!count) return end;
+  const day = end.getUTCDate();
+  end.setUTCDate(1);
+  end.setUTCMonth(end.getUTCMonth() + count);
+  const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+  end.setUTCDate(Math.min(day, lastDay));
+  return end;
+}
+
 /** End of the active period for a one-time plan, preserving the day of month. */
 export function planPeriodEnd(
   plan: PlanTier,
@@ -345,13 +358,7 @@ export function planPeriodEnd(
 ): Date | null {
   const months = planTermMonths(plan, interval);
   if (!months) return null;
-  const end = new Date(from.getTime());
-  const day = end.getUTCDate();
-  end.setUTCDate(1);
-  end.setUTCMonth(end.getUTCMonth() + months);
-  const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
-  end.setUTCDate(Math.min(day, lastDay));
-  return end;
+  return addPlanMonths(from, months);
 }
 
 /** True when a subscription document has an active status and is not past its expiry. */
