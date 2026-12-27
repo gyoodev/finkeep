@@ -107,7 +107,7 @@ export default function AdminSettingsPage() {
       setDraft(next);
       toast({
         title: 'Settings saved',
-        description: 'Public pages, tools and billing now use the updated settings.',
+        description: 'Public pages and tools now use the updated settings.',
       });
     } catch {
       toast({
@@ -126,7 +126,7 @@ export default function AdminSettingsPage() {
         <div>
           <h1>Settings</h1>
           <p className="hint">
-            Control billing, available tools, public branding and search metadata for the whole app.
+            Control available tools, public branding and search metadata for the whole app.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -148,36 +148,6 @@ export default function AdminSettingsPage() {
           </Button>
         </div>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Billing</CardTitle>
-          <CardDescription>
-            Checkout uses one-time PayPal Orders. Turning billing off only disables checkout and
-            PayPal return/webhook processing; Free, Pro and Ultra plan limits and tool access are
-            always enforced from each account&apos;s stored plan expiry.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-start justify-between gap-5 rounded-xl border p-4">
-            <div>
-              <label htmlFor="billing-enabled" className="font-semibold">
-                Allow billing checkout
-              </label>
-              <p className="hint mt-1">
-                When off, `/api/billing` and PayPal return/webhook routes report that billing is not
-                configured, while paid plan access already on an account remains active until it
-                expires.
-              </p>
-            </div>
-            <Switch
-              id="billing-enabled"
-              checked={draft.billingEnabled}
-              onCheckedChange={(checked) => update('billingEnabled', checked)}
-            />
-          </div>
-        </CardContent>
-      </Card>
 
       <Card>
         <CardHeader>

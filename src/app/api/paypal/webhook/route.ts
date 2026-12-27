@@ -1,5 +1,4 @@
 import { initializeFirebase } from '@/app/firebase-admin';
-import { billingEnabled } from '@/lib/app-settings-server';
 import {
   applyPayPalOrderCapture,
   paypalCaptureFromResource,
@@ -10,8 +9,6 @@ import {
 } from '@/lib/paypal';
 
 export async function POST(request: Request) {
-  if (!(await billingEnabled()))
-    return Response.json({ error: 'Billing is not configured.' }, { status: 503 });
   try {
     const config = paypalConfig();
     if (!config)

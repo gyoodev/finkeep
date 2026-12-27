@@ -5,13 +5,11 @@ import Link from 'next/link';
 import {
   ArrowRight,
   ArrowUpRight,
-  ChartNoAxesCombined,
   Check,
   ChevronDown,
   Crown,
   Layers,
   Loader2,
-  ScanLine,
   ShieldCheck,
   Sparkles,
   Wallet,
@@ -21,8 +19,6 @@ import { collection, orderBy, query } from 'firebase/firestore';
 import { FirebaseContext, useMemoFirebase, useLiveCollection } from '@/firebase';
 import { authenticatedFetch } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { useAppSettings } from '@/components/app-settings-provider';
-import { isToolEnabled, requiredToolForHref } from '@/lib/app-settings';
 import type { Plan } from '@/lib/types';
 import {
   PLAN_CATALOG,
@@ -40,30 +36,6 @@ const icons: Record<PlanTier, LucideIcon> = {
   pro: Sparkles,
   ultra: Crown,
 };
-
-const tools = [
-  {
-    icon: Wallet,
-    name: 'Everyday finances',
-    text: 'Track income and expenses across your accounts. Set category budgets and savings goals.',
-    href: '/dashboard/budgets',
-    action: 'Open budgets',
-  },
-  {
-    icon: ChartNoAxesCombined,
-    name: 'Planning & forecasts',
-    text: 'Test a purchase against your 30, 60 and 90-day forecasts, map goals and compare debt strategies.',
-    href: '/dashboard/assistant',
-    action: 'Open FinKeep AI',
-  },
-  {
-    icon: ScanLine,
-    name: 'Receipt capture',
-    text: 'Turn a receipt into an expense with AI. Review the amount and category before saving.',
-    href: '/dashboard/plan?view=scan',
-    action: 'Scan a receipt',
-  },
-];
 
 type AccountState = 'loading' | 'error' | PlanTier;
 type Props = { account?: AccountState; status?: string; expiresAt?: string; offline?: boolean };
@@ -86,12 +58,6 @@ function priceLabel(value: number) {
 }
 
 export function Plans({ account, status, expiresAt, offline }: Props) {
-  const { settings } = useAppSettings();
-  const billing = settings.billingEnabled;
-  const visibleTools = tools.filter(({ href }) => {
-    const tool = requiredToolForHref(href);
-    return !tool || isToolEnabled(settings, tool);
-  });
   const context = useContext(FirebaseContext);
   const db = context?.firestore;
   const plansQuery = useMemoFirebase(
@@ -105,7 +71,6 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
   const [differences, filter] = useState(false);
 
   useEffect(() => {
-    if (!billing) return;
     const params = new URLSearchParams(window.location.search);
     const result = params.get('checkout');
     if (!result) return;
@@ -125,7 +90,7 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
       '',
       `${window.location.pathname}${query ? `?${query}` : ''}`,
     );
-  }, [billing]);
+  }, []);
 
   const activePlan: PlanTier | null =
     account === 'free' || account === 'pro' || account === 'ultra' ? account : null;
@@ -141,9 +106,7 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
         ? 'Plan unavailable'
         : activePlan
           ? `Current plan · ${planName(activePlan)}`
-          : billing
-            ? 'Choose a plan'
-            : 'Plan access';
+          : 'Choose a plan';
 
   const heading =
     account === 'loading'
@@ -156,9 +119,7 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
             ? 'You’re on Free'
             : 'Find your plan';
 
-  const description = !billing
-    ? 'Billing checkout is disabled in this deployment. Your access follows your current plan; contact an administrator to change plans.'
-    : account === 'error'
+  const description = account === 'error'
       ? 'Your subscription couldn’t be verified. Reload before making billing changes.'
       : activePaid
         ? `One-time access${expiryLabel ? ` active until ${expiryLabel}` : ''}. Purchases do not renew automatically; buying again extends from your expiry date.`
@@ -238,34 +199,6 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
         <p role="status" className="panel text-sm">
           {notice}
         </p>
-      )}
-      {billing && account === 'error' && (
-        <p role="alert" className="panel text-destructive">
-          Your subscription couldn’t be verified. Reload before making billing changes.
-        </p>
-      )}
-
-      {!billing && !!visibleTools.length && (
-        <div className="metrics grid gap-4 lg:grid-cols-3">
-          {visibleTools.map(({ icon: Icon, name, text, href, action }) => (
-            <section className="panel flex flex-col" key={name}>
-              <div className="metric-icon">
-                <Icon />
-              </div>
-              <h2>{name}</h2>
-              <p className="hint flex-1">{text}</p>
-              {signedIn && (
-                <Link
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
-                  href={href}
-                >
-                  {action}
-                  <ArrowRight size={16} />
-                </Link>
-              )}
-            </section>
-          ))}
-        </div>
       )}
 
       <div className="metrics grid gap-5 lg:grid-cols-3">
@@ -366,18 +299,18 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
                   variant={tier === 'free' || tier === 'pro' ? 'outline' : 'default'}
                 >
                   <Link href={destination}>
-                    {tier === 'free' ? 'Start free' : `${billing ? 'Choose' : 'View'} ${planName(tier)}`}
+                    {tier === 'free' ? 'Start free' : `Choose ${planName(tier)}`}
                     <ArrowRight />
                   </Link>
                 </Button>
-              ) : !activePlan ? null : billing && feedback?.tier === tier && feedback.url ? (
+              ) : !activePlan ? null : feedback?.tier === tier && feedback.url ? (
                 <Button asChild>
                   <a href={feedback.url}>Continue to PayPal <ArrowUpRight /></a>
                 </Button>
               ) : busyHere ? (
                 <Button disabled aria-busy="true"><Loader2 className="animate-spin" /> Opening PayPal…</Button>
               ) : activePlan === tier ? (
-                activePaid && billing ? (
+                activePaid ? (
                   <Button type="button" variant="outline" onClick={() => void checkout(tier)} disabled={disabled}>
                     <ArrowUpRight />
                     Extend {planName(tier)}
@@ -390,10 +323,6 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
               ) : lowerTierWhilePaid || planAtLeast(activePlan, tier) ? (
                 <Button asChild variant="outline">
                   <Link href="/dashboard">Included in {planName(activePlan)}</Link>
-                </Button>
-              ) : !billing ? (
-                <Button variant={tier === 'pro' ? 'default' : 'outline'} disabled>
-                  Billing disabled
                 </Button>
               ) : (
                 <Button
@@ -415,9 +344,8 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
       </div>
 
       <p className="hint">
-        {billing
-          ? 'Pro and Ultra are one-time payments for the access period shown on each card. Confirm the final price, currency and terms in PayPal before paying. Promotional prices are shown for reference until PayPal confirms the charge. AI requests and scan attempts count toward monthly limits.'
-          : 'Billing checkout is disabled in this deployment. Plan limits and tool access are still enforced according to the account’s current plan; an administrator can change it.'}
+        Pro and Ultra are one-time purchases. Review the price and currency in PayPal before paying.
+        AI requests and scan attempts count toward monthly limits.
       </p>
 
       {extraPlans.map((plan) => (
@@ -498,10 +426,8 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
         <h2>Billing questions</h2>
         {[
           [
-            billing ? 'Do paid plans renew automatically?' : 'Will I be charged automatically?',
-            billing
-              ? 'No. Pro and Ultra are one-time PayPal purchases for the access period shown. You can buy again before expiry to extend access; active time is carried forward.'
-              : 'No. Billing is disabled. A paid plan requires a separate checkout.'
+            'Do paid plans renew automatically?',
+            'No. You can buy again before expiry to extend access. Your remaining time carries forward.',
           ],
           [
             'What do Pro and Ultra add?',

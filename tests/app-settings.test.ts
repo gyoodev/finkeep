@@ -10,20 +10,9 @@ import {
   toolForPlanView,
 } from '../src/lib/app-settings';
 
-test('default settings keep tools enabled and derive billing from the environment flag', () => {
-  const previous = process.env.NEXT_PUBLIC_BILLING;
-  try {
-    delete process.env.NEXT_PUBLIC_BILLING;
-    assert.equal(defaultAppSettings().billingEnabled, false);
-    process.env.NEXT_PUBLIC_BILLING = 'true';
-    assert.equal(defaultAppSettings().billingEnabled, true);
-    process.env.NEXT_PUBLIC_BILLING = 'false';
-    assert.equal(defaultAppSettings().billingEnabled, false);
-  } finally {
-    if (previous === undefined) delete process.env.NEXT_PUBLIC_BILLING;
-    else process.env.NEXT_PUBLIC_BILLING = previous;
-  }
+test('default settings keep tools enabled and ignore the legacy checkout switch', () => {
   const settings = defaultAppSettings();
+  assert.deepEqual(normalizeAppSettings({ billingEnabled: false }), settings);
   assert.equal(settings.siteName, 'FinKeep');
   for (const tool of TOOL_DEFINITIONS) {
     assert.equal(isToolEnabled(settings, tool.key), true);
@@ -36,7 +25,6 @@ test('normalizing partial settings keeps defaults and preserves explicit false v
     description: 'ignored legacy key',
     siteDescription: '',
     supportEmail: '',
-    billingEnabled: false,
     tools: { aiAssistant: false, budgets: false, investments: true },
     seo: {
       home: { title: '  Custom home  ', description: '' },
@@ -47,7 +35,6 @@ test('normalizing partial settings keeps defaults and preserves explicit false v
   assert.equal(settings.siteName, 'Acme Finance');
   assert.equal(settings.siteDescription, defaults.siteDescription);
   assert.equal(settings.supportEmail, defaults.supportEmail);
-  assert.equal(settings.billingEnabled, false);
   assert.equal(settings.tools.aiAssistant, false);
   assert.equal(settings.tools.budgets, false);
   assert.equal(settings.tools.investments, true);
@@ -65,10 +52,8 @@ test('normalizing partial settings keeps defaults and preserves explicit false v
 
 test('normalizeAppSettings considers non-boolean values invalid', () => {
   const settings = normalizeAppSettings({
-    billingEnabled: 'false',
     tools: { aiAssistant: 0 },
   });
-  assert.equal(settings.billingEnabled, defaultAppSettings().billingEnabled);
   assert.equal(settings.tools.aiAssistant, true);
 });
 

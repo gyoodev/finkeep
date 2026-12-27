@@ -24,16 +24,16 @@ Deploy the updated `firestore.rules` before using `/admin`. Provision the first 
 - Lists initially subscribe to 100 records. Search, filters, sorting and CSV export apply to loaded rows. Load more to expand the selection. In Users, use **Exact email / ID** to query across profiles, or open a profile from a financial record. Role changes require confirmation. Account deletion through Firebase Auth and recursive cleanup are outside this panel.
 - Inbox treats legacy messages without a status as New. Select up to 200 messages for a status change. Reply opens the device's email application.
 - Asset prices are shared numeric reference values. There is no conversion between portfolio currencies. Verify units before publishing. **Refresh live prices** in `/admin/assets` calls the admin-only `POST /api/admin/assets/refresh` route, which quotes stocks and metals through Yahoo Finance and crypto through CoinGecko (falling back to Yahoo), updates each `assets/{id}` price and `updatedAt`, and logs an `adminEvents` entry per updated asset. Per-symbol failures are returned without discarding successful quotes.
-- App-wide settings live in `settings/app`, edited from `/admin/settings`. The admin page controls billing checkout, site tool availability, app name, description, support email, and per-page SEO metadata. Firestore rules allow public reads of `settings/app` and admin-only writes. Billing checkout disabled from settings still enforces Free, Pro and Ultra plan limits and tool access from each account's stored plan expiry; only checkout and PayPal return/webhook routes are disabled.
+- App-wide settings live in `settings/app`, edited from `/admin/settings`. The admin page controls site tool availability, app name, description, support email, and per-page SEO metadata. Firestore rules allow public reads of `settings/app` and admin-only writes.
 - Use **Plans → Add default plans** in `/admin/plans` or run `npm run seed:plans` with Firebase Admin credentials to create or update the Free, Pro and Ultra `plans` documents. The command is idempotent and seeds the built-in descriptions, monthly/yearly prices, access period, promotion defaults and features.
 - Edit a plan in `/admin/plans` to manage its **access period** (Monthly = 1 month, Yearly = 12 months), separate **monthly and yearly prices**, and an optional **price promotion** (on/off switch plus percentage). Saving updates `priceMonthly`, `priceYearly`, `interval`, `promoEnabled`, `promoPercent` and keeps legacy `price` set to the active period's list price. Public pricing cards show the active period price and any promotional discount. New checkouts read the saved plan through `src/lib/plan-config-server.ts`, so the saved active period, final price (list price minus promotion) and USD currency directly determine the PayPal order amount.
 - Each panel mutation writes an `adminEvents` entry with the actor, target path, action and server timestamp in the same commit. This log covers panel actions. Direct console, SDK, and billing webhook changes are outside its scope.
 
-## Optional billing
+## PayPal checkout
 
-Billing checkout defaults to off: while `NEXT_PUBLIC_BILLING` is not `true` and `settings/app` has no saved `billingEnabled` value, plan limits and tool access are still enforced from each account’s `subscriptions/{uid}` expiry record (accounts without a paid plan get Free), and checkout is disabled. Toggle billing on or off at runtime from `/admin/settings`; disabling it there keeps plan and tool gating active from stored plans while checkout and PayPal return/webhook routes return not configured. Set `NEXT_PUBLIC_BILLING=true` and `SITE_URL` (HTTPS web origin; used for PayPal return/cancel URLs, falling back to the incoming request origin when unset) after configuring PayPal checkout below. Keep Firestore `plans` documents named Free, Pro and Ultra (or set their `tier`) in sync with the checkout prices; without documents the built-in catalog is used. `npm run seed:plans` or **Add default plans** in `/admin/plans` saves the built-in plan cards to Firestore. Verify sign-in, plan purchase, one-time access expiry and the daily expiry cron in sandbox before launch.
+Choosing Pro or Ultra on `/dashboard/pricing` starts checkout directly. Set `SITE_URL` to the HTTPS origin for return and cancellation redirects. Configure Firebase Admin to read `plans` and write orders, payments and entitlements. Missing plan documents use catalog prices; a failed pricing read stops checkout. Verify purchases and expiry in sandbox before launch.
 
-**PayPal:** Uses PayPal standard checkout (Orders v2) with one-time captures; no PayPal subscription plans or plan IDs are needed. Configure `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV` (`sandbox` or `live`), and `PAYPAL_WEBHOOK_ID` on the server. Optional `PAYPAL_API_BASE` overrides the REST base URL for testing. Set `NEXT_PUBLIC_BILLING=true` before building to offer PayPal checkout (`NEXT_PUBLIC_*` flags are applied at build time). Configure the PayPal webhook URL as `/api/paypal/webhook` for `PAYMENT.CAPTURE.COMPLETED` only. `/api/paypal/return` fetches/captures the approved order server-side, checks the capture is `COMPLETED` with the exact stored amount and currency, then applies the entitlement; the same idempotent capture application runs from verified webhooks so a failed browser return can still be reconciled without granting access twice.
+Configure `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV` (`sandbox` or `live`), and `PAYPAL_WEBHOOK_ID` on the server. Optional `PAYPAL_API_BASE` overrides the REST base URL for testing. Configure `/api/paypal/webhook` for `PAYMENT.CAPTURE.COMPLETED` only.
 
 Plans and limits (prices shown in the app come from saved plan documents and directly set the PayPal order amount):
 
@@ -53,21 +53,20 @@ Plan documents edited from `/admin/plans` control the public pricing display, th
 
 ## One-Time Payments
 
-FinKeep supports one-time payments for the Pro and Ultra plans. When enabled (`NEXT_PUBLIC_BILLING=true`):
+FinKeep supports one-time payments for the Pro and Ultra plans:
 
 - Checkout amount, currency (USD), and access period come from the saved plan document (`loadPlanPricing` -> `finalPrice`, `interval`, `periodMonths`), never from the browser.
 - Default periods: Pro is monthly (1 month) and Ultra is yearly (12 months); both are editable per plan in `/admin/plans`.
 
 **How it works:**
 1. User chooses Pro or Ultra on the pricing page.
-2. `POST /api/billing` loads saved plan pricing, creates a pending `paypalOrders/{orderId}` document, creates a PayPal Orders v2 order (`intent: CAPTURE`, `custom_id = uid`), and returns the approval URL.
+2. `POST /api/billing` loads saved plan pricing, creates a PayPal Orders v2 order (`intent: CAPTURE`, `custom_id = uid`), saves `paypalOrders/{orderId}` and returns the approval URL.
 3. PayPal redirects to `GET /api/paypal/return?token=<orderId>`. The server fetches or captures the order, verifies `COMPLETED` status plus exact amount and currency, then transactionally applies the entitlement.
 4. `POST /api/paypal/webhook` handles `PAYMENT.CAPTURE.COMPLETED` through the same idempotent application function, covering return failures and retries.
 5. Access is active from the later of now or an existing unexpired `expiresAt`, plus 1 or 12 months. An expired account starts fresh from now.
 6. A daily cron job (`POST /api/reminders` with `REMINDER_SECRET`) sweeps expired `subscriptions/{uid}` records and marks them `status: "expired"` with Free plan flags; users get a FinKeep notification. Expired access resolves to Free immediately even before the sweep.
 
 **Configuration:**
-- Set `NEXT_PUBLIC_BILLING=true` and configure PayPal credentials and webhook ID.
 - Plans default to `billingModel: 'one-time'` with an editable `interval` (`month` = 1 month, `year` = 12 months), separate monthly/yearly prices and optional promotion percentage in `/admin/plans`.
 - The cron job uses `SUBSCRIPTION_SWEEP_DAYS` environment variable (default 30) only for legacy subscription records without an `expiresAt` field; one-time plans always expire from `expiresAt`.
 - A `subscriptions/{uid}` record whose `expiresAt` has passed is treated as Free immediately, even before the daily cron runs.

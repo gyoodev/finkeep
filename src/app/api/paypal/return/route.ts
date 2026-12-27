@@ -1,5 +1,4 @@
 import { initializeFirebase } from '@/app/firebase-admin';
-import { billingEnabled } from '@/lib/app-settings-server';
 import {
   applyPayPalOrderCapture,
   capturePayPalOrder,
@@ -18,7 +17,6 @@ function destination(request: Request, result: string) {
 }
 
 export async function GET(request: Request) {
-  if (!(await billingEnabled())) return destination(request, 'error');
   const query = new URL(request.url).searchParams;
   const orderId = (query.get('token') || query.get('orderId') || '').trim();
   if (!orderId) return destination(request, 'cancelled');

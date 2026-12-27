@@ -102,6 +102,16 @@ test('server plan pricing reads saved periods, dual prices and promotions', asyn
   assert.equal(fallback.finalPrice, PLAN_CATALOG.ultra.priceYearly);
 });
 
+test('checkout reads only plans and never substitutes catalog prices on Firestore failure', async () => {
+  const db = {
+    collection(name: string) {
+      assert.equal(name, 'plans');
+      return { get: async () => { throw new Error('Firestore unavailable'); } };
+    },
+  };
+  await assert.rejects(loadPlanPricing(db as never, 'pro'), /Firestore unavailable/);
+});
+
 test('PayPal config needs credentials but no subscription plan IDs', async () => {
   await withEnv({}, () => assert.equal(paypalConfig(), null));
   await withEnv(

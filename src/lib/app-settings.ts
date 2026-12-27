@@ -71,7 +71,6 @@ export type AppSettings = {
   siteName: string;
   siteDescription: string;
   supportEmail: string;
-  billingEnabled: boolean;
   tools: Record<AppToolKey, boolean>;
   seo: SeoSettings;
 };
@@ -100,10 +99,6 @@ const DEFAULT_SEO: SeoSettings = {
   keywords: '',
 };
 
-export function defaultBillingEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_BILLING === 'true';
-}
-
 function defaultTools(): Record<AppToolKey, boolean> {
   return TOOL_KEYS.reduce(
     (tools, key) => {
@@ -119,7 +114,6 @@ export function defaultAppSettings(): AppSettings {
     siteName: DEFAULT_SITE_NAME,
     siteDescription: DEFAULT_SITE_DESCRIPTION,
     supportEmail: DEFAULT_SUPPORT_EMAIL,
-    billingEnabled: defaultBillingEnabled(),
     tools: defaultTools(),
     seo: {
       home: { ...DEFAULT_SEO.home },
@@ -169,7 +163,6 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     siteName: text(data.siteName, defaults.siteName),
     siteDescription: text(data.siteDescription, defaults.siteDescription),
     supportEmail: optionalText(data.supportEmail, defaults.supportEmail) || defaults.supportEmail,
-    billingEnabled: bool(data.billingEnabled, defaults.billingEnabled),
     tools: TOOL_KEYS.reduce(
       (tools, key) => {
         tools[key] = bool(rawTools[key], defaults.tools[key]);

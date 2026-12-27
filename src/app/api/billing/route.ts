@@ -1,5 +1,4 @@
 import { initializeFirebase } from '@/app/firebase-admin';
-import { billingStatus } from '@/lib/app-settings-server';
 import { preflight, withApiCors } from '@/lib/cors';
 import { verifyBearerRequest } from '@/lib/server-auth';
 import { loadPlanPricing } from '@/lib/plan-config-server';
@@ -29,21 +28,7 @@ export async function POST(request: Request) {
 
 type PaidTier = Exclude<PlanTier, 'free'>;
 
-async function billingBlocker() {
-  const code = await billingStatus();
-  if (code === 'enabled') return null;
-  const messages = {
-    disabled: 'Checkout is turned off. An administrator can enable it in Admin → Settings → Billing.',
-    project_mismatch: 'The checkout server and app use different Firebase projects. Contact the administrator.',
-    firebase_access: 'Checkout cannot access Firestore. Ask the administrator to check Firebase Admin credentials and permissions.',
-    unavailable: 'The billing settings request failed. Please try again in a moment.',
-  };
-  return Response.json({ code, error: messages[code] }, { status: 503 });
-}
-
 async function overview(request: Request) {
-  const blocked = await billingBlocker();
-  if (blocked) return blocked;
   const identity = await verifyBearerRequest(request);
   if (!identity.ok) return Response.json({ error: identity.error }, { status: identity.status });
   const { db } = initializeFirebase();
@@ -86,8 +71,6 @@ async function overview(request: Request) {
 }
 
 async function billing(request: Request) {
-  const blocked = await billingBlocker();
-  if (blocked) return blocked;
   const identity = await verifyBearerRequest(request);
   if (!identity.ok) return Response.json({ error: identity.error }, { status: identity.status });
 

@@ -7,7 +7,6 @@ import { useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { adminGroups } from '@/components/main-nav';
-import { useAppSettings } from '@/components/app-settings-provider';
 import { base, useRecords, when } from './admin-data';
 
 const cards = [
@@ -63,7 +62,6 @@ function Recent({ events = false }: { events?: boolean }) {
 }
 export default function AdminPage() {
   const db = useFirestore();
-  const { settings } = useAppSettings();
   const [refresh, request] = useState(0);
   const [days, range] = useState(1);
   const [snapshot, save] = useState<{ at: Date; values: Record<string, number | null> }>();
@@ -186,11 +184,6 @@ export default function AdminPage() {
                 <ArrowUpRight size={14} />
               </Link>
             ))}
-            {group === 'Billing' && (
-              <p className="hint">
-                Checkout is {settings.billingEnabled ? 'enabled in settings.' : 'disabled in settings.'}
-              </p>
-            )}
           </section>
         ))}
       </div>

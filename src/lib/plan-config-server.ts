@@ -15,19 +15,14 @@ function documentTier(id: string, data: unknown): PlanTier | null {
 /**
  * Read the admin-managed plan document for a tier so billing period and
  * promotional pricing changes take effect for new checkouts and expiries.
- * Falls back to the built-in catalog when Firestore is unavailable.
+ * Only use catalog defaults after a successful read finds no matching plan.
  */
 export async function loadPlanPricing(
   db: Firestore,
   tier: PlanTier,
 ): Promise<EffectivePlanPricing> {
   if (tier === 'free') return resolvePlanPricing(null, tier);
-  try {
-    const snapshot = await db.collection('plans').get();
-    const match = snapshot.docs.find((doc) => documentTier(doc.id, doc.data()) === tier);
-    return resolvePlanPricing(match?.data() ?? null, tier);
-  } catch {
-    // Missing credentials, rules, connectivity or minimal test doubles.
-    return resolvePlanPricing(null, tier);
-  }
+  const snapshot = await db.collection('plans').get();
+  const match = snapshot.docs.find((doc) => documentTier(doc.id, doc.data()) === tier);
+  return resolvePlanPricing(match?.data() ?? null, tier);
 }
