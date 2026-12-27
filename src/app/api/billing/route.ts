@@ -90,8 +90,11 @@ async function billing(request: Request) {
   const site = checkoutOrigin(request);
   if (!site) return Response.json({ error: 'Checkout requires a valid HTTPS site URL.' }, { status: 503 });
 
+  let stage: 'pricing' | 'paypal' | 'order' = 'pricing';
   try {
-    const { db } = initializeFirebase();
+    const { db, credentialError } = initializeFirebase();
+    if (credentialError)
+      return Response.json({ error: 'Checkout server configuration error: invalid Firebase Admin service account or private key.' }, { status: 503 });
     const requested: PaidTier = plan === 'ultra' ? 'ultra' : 'pro';
     const pricing = await loadPlanPricing(db, requested);
     const periodMonths = planTermMonths(requested, pricing.interval);
@@ -102,6 +105,7 @@ async function billing(request: Request) {
         { status: 400 },
       );
 
+    stage = 'paypal';
     const result = await createPayPalOrder({
       plan: requested,
       interval: pricing.interval,
@@ -123,6 +127,7 @@ async function billing(request: Request) {
       status: 'created',
       createdAt: new Date().toISOString(),
     };
+    stage = 'order';
     await db.collection('paypalOrders').doc(result.id).create(order);
     // Access is granted only after the capture is confirmed by the return route
     // or the verified PAYMENT.CAPTURE.COMPLETED webhook.
@@ -136,10 +141,16 @@ async function billing(request: Request) {
   } catch (error) {
     if (error instanceof PayPalError)
       return Response.json({ error: error.message }, { status: error.status });
-    console.error('Billing request failed:', error);
-    return Response.json(
-      { error: 'Billing is temporarily unavailable. Please try again.' },
-      { status: 502 },
-    );
+    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+    const message = error instanceof Error ? error.message : '';
+    const reason =
+      stage === 'paypal' ? 'The checkout server could not reach PayPal.' :
+      code === '7' || /permission.denied|insufficient permissions/i.test(message) ? 'Firestore denied server access.' :
+      code === '16' || /credential|invalid_grant|project id|private key|unauthenticated/i.test(message) ? 'Firebase Admin authentication failed.' :
+      code === '5' ? 'The configured Firestore database was not found.' :
+      'Firestore did not complete the request.';
+    console.error('Billing request failed:', { stage, code, reason });
+    const operation = { pricing: 'load plan pricing', paypal: 'open PayPal', order: 'save the checkout order' };
+    return Response.json({ stage, error: `Could not ${operation[stage]}. ${reason}` }, { status: stage === 'paypal' ? 502 : 503 });
   }
 }

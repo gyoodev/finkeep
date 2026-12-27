@@ -1,6 +1,7 @@
 import admin from "firebase-admin";
 import { getApps, getApp } from "firebase-admin/app";
 import { initializeFirestore } from 'firebase-admin/firestore';
+import { parseServiceAccount } from '@/lib/firebase-service-account';
 
 function env(name: string) {
   const value = process.env[name]?.trim();
@@ -27,23 +28,8 @@ function configProjectId() {
 }
 
 function getServiceAccount(projectId?: string): admin.ServiceAccount | null {
-  const json = env('FIREBASE_SERVICE_ACCOUNT');
-  if (json) {
-    try {
-      const parsed = JSON.parse(json) as Record<string, unknown>;
-      const email = parsed.client_email ?? parsed.clientEmail;
-      const key = parsed.private_key ?? parsed.privateKey;
-      const id = parsed.project_id ?? parsed.projectId ?? projectId;
-      if (typeof email === 'string' && typeof key === 'string' && typeof id === 'string')
-        return {
-          projectId: id,
-          clientEmail: email,
-          privateKey: key.replace(/\\n/g, '\n'),
-        };
-    } catch (error) {
-      console.error('Firebase Admin: FIREBASE_SERVICE_ACCOUNT is not valid JSON.', error);
-    }
-  }
+  const json = process.env.FIREBASE_SERVICE_ACCOUNT?.trim();
+  if (json) return parseServiceAccount(json, projectId);
 
   // Service-account keys need project_id, client_email and private_key; the
   // remaining fields in downloaded JSON files are metadata and optional here.
@@ -61,20 +47,22 @@ const projectId =
   env('GCLOUD_PROJECT') ||
   configProjectId();
 
-const serviceAccount = getServiceAccount(projectId);
-
+let credentialError = false;
 let app: ReturnType<typeof getApp>;
 try {
   if (getApps().length) {
     app = getApp();
   } else {
-    const options: admin.AppOptions = {};
-    if (projectId) options.projectId = projectId;
+    const serviceAccount = getServiceAccount(projectId);
+    const targetProject = projectId || serviceAccount?.projectId;
+    const options: admin.AppOptions = targetProject ? { projectId: targetProject } : {};
     if (serviceAccount) options.credential = admin.credential.cert(serviceAccount);
     app = admin.initializeApp(options);
   }
-} catch (error) {
-  console.error("Firebase Admin SDK Initialization Error:", error);
+} catch {
+  // JSON parsing errors can contain fragments of a private key.
+  credentialError = true;
+  console.error('Firebase Admin initialization failed. Check the service account JSON and private key.');
   if (getApps().length) {
     app = getApp();
   } else {
@@ -89,5 +77,5 @@ try {
 const db = initializeFirestore(app, { preferRest: true });
 
 export function initializeFirebase() {
-    return { app, db };
+    return { app, db, credentialError };
 }

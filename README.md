@@ -65,11 +65,14 @@ To get the project up and running on your local machine, follow these steps.
     NEXT_PUBLIC_APP_ID=...
     NEXT_PUBLIC_MEASUREMENT_ID=...
 
-    # Firebase Admin SDK Configuration
-    FIREBASE_ADMIN_TYPE=...
-    FIREBASE_ADMIN_PROJECT_ID=...
-    # ... and other admin config variables
+    # Server only: full service account JSON or its base64 encoding
+    FIREBASE_SERVICE_ACCOUNT=...
     ```
+
+    For checkout, set this secret in the hosting environment that runs `/api/billing`.
+    Use a service account with Firestore read and write access to the app's project.
+    Keep `project_id`, `client_email` and `private_key` in the JSON. Never expose it
+    through `NEXT_PUBLIC_*`. On Google Cloud you can use the runtime service identity instead.
 
 ### Running the Development Server
 
