@@ -1,6 +1,6 @@
 import admin from "firebase-admin";
 import { getApps, getApp } from "firebase-admin/app";
-import { getFirestore } from 'firebase-admin/firestore';
+import { initializeFirestore } from 'firebase-admin/firestore';
 
 function env(name: string) {
   const value = process.env[name]?.trim();
@@ -56,7 +56,7 @@ function getServiceAccount(projectId?: string): admin.ServiceAccount | null {
 
 const projectId =
   env('FIREBASE_ADMIN_PROJECT_ID') ||
-  env('NEXT_PUBLIC_PROJECT_ID') ||
+  process.env.NEXT_PUBLIC_PROJECT_ID?.trim() ||
   env('GOOGLE_CLOUD_PROJECT') ||
   env('GCLOUD_PROJECT') ||
   configProjectId();
@@ -85,7 +85,8 @@ try {
   }
 }
 
-const db = getFirestore(app);
+// Use HTTPS for serverless cold starts and hosts without gRPC connectivity.
+const db = initializeFirestore(app, { preferRest: true });
 
 export function initializeFirebase() {
     return { app, db };

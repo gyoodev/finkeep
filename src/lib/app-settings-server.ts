@@ -14,6 +14,7 @@ function canReadSettings(): boolean {
   if (process.env.NEXT_PHASE === 'phase-production-build') return false;
   return Boolean(
     process.env.FIREBASE_SERVICE_ACCOUNT ||
+      process.env.FIREBASE_ADMIN_PROJECT_ID ||
       process.env.FIREBASE_ADMIN_CLIENT_EMAIL ||
       process.env.FIREBASE_ADMIN_PRIVATE_KEY ||
       process.env.GOOGLE_APPLICATION_CREDENTIALS ||
@@ -68,20 +69,30 @@ export async function readServerAppSettings(): Promise<AppSettings> {
   return loadServerAppSettings();
 }
 
-/** Runtime billing switch controlled from /admin/settings. */
-export async function billingEnabled(): Promise<boolean> {
-  if (!canReadSettings()) return defaultAppSettings().billingEnabled;
-  // Cold Firestore connections can exceed the short metadata rendering budget.
-  // A failed read must not silently override an administrator's billing switch.
+/** Runtime billing always checks Firestore, including hosts using implicit credentials. */
+export async function billingStatus() {
   try {
-    const { db } = initializeFirebase();
+    const { app, db } = initializeFirebase();
+    const clientProject = process.env.NEXT_PUBLIC_PROJECT_ID?.trim();
+    if (clientProject && app.options.projectId && app.options.projectId !== clientProject) {
+      console.error('Billing: Firebase Admin project differs from NEXT_PUBLIC_PROJECT_ID.');
+      return 'project_mismatch';
+    }
     const snapshot = await withTimeout(
       db.collection(SETTINGS_COLLECTION).doc(SETTINGS_DOC_ID).get(),
       8000,
     );
-    return normalizeAppSettings(snapshot.data()).billingEnabled;
+    return normalizeAppSettings(snapshot.data()).billingEnabled ? 'enabled' : 'disabled';
   } catch (error) {
     console.error('Unable to verify billing settings:', error);
-    return false;
+    const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+    const message = error instanceof Error ? error.message : '';
+    if (['7', '16', 'app/invalid-credential'].includes(code) || /credential|project id|permission denied/i.test(message))
+      return 'firebase_access';
+    return 'unavailable';
   }
+}
+
+export async function billingEnabled(): Promise<boolean> {
+  return (await billingStatus()) === 'enabled';
 }

@@ -1,5 +1,5 @@
 import { initializeFirebase } from '@/app/firebase-admin';
-import { billingEnabled } from '@/lib/app-settings-server';
+import { billingStatus } from '@/lib/app-settings-server';
 import { preflight, withApiCors } from '@/lib/cors';
 import { verifyBearerRequest } from '@/lib/server-auth';
 import { loadPlanPricing } from '@/lib/plan-config-server';
@@ -29,12 +29,21 @@ export async function POST(request: Request) {
 
 type PaidTier = Exclude<PlanTier, 'free'>;
 
-function notConfigured() {
-  return Response.json({ error: 'Checkout is disabled or the server could not verify billing settings. Please contact support.' }, { status: 503 });
+async function billingBlocker() {
+  const code = await billingStatus();
+  if (code === 'enabled') return null;
+  const messages = {
+    disabled: 'Checkout is turned off. An administrator can enable it in Admin → Settings → Billing.',
+    project_mismatch: 'The checkout server and app use different Firebase projects. Contact the administrator.',
+    firebase_access: 'Checkout cannot access Firestore. Ask the administrator to check Firebase Admin credentials and permissions.',
+    unavailable: 'The billing settings request failed. Please try again in a moment.',
+  };
+  return Response.json({ code, error: messages[code] }, { status: 503 });
 }
 
 async function overview(request: Request) {
-  if (!(await billingEnabled())) return notConfigured();
+  const blocked = await billingBlocker();
+  if (blocked) return blocked;
   const identity = await verifyBearerRequest(request);
   if (!identity.ok) return Response.json({ error: identity.error }, { status: identity.status });
   const { db } = initializeFirebase();
@@ -77,7 +86,8 @@ async function overview(request: Request) {
 }
 
 async function billing(request: Request) {
-  if (!(await billingEnabled())) return notConfigured();
+  const blocked = await billingBlocker();
+  if (blocked) return blocked;
   const identity = await verifyBearerRequest(request);
   if (!identity.ok) return Response.json({ error: identity.error }, { status: identity.status });
 
