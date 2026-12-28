@@ -67,6 +67,9 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
   const { data: plans } = useLiveCollection<Plan>(plansQuery);
   const [busy, setBusy] = useState<Busy>(null);
   const [feedback, setFeedback] = useState<{ tier: PlanTier; error?: string; url?: string } | null>(null);
+  useEffect(() => {
+    if (feedback?.error) document.getElementById('checkout-error')?.scrollIntoView({ block: 'nearest' });
+  }, [feedback]);
   const [notice, setNotice] = useState('');
   const [differences, filter] = useState(false);
 
@@ -336,7 +339,7 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
                 </Button>
               )}
               {feedback?.tier === tier && feedback.error && (
-                <p role="alert" className="text-sm text-destructive">{feedback.error}</p>
+                <p id="checkout-error" role="alert" className="scroll-mb-24 text-sm text-destructive">{feedback.error}</p>
               )}
             </section>
           );

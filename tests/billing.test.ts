@@ -102,6 +102,36 @@ test('server plan pricing reads saved periods, dual prices and promotions', asyn
   assert.equal(fallback.finalPrice, PLAN_CATALOG.ultra.priceYearly);
 });
 
+test('checkout reads public Firestore prices without an Admin SDK query', async (t) => {
+  const emulator = process.env.FIRESTORE_EMULATOR_HOST;
+  delete process.env.FIRESTORE_EMULATOR_HOST;
+  t.after(() => {
+    if (emulator !== undefined) process.env.FIRESTORE_EMULATOR_HOST = emulator;
+  });
+  const db = { collection: () => { throw new Error('SDK unavailable'); } };
+  const request = t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => {
+    assert.equal(url.origin, 'https://firestore.googleapis.com');
+    assert.equal(url.pathname, '/v1/projects/demo/databases/(default)/documents/plans');
+    assert.equal(init.cache, 'no-store');
+    return Response.json({
+      documents: ['pro', 'ultra'].map((tier, i) => ({
+        name: `plans/${tier}`,
+        fields: {
+          tier: { stringValue: tier },
+          interval: { stringValue: 'month' },
+          priceMonthly: { doubleValue: i ? 9.99 : 4.99 },
+          promoEnabled: { booleanValue: true },
+          promoPercent: { integerValue: i ? '25' : '20' },
+        },
+      })),
+    });
+  });
+  assert.equal((await loadPlanPricing(db as never, 'pro', 'demo')).finalPrice, 3.99);
+  assert.equal((await loadPlanPricing(db as never, 'ultra', 'demo')).finalPrice, 7.49);
+  request.mock.mockImplementation(async () => new Response(null, { status: 503 }));
+  await assert.rejects(loadPlanPricing(db as never, 'pro', 'demo'), /HTTP 503/);
+});
+
 test('checkout reads only plans and never substitutes catalog prices on Firestore failure', async () => {
   const db = {
     collection(name: string) {

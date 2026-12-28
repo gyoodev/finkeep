@@ -92,11 +92,11 @@ async function billing(request: Request) {
 
   let stage: 'pricing' | 'paypal' | 'order' = 'pricing';
   try {
-    const { db, credentialError } = initializeFirebase();
+    const { app, db, credentialError } = initializeFirebase();
     if (credentialError)
       return Response.json({ error: 'Checkout server configuration error: invalid Firebase Admin service account or private key.' }, { status: 503 });
     const requested: PaidTier = plan === 'ultra' ? 'ultra' : 'pro';
-    const pricing = await loadPlanPricing(db, requested);
+    const pricing = await loadPlanPricing(db, requested, app.options.projectId);
     const periodMonths = planTermMonths(requested, pricing.interval);
     const amountMinor = Math.round(pricing.finalPrice * 100);
     if (!periodMonths || !Number.isFinite(amountMinor) || amountMinor <= 0)
@@ -145,9 +145,9 @@ async function billing(request: Request) {
     const message = error instanceof Error ? error.message : '';
     const reason =
       stage === 'paypal' ? 'The checkout server could not reach PayPal.' :
-      code === '7' || /permission.denied|insufficient permissions/i.test(message) ? 'Firestore denied server access.' :
+      ['7', '403'].includes(code) || /permission.denied|insufficient permissions/i.test(message) ? 'Firestore denied server access.' :
       code === '16' || /credential|invalid_grant|project id|private key|unauthenticated/i.test(message) ? 'Firebase Admin authentication failed.' :
-      code === '5' ? 'The configured Firestore database was not found.' :
+      ['5', '404'].includes(code) ? 'The configured Firestore database was not found.' :
       'Firestore did not complete the request.';
     console.error('Billing request failed:', { stage, code, reason });
     const operation = { pricing: 'load plan pricing', paypal: 'open PayPal', order: 'save the checkout order' };

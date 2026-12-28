@@ -1,6 +1,6 @@
 import admin from "firebase-admin";
 import { getApps, getApp } from "firebase-admin/app";
-import { initializeFirestore } from 'firebase-admin/firestore';
+import { getFirestore } from 'firebase-admin/firestore';
 import { parseServiceAccount } from '@/lib/firebase-service-account';
 
 function env(name: string) {
@@ -73,8 +73,7 @@ try {
   }
 }
 
-// Use HTTPS for serverless cold starts and hosts without gRPC connectivity.
-const db = initializeFirestore(app, { preferRest: true });
+const db = getFirestore(app);
 
 export function initializeFirebase() {
     return { app, db, credentialError };
