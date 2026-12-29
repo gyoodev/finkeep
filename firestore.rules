@@ -37,6 +37,9 @@ service cloud.firestore {
         request.resource.data.action is string && request.resource.data.target is string &&
         request.resource.data.createdAt == request.time;
     }
+    // Ultra records are accessed through authenticated server handlers only.
+    match /ultraPrivate/{path=**} { allow read, write: if false; }
+    match /ultraHouseholds/{id} { allow read, write: if false; }
     match /subscriptions/{uid} {
       allow read: if isOwner(uid) || isAdmin();
     }

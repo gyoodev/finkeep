@@ -410,7 +410,7 @@ export function Plans({ account, status, expiresAt, startedAt, periodMonths, off
           ],
           [
             'What do Pro and Ultra add?',
-            'Pro adds unlimited accounts, budgets and goals, higher AI limits, cash-flow forecasts and Scenario Lab, the Goal Roadmap, Spending Deep Dive, custom dashboard layout, Portfolio X-ray, the Debt Payoff Optimizer, the Monthly AI Advisor Report and printable PDF reports. Ultra adds everything in Pro plus higher AI and scan limits, advanced AI insights, priority support, custom reporting and team collaboration.',
+            'Pro adds unlimited accounts, budgets and goals, forecasts, Scenario Lab, investment and debt analysis, monthly AI reports and PDF exports. Ultra includes Pro plus higher AI and scan limits, AI coaching, retirement and mortgage planning, portfolio rebalancing, household sharing, invoices and a private document vault.',
           ],
           [
             'How do receipt scans work?',

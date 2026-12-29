@@ -19,6 +19,7 @@ export type PlanFeature =
   | 'customReporting'
   | 'runway'
   | 'growth'
+  | 'ultraToolkit'
   | 'teamCollaboration';
 
 export const PLAN_FEATURES: Record<PlanTier, PlanFeature[]> = {
@@ -49,6 +50,7 @@ export const PLAN_FEATURES: Record<PlanTier, PlanFeature[]> = {
     'customReporting',
     'runway',
     'growth',
+    'ultraToolkit',
     'teamCollaboration',
   ],
 };
@@ -137,6 +139,8 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
       'Priority email support',
       'Custom financial reporting',
       'Cash runway and investment growth planners',
+      'AI coaching, portfolio analysis and retirement tools',
+      'Household sharing, invoices and private document storage',
       'Team collaboration and shared dashboards',
     ],
     isPopular: true,
@@ -276,6 +280,9 @@ export const PLAN_COMPARISON: { feature: string; free: string; pro: string; ultr
   { feature: 'Priority email support', free: '—', pro: '—', ultra: 'Included' },
   { feature: 'Custom financial reporting', free: '—', pro: '—', ultra: 'Included' },
   { feature: 'Cash runway & investment growth', free: '—', pro: '—', ultra: 'Included' },
+  { feature: 'AI coaching, spending predictions & subscription audits', free: '—', pro: '—', ultra: 'Included' },
+  { feature: 'Portfolio, FIRE, mortgage & life event planners', free: '—', pro: '—', ultra: 'Included' },
+  { feature: 'Business expenses, invoices & document vault', free: '—', pro: '—', ultra: 'Included' },
   { feature: 'Team collaboration and shared dashboards', free: '—', pro: '—', ultra: 'Included' },
 ];
 
@@ -288,6 +295,7 @@ export const REQUIRED_PLAN_FOR_FLOW: Record<string, PlanTier> = {
 };
 
 export const FEATURE_MIN_PLAN: Record<PlanFeature, PlanTier> = {
+  ultraToolkit: 'ultra',
   runway: 'ultra',
   growth: 'ultra',
   unlimitedTracking: 'pro',

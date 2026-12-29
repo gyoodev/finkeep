@@ -1,3 +1,5 @@
+import { isUltraView, ultraCatalog } from './ultra-catalog';
+
 export const SETTINGS_COLLECTION = 'settings';
 export const SETTINGS_DOC_ID = 'app';
 
@@ -201,6 +203,7 @@ const PLAN_VIEW_TOOLS: Record<string, AppToolKey> = {
 };
 
 export function toolForPlanView(view: string): AppToolKey | null {
+  if (isUltraView(view)) return ultraCatalog[view][2];
   return PLAN_VIEW_TOOLS[view] ?? null;
 }
 

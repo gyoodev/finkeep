@@ -15,7 +15,11 @@ import { ToolLock } from '../assistant/components/tool-shell';
 import { LockKeyhole } from 'lucide-react';
 import { Capture } from './capture';
 import { CashRunway, InvestmentGrowth } from './ultra';
+import { isUltraView } from '@/lib/ultra-catalog';
+import dynamic from 'next/dynamic';
 import type { Kind } from '@/lib/finance';
+
+const UltraToolkit = dynamic(() => import('./toolkit'), { loading: () => <p role="status">Loading tool…</p> });
 
 export default function PlanPage() {
   const view = useSearchParams().get('view') || 'accounts';
@@ -47,7 +51,7 @@ export default function PlanPage() {
           subscription.isLoading ? <p role="status">Checking your plan…</p> :
           <ToolLock feature={item.feature} icon={LockKeyhole} title="Plan upgrade required"
             description={`Your current plan doesn’t include ${item.label}.`} />
-        ) : item && (tools[view] || <Manager kind={view as Kind} />)}
+        ) : item && (isUltraView(view) ? <UltraToolkit view={view} /> : tools[view] || <Manager kind={view as Kind} />)}
       </div>
     </ToolGate>
   );

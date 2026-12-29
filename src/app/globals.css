@@ -205,6 +205,15 @@
   }
 }
 @media print {
+  .workspace:has(.invoice-sheet) h1,
+  .workspace:has(.invoice-sheet) .fixed {
+    display: none !important;
+  }
+  .invoice-sheet {
+    color: #111 !important;
+    background: white !important;
+    box-shadow: none !important;
+  }
   body header,
   body aside,
   body nav,

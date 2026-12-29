@@ -50,9 +50,11 @@ import { useAdmin } from '@/hooks/use-admin';
 import { useAppSettings } from '@/components/app-settings-provider';
 import { isToolEnabled, requiredToolForHref } from '@/lib/app-settings';
 import { cn } from '@/lib/utils';
+import { ultraCatalog, ultraViews } from '@/lib/ultra-catalog';
 
 export const plan = (view: string) => `/dashboard/plan?view=${view}`;
-type DashboardItem = NavItem & { feature?: PlanFeature };
+type DashboardItem = NavItem & { feature?: PlanFeature; category?: string };
+const categoryIcons = { 'AI insights': Sparkles, Investing: TrendingUp, Planning: Target, 'Family & business': Users };
 export const groups: Record<string, DashboardItem[]> = {
   Overview: [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
@@ -91,6 +93,10 @@ export const groups: Record<string, DashboardItem[]> = {
     { href: plan('runway'), label: 'Cash runway', icon: ShieldCheck, feature: 'runway' },
     { href: plan('growth'), label: 'Investment growth', icon: TrendingUp, feature: 'growth' },
     { href: plan('customReporting'), label: 'Custom reports', icon: SlidersHorizontal, feature: 'customReporting' },
+    ...ultraViews.map(view => {
+      const [label, category] = ultraCatalog[view];
+      return { href: plan(view), label, category, icon: categoryIcons[category], feature: 'ultraToolkit' as const };
+    }),
   ],
   Account: [
     { href: '/dashboard/profile', label: 'Settings', icon: Settings },
@@ -152,6 +158,10 @@ function DashboardNav({ onNavigate, tier = 'free', active }: NavProps & { active
   const [query, setQuery] = useState('');
   const search = query.trim().toLowerCase();
   const current = sections.find(({ name }) => groups[name].some(item => active(item.href)))?.name;
+  const activeUltra = groups['Ultra tools'].find(item => active(item.href));
+  const category = activeUltra?.category;
+  const [openCategory, setOpenCategory] = useState(category);
+  useEffect(() => { setOpenCategory(category); }, [category]);
   const [expanded, expand] = useState(current);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => { expand(current); setQuery(''); }, [current]);
@@ -163,14 +173,15 @@ function DashboardNav({ onNavigate, tier = 'free', active }: NavProps & { active
       return;
     }
     const section = container.querySelector('button[aria-expanded="true"] + div');
-    const target = section ? section.querySelector('[aria-current="page"]') ?? section
+    const categoryPanel = section?.querySelector('[data-expanded-category]');
+    const target = section ? categoryPanel?.querySelector('[aria-current="page"]') ?? categoryPanel ?? section.querySelector('[aria-current="page"]') ?? section
       : container.querySelector('[aria-current="page"]');
     if (!target) return;
     const bounds = container.getBoundingClientRect();
     const rect = target.getBoundingClientRect();
     if (rect.bottom > bounds.bottom) container.scrollTop += Math.min(rect.bottom - bounds.bottom + 8, rect.top - bounds.top - 52);
     else if (rect.top < bounds.top) container.scrollTop += rect.top - bounds.top;
-  }, [expanded, search]);
+  }, [expanded, search, openCategory, activeUltra]);
 
   function available(item: DashboardItem) {
     const tool = requiredToolForHref(item.href);
@@ -196,7 +207,7 @@ function DashboardNav({ onNavigate, tier = 'free', active }: NavProps & { active
     );
   }
   const matches = Object.entries(groups).flatMap(([name, items]) =>
-    items.filter(item => available(item) && `${name} ${item.label}`.toLowerCase().includes(search)));
+    items.filter(item => available(item) && `${name} ${item.category ?? ''} ${item.label}`.toLowerCase().includes(search)));
   return (
     <nav aria-label="Dashboard navigation" className="flex h-full min-h-0 flex-col bg-card">
       <div className="px-4 pt-4 pb-2">
@@ -234,7 +245,21 @@ function DashboardNav({ onNavigate, tier = 'free', active }: NavProps & { active
                     <ChevronDown size={15} className={cn('text-muted-foreground motion-safe:transition-transform', open && 'rotate-180')} />
                   </button>
                   {open && <div className="ml-6 my-1 border-l pl-2 motion-safe:animate-in motion-safe:fade-in">
-                    {items.map(item => link(item, true))}
+                    {items.filter(item => !item.category).map(item => link(item, true))}
+                    {Object.entries(categoryIcons).map(([label, CategoryIcon]) => {
+                      const members = items.filter(item => item.category === label);
+                      if (!members.length) return null;
+                      const show = openCategory === label;
+                      return <div key={label} data-expanded-category={show ? '' : undefined}>
+                        <button className={cn('flex w-full items-center gap-2 rounded-xl py-3 px-2 text-[13px] font-semibold hover:bg-muted', category === label && 'text-primary')}
+                          aria-expanded={show} onClick={() => setOpenCategory(show ? undefined : label)}>
+                          <CategoryIcon size={16} className="text-muted-foreground" />
+                          {label}
+                          <ChevronDown size={14} className={cn('ml-auto text-muted-foreground', show && 'rotate-180')} />
+                        </button>
+                        {show && <div className="rounded-xl bg-muted/40">{members.map(item => link(item,true))}</div>}
+                      </div>;
+                    })}
                   </div>}
                 </div>
               );
