@@ -81,20 +81,44 @@ export function CalendarView() {
   );
 }
 
-export function Reports() {
+export function Reports({ custom = false }: { custom?: boolean }) {
   const { month, f, money, hidden } = useWorkspace();
   const [annual, toggle] = useState(false);
+  const [from, setFrom] = useState(`${month}-01`);
+  const [to, setTo] = useState(() => day(endOfMonth(parseISO(`${month}-01`))));
+  const [category, setCategory] = useState('');
   const period = annual ? month.slice(0, 4) : month;
-  const rows = f.posted.filter((t) => dateKey(t.date).startsWith(period));
+  const rows = f.posted.filter((t) => {
+    const date = dateKey(t.date);
+    return custom ? !!from && !!to && date >= from && date <= to && (!category || t.category === category) : date.startsWith(period);
+  });
   const stats = totals(rows);
   return (
     <>
-      <div className="line">
+      {custom ? (
+        <section className="panel">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="entry">From
+              <input className="field" type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} />
+            </label>
+            <label className="entry">Through
+              <input className="field" type="date" value={to} min={from} onChange={e => setTo(e.target.value)} />
+            </label>
+            <label className="entry">Category
+              <select className="field" value={category} onChange={e => setCategory(e.target.value)}>
+                <option value="">All categories</option>
+                {[...new Set(f.posted.map(t => t.category))].sort().map(c => <option key={c}>{c}</option>)}
+              </select>
+            </label>
+          </div>
+          {(!from || !to || from > to) && <p role="alert">Choose a valid date range.</p>}
+        </section>
+      ) : <div className="line">
         <h2>{period} statement</h2>
         <Button variant="outline" onClick={() => toggle(!annual)}>
           {annual ? 'Monthly' : 'Annual'} view
         </Button>
-      </div>
+      </div>}
       {hidden ? <p>Reveal dashboard amounts to export.</p> : <Files rows={rows} report />}
       <div className="panel">
         <div className="flex flex-wrap gap-6">
@@ -102,7 +126,7 @@ export function Reports() {
           <b>Expenses {money(stats.expenses)}</b>
           <b>Net {money(stats.net)}</b>
         </div>
-        {annual ? (
+        {custom ? <p className="hint">{rows.length} posted transactions</p> : annual ? (
           Array.from({ length: 12 }, (_, i) => {
             const label = `${period}-${String(i + 1).padStart(2, '0')}`;
             return (
@@ -116,10 +140,10 @@ export function Reports() {
           <Breakdown />
         )}
       </div>
-      <div className="panel">
+      {!custom && <div className="panel">
         <h2>Cash flow through {month}</h2>
         <Trends />
-      </div>
+      </div>}
       <div className="panel">
         <h2>Transactions</h2>
         {rows.map((t) => (
@@ -133,11 +157,44 @@ export function Reports() {
   );
 }
 
+export function ScenarioLab() {
+  const { f, money } = useWorkspace();
+  const [purchase, setPurchase] = useState(0);
+  return (
+    <div className="panel">
+      <h2>Scenario Lab &amp; cash forecast</h2>
+      <label className="entry">
+        Test a purchase
+        <input
+          className="field"
+          type="number"
+          min="0"
+          value={purchase || ''}
+          onChange={(e) => setPurchase(Math.max(0, +e.target.value))}
+        />
+      </label>
+      {[30, 60, 90].map((n) => (
+        <p key={n} className="line">
+          In {n} days<b>{money(f.forecast(n) - purchase)}</b>
+        </p>
+      ))}
+      <p className="hint">
+        Scheduled items and future entries only. Unscheduled spending, interest and overdue bills are
+        excluded.
+      </p>
+      <p>Daily estimate {money(f.safe)}</p>
+      <p className="hint">
+        Cash less funded goals and scheduled expenses before the next Salary entry (or 30 days), divided
+        by {f.days} days.
+      </p>
+    </div>
+  );
+}
+
 export function Worth() {
   const { f, data, money, write, hidden, currency, can } = useWorkspace();
   const { prices } = useAssetPrices();
   const points = f.of('snapshots').sort((a, b) => a.date.localeCompare(b.date));
-  const [purchase, setPurchase] = useState(0);
   return (
     <>
       <div className="grid md:grid-cols-2 gap-4">
@@ -192,33 +249,7 @@ export function Worth() {
           )}
         </div>
         {can('forecasts') ? (
-          <div className="panel">
-            <h2>Scenario Lab &amp; cash forecast</h2>
-            <label className="entry">
-              Test a purchase
-              <input
-                className="field"
-                type="number"
-                min="0"
-                value={purchase || ''}
-                onChange={(e) => setPurchase(Math.max(0, +e.target.value))}
-              />
-            </label>
-            {[30, 60, 90].map((n) => (
-              <p key={n} className="line">
-                In {n} days<b>{money(f.forecast(n) - purchase)}</b>
-              </p>
-            ))}
-            <p className="hint">
-              Scheduled items and future entries only. Unscheduled spending, interest and overdue bills are
-              excluded.
-            </p>
-            <p>Daily estimate {money(f.safe)}</p>
-            <p className="hint">
-              Cash less funded goals and scheduled expenses before the next Salary entry (or 30 days), divided
-              by {f.days} days.
-            </p>
-          </div>
+          <ScenarioLab />
         ) : (
           <Link href="/dashboard/pricing" className="panel">
             Unlock forecasts and Scenario Lab with Pro →

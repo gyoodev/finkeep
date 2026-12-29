@@ -1,5 +1,5 @@
 'use client';
-import { MainNav } from '@/components/main-nav';
+import { groups, MainNav, navigationAccess, PlanLock } from '@/components/main-nav';
 import { UserNav } from '@/components/user-nav';
 import { Logo } from '@/components/logo';
 import {
@@ -22,11 +22,10 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSearchParams, usePathname } from 'next/navigation';
 import { useWorkspace } from './workspace';
-import { groups } from '@/components/main-nav';
 import { Bell, Search, Moon, Sun, PanelLeft, Plus, Home, ArrowLeftRight, PiggyBank } from 'lucide-react';
 import { Dialog, DialogTitle, DialogContent } from '@/components/ui/dialog';
 import { useAppSettings } from '@/components/app-settings-provider';
-import { isToolEnabled } from '@/lib/app-settings';
+import { isToolEnabled, requiredToolForHref } from '@/lib/app-settings';
 import { EntrySheet } from './entry';
 import { DeviceAlerts } from './device';
 
@@ -41,7 +40,7 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
   const [dark, setDark] = useState(false);
   const [modal, show] = useState('');
   const [search, find] = useState('');
-  const { f, month, setMonth, data, edit, offline } = useWorkspace();
+  const { f, month, setMonth, data, edit, offline, plan } = useWorkspace();
   const view = useSearchParams().get('view') || 'accounts';
   const path = usePathname();
   const matches = (s: string) => s.toLowerCase().includes(search.trim().toLowerCase());
@@ -135,7 +134,7 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
               </SheetDescription>
             </SheetHeader>
             <ScrollArea className="min-h-0 flex-1">
-              <MainNav view={view} onNavigate={() => openMenu(false)} />
+              <MainNav tier={plan} view={view} onNavigate={() => openMenu(false)} />
             </ScrollArea>
           </SheetContent>
         </Sheet>
@@ -212,7 +211,7 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
       <div className="flex flex-1">
         {!collapsed && (
           <aside className="hidden border-r bg-card md:block md:w-56 sticky top-16 h-[calc(100vh-4rem)] overflow-auto shrink-0">
-            <MainNav view={view} />
+            <MainNav tier={plan} view={view} />
           </aside>
         )}
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
@@ -273,14 +272,21 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
                 value={search}
                 onChange={(e) => find(e.target.value)}
               />
+              <div className="max-h-[50vh] overflow-y-auto">
               {Object.values(groups)
                 .flat()
-                .filter((i) => matches(i.label))
-                .map((i) => (
-                  <Link className="hover:text-primary" key={i.href} onClick={() => show('')} href={i.href}>
-                    {i.label}
+                .filter((i) => {
+                  const tool = requiredToolForHref(i.href);
+                  return matches(i.label) && (!tool || isToolEnabled(settings, tool));
+                })
+                .map((i) => {
+                  const { href, required } = navigationAccess(i, plan);
+                  return (
+                  <Link className="flex items-center gap-2 py-2 hover:text-primary" key={i.href} onClick={() => show('')} href={href}>
+                    {i.label} {required && <PlanLock required={required} />}
                   </Link>
-                ))}
+                  );
+                })}
               {search &&
                 data.transactions
                   .filter((t) => matches(t.description + ' ' + t.category))
@@ -288,7 +294,7 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
                   .map((t) => (
                     <button
                       key={t.id}
-                      className="text-left"
+                      className="block text-left py-2"
                       onClick={() => {
                         show('');
                         edit(t);
@@ -297,6 +303,7 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
                       {t.description} · {t.date.slice(0, 10)}
                     </button>
                   ))}
+              </div>
             </>
           ) : (
             <>

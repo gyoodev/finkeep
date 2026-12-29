@@ -188,6 +188,13 @@ const PLAN_VIEW_TOOLS: Record<string, AppToolKey> = {
   scan: 'receiptScanner',
   reports: 'reports',
   worth: 'reports',
+  forecasts: 'reports',
+  customReporting: 'reports',
+  goalRoadmap: 'aiAssistant',
+  deepDive: 'aiAssistant',
+  portfolioXray: 'aiAssistant',
+  debtOptimizer: 'aiAssistant',
+  advisorReport: 'aiAssistant',
   calculators: 'calculators',
 };
 

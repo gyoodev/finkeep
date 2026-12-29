@@ -40,6 +40,14 @@ function useStore() {
   const plus = planAtLeast(plan, 'pro');
   const can = (feature: PlanFeature) => planHas(plan, feature);
   const [now, setNow] = useState(() => new Date());
+  const expiry = Date.parse(subscription.data?.expiresAt ?? '');
+  useEffect(() => {
+    // The regular minute tick handles distant expiry dates. Relock open tools at expiry.
+    const remaining = expiry - Date.now();
+    if (!(remaining > 0 && remaining <= 61_000)) return;
+    const timer = window.setTimeout(() => setNow(new Date()), remaining);
+    return () => window.clearTimeout(timer);
+  }, [expiry, now]);
   const [month, setMonth] = useState(() => day(now).slice(0, 7));
   const [hidden, hide] = useState(false);
   const [draft, edit] = useState<Partial<Transaction> | null>(null);
