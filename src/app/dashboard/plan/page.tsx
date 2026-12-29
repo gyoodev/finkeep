@@ -14,6 +14,7 @@ import { AdvisorReport } from '../assistant/components/advisor-report';
 import { ToolLock } from '../assistant/components/tool-shell';
 import { LockKeyhole } from 'lucide-react';
 import { Capture } from './capture';
+import { CashRunway, InvestmentGrowth } from './ultra';
 import type { Kind } from '@/lib/finance';
 
 export default function PlanPage() {
@@ -35,6 +36,8 @@ export default function PlanPage() {
     debtOptimizer: <DebtOptimizer />,
     advisorReport: <AdvisorReport />,
     customReporting: <Reports custom />,
+    runway: <CashRunway />,
+    growth: <InvestmentGrowth />,
   };
   return (
     <ToolGate tool={toolForPlanView(view)}>

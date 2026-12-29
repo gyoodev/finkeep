@@ -17,6 +17,8 @@ export type PlanFeature =
   | 'advancedAI'
   | 'prioritySupport'
   | 'customReporting'
+  | 'runway'
+  | 'growth'
   | 'teamCollaboration';
 
 export const PLAN_FEATURES: Record<PlanTier, PlanFeature[]> = {
@@ -45,6 +47,8 @@ export const PLAN_FEATURES: Record<PlanTier, PlanFeature[]> = {
     'advancedAI',
     'prioritySupport',
     'customReporting',
+    'runway',
+    'growth',
     'teamCollaboration',
   ],
 };
@@ -132,6 +136,7 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
       'Advanced AI predictive insights',
       'Priority email support',
       'Custom financial reporting',
+      'Cash runway and investment growth planners',
       'Team collaboration and shared dashboards',
     ],
     isPopular: true,
@@ -270,6 +275,7 @@ export const PLAN_COMPARISON: { feature: string; free: string; pro: string; ultr
   { feature: 'Advanced AI predictive insights', free: '—', pro: '—', ultra: 'Included' },
   { feature: 'Priority email support', free: '—', pro: '—', ultra: 'Included' },
   { feature: 'Custom financial reporting', free: '—', pro: '—', ultra: 'Included' },
+  { feature: 'Cash runway & investment growth', free: '—', pro: '—', ultra: 'Included' },
   { feature: 'Team collaboration and shared dashboards', free: '—', pro: '—', ultra: 'Included' },
 ];
 
@@ -282,6 +288,8 @@ export const REQUIRED_PLAN_FOR_FLOW: Record<string, PlanTier> = {
 };
 
 export const FEATURE_MIN_PLAN: Record<PlanFeature, PlanTier> = {
+  runway: 'ultra',
+  growth: 'ultra',
   unlimitedTracking: 'pro',
   forecasts: 'pro',
   customDashboard: 'pro',

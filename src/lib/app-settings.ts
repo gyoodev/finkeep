@@ -190,6 +190,8 @@ const PLAN_VIEW_TOOLS: Record<string, AppToolKey> = {
   worth: 'reports',
   forecasts: 'reports',
   customReporting: 'reports',
+  runway: 'calculators',
+  growth: 'calculators',
   goalRoadmap: 'aiAssistant',
   deepDive: 'aiAssistant',
   portfolioXray: 'aiAssistant',

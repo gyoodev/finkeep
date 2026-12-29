@@ -16,7 +16,7 @@ test('paid navigation follows plan access and preserves free tools', () => {
       assert.deepEqual(navigationAccess(item, 'free'), unlocked);
       continue;
     }
-    const required = item.feature === 'customReporting' ? 'ultra' : 'pro';
+    const required = ['customReporting', 'runway', 'growth'].includes(item.feature) ? 'ultra' : 'pro';
     const locked = { required, href: '/dashboard/pricing' };
     assert.deepEqual(navigationAccess(item, 'free'), locked);
     assert.deepEqual(navigationAccess(item, expired), locked);

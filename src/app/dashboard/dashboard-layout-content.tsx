@@ -18,7 +18,6 @@ import { useState, useEffect } from 'react';
 import { doc, serverTimestamp, getDoc } from 'firebase/firestore';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSearchParams, usePathname } from 'next/navigation';
 import { useWorkspace } from './workspace';
@@ -122,8 +121,8 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
       <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b bg-card px-2 sm:px-5">
         {path !== '/dashboard/assistant' && <AssistantWidget />}
         <Sheet open={menu} onOpenChange={openMenu}>
-          <SheetContent side="left" className="flex flex-col p-0">
-            <SheetHeader className="flex h-14 items-center border-b px-4 lg:h-16 lg:px-6">
+          <SheetContent side="left" className="flex w-[min(90vw,21rem)] flex-col gap-0 p-0">
+            <SheetHeader className="flex h-16 shrink-0 justify-center border-b px-5">
               <Link href="/" className="flex items-center gap-2 font-semibold">
                 <Logo />
                 <span className="font-bold">{siteName}</span>
@@ -133,25 +132,26 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
                 Navigation menu with main application links
               </SheetDescription>
             </SheetHeader>
-            <ScrollArea className="min-h-0 flex-1">
+            <div className="min-h-0 flex-1">
               <MainNav tier={plan} view={view} onNavigate={() => openMenu(false)} />
-            </ScrollArea>
+            </div>
           </SheetContent>
         </Sheet>
 
-        <div className="hidden md:flex items-center gap-3">
+        <div className={`hidden md:flex items-center justify-between gap-3 ${collapsed ? '' : 'h-full w-[260px] border-r pr-3'}`}>
+          <Link href="/dashboard" className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
+            <Logo />
+            <span>{siteName}</span>
+          </Link>
           <Button
             size="icon"
             variant="ghost"
             aria-label="Toggle sidebar"
+            aria-expanded={!collapsed}
             onClick={() => collapse(!collapsed)}
           >
             <PanelLeft size={18} />
           </Button>
-          <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
-            <Logo />
-            <span className="font-bold">{siteName}</span>
-          </Link>
         </div>
 
         <div className="flex items-center justify-end flex-1 min-w-0 gap-1 sm:gap-2">
@@ -210,7 +210,7 @@ export function DashboardLayoutContent({ children }: { children: React.ReactNode
       </header>
       <div className="flex flex-1">
         {!collapsed && (
-          <aside className="hidden border-r bg-card md:block md:w-56 sticky top-16 h-[calc(100vh-4rem)] overflow-auto shrink-0">
+          <aside className="hidden border-r bg-card md:block md:w-[280px] sticky top-16 h-[calc(100dvh-4rem)] shrink-0">
             <MainNav tier={plan} view={view} />
           </aside>
         )}
