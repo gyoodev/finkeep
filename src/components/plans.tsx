@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   ArrowRight,
   ArrowUpRight,
+  CalendarClock,
   Check,
   ChevronDown,
   Crown,
@@ -24,6 +25,7 @@ import {
   PLAN_CATALOG,
   PLAN_COMPARISON,
   PLAN_ORDER,
+  addPlanMonths,
   planAtLeast,
   planName,
   resolvePlanPricing,
@@ -38,7 +40,10 @@ const icons: Record<PlanTier, LucideIcon> = {
 };
 
 type AccountState = 'loading' | 'error' | PlanTier;
-type Props = { account?: AccountState; status?: string; expiresAt?: string; offline?: boolean };
+type Props = {
+  account?: AccountState; status?: string; expiresAt?: string; startedAt?: string;
+  periodMonths?: number; offline?: boolean;
+};
 
 function dateLabel(value?: string) {
   if (!value) return null;
@@ -56,7 +61,7 @@ function priceLabel(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
-export function Plans({ account, status, expiresAt, offline }: Props) {
+export function Plans({ account, status, expiresAt, startedAt, periodMonths, offline }: Props) {
   const context = useContext(FirebaseContext);
   const db = context?.firestore;
   const plansQuery = useMemoFirebase(
@@ -71,7 +76,10 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
   const activePlan: PlanTier | null =
     account === 'free' || account === 'pro' || account === 'ultra' ? account : null;
   const activePaid = activePlan === 'pro' || activePlan === 'ultra';
-  const expiryLabel = activePaid ? dateLabel(expiresAt) : null;
+  const expiryLabel = dateLabel(expiresAt);
+  const expiry = expiryLabel && expiresAt ? new Date(expiresAt) : null;
+  const remaining = expiry ? Math.ceil((expiry.getTime() - Date.now()) / 86400000) : 0;
+  const expired = activePlan === 'free' && (status === 'expired' || (expiry && remaining <= 0));
   const signedIn = !!account || !!context?.user;
   const destination = signedIn ? '/dashboard/pricing' : '/signup';
 
@@ -81,7 +89,7 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
       : account === 'error'
         ? 'Plan unavailable'
         : activePlan
-          ? `Current plan · ${planName(activePlan)}`
+          ? activePaid ? 'Active · One-time payment' : expired ? 'Paid access expired' : 'Current plan · Free'
           : 'Choose a plan';
 
   const heading =
@@ -98,9 +106,11 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
   const description = account === 'error'
       ? 'Your subscription couldn’t be verified. Reload before making billing changes.'
       : activePaid
-        ? `One-time access${expiryLabel ? ` active until ${expiryLabel}` : ''}. Purchases do not renew automatically; buying again extends from your expiry date.`
-        : activePlan === 'free' && status === 'expired'
-          ? 'Your previous plan has expired. Choose Pro or Ultra below to restore access. Purchases are one-time and do not renew automatically.'
+        ? `To renew, select “Extend ${planName(activePlan)}” below and confirm your payment in PayPal. Renew early to keep your remaining time. If you let your plan expire, you’ll return to Free.`
+        : expired
+          ? `Your paid access ended${expiryLabel ? ` on ${expiryLabel}` : ''}. Choose Pro or Ultra below and pay with PayPal to restart access from the date of purchase.`
+          : activePlan === 'free'
+            ? 'Free has no expiry date. Choose Pro or Ultra for a one-time payment through PayPal. Paid access starts when payment is confirmed and never renews automatically.'
           : 'Start with everyday budgeting, step up to Pro for planning tools, or choose Ultra for the complete wealth toolkit.';
 
   const visibleRows = PLAN_COMPARISON.filter(
@@ -126,7 +136,7 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
       </div>
 
       <section className="money-surface text-white p-6 sm:p-9 flex flex-wrap gap-6 justify-between items-center">
-        <div className="max-w-2xl">
+        <div className="max-w-2xl flex-1 basis-72">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/10 text-emerald-100 px-3 py-1 text-xs font-semibold">
             <ShieldCheck size={16} />
             {label}
@@ -134,6 +144,27 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
           <h2 className="!text-3xl sm:!text-4xl mt-5 mb-3">{heading}</h2>
           <p className="text-sm text-emerald-50 leading-relaxed">{description}</p>
         </div>
+        {activePaid && (
+          <div className="w-full sm:w-auto sm:min-w-72 rounded-2xl border border-white/15 bg-white/10 p-5 text-sm">
+            <div className="flex items-center gap-2 text-emerald-100">
+              <CalendarClock size={17} /> Access expires
+            </div>
+            <div className="mt-1 text-xl font-semibold">{expiryLabel ?? 'No expiry date recorded'}</div>
+            {expiry && (
+              <div className="mt-1 text-xs text-emerald-100">
+                {expiry.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}
+                {remaining > 0 && ` · ${remaining === 1 ? 'Less than a day' : `${remaining} days`} left`}
+              </div>
+            )}
+            <dl className="mt-4 border-t border-white/15 pt-3 space-y-2 text-xs">
+              {dateLabel(startedAt) && <div className="flex justify-between gap-3"><dt>Last activation</dt><dd>{dateLabel(startedAt)}</dd></div>}
+              {(periodMonths === 1 || periodMonths === 12) && (
+                <div className="flex justify-between gap-3"><dt>Last purchase</dt><dd>{periodMonths === 12 ? '12 months' : '1 month'}</dd></div>
+              )}
+              <div className="flex justify-between gap-3"><dt>Auto-renewal</dt><dd>Off</dd></div>
+            </dl>
+          </div>
+        )}
         {!signedIn && (
           <Layers size={62} className="hidden lg:block text-lime-200 mr-6" strokeWidth={1.3} />
         )}
@@ -253,10 +284,19 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
                 </Button>
               ) : !activePlan ? null : activePlan === tier ? (
                 activePaid ? (
-                  <Button type="button" variant="outline" onClick={checkout} disabled={disabled}>
-                    <ArrowUpRight />
-                    Extend {planName(tier)}
-                  </Button>
+                  <div className="space-y-2">
+                    {expiry && remaining > 0 && (
+                      <p className="text-sm text-muted-foreground">
+                        Renew now for access until <strong className="text-foreground">
+                          {dateLabel(addPlanMonths(expiry, pricing.interval === 'year' ? 12 : 1).toISOString())}
+                        </strong>.
+                      </p>
+                    )}
+                    <Button type="button" className="w-full" onClick={checkout} disabled={disabled}>
+                      <ArrowUpRight />
+                      Extend {planName(tier)} · ${price.toFixed(2)}
+                    </Button>
+                  </div>
                 ) : (
                   <Button asChild variant="outline">
                     <Link href="/dashboard">Current plan · Open dashboard</Link>

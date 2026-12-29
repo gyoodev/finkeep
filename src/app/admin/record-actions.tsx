@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { BillingUser, type BillingProfile } from './billing-user';
 import { collection, doc, getDocs, query, runTransaction, serverTimestamp, where } from 'firebase/firestore';
 import { useFirebase } from '@/firebase';
 import { Button } from '@/components/ui/button';
@@ -223,11 +224,13 @@ function Spending({ item, currency }: { item: Entry; currency: string }) {
 
 export function Details({
   source,
+  user,
   item,
   currency,
   close,
 }: {
   source: Source;
+  user?: BillingProfile;
   item: Entry;
   currency: string;
   close: () => void;
@@ -306,9 +309,8 @@ export function Details({
       'First seen': when(d.createdAt),
       'Stored expiry': when(d.expiresAt),
     },
-    payments: { Customer: d.customer, Paid: money(d.amount, d.currency, true), Date: when(d.created) },
+    payments: { Paid: money(d.amount, d.currency, true), Date: when(d.created) },
     subscriptions: {
-      Customer: d.customer,
       Plan: d.plan || d.tier || (d.pro ? 'pro' : 'free'),
       Status: d.status,
       'Billing model': d.billingModel,
@@ -340,7 +342,7 @@ export function Details({
       wait(false);
     }
   }
-  const uid = owner || (['sessions', 'subscriptions'].includes(source) ? id : '');
+  const uid = user?.uid || owner || (source === 'sessions' ? id : '');
   return (
     <Sheet
       open
@@ -350,7 +352,8 @@ export function Details({
     >
       <SheetContent className="w-full sm:max-w-lg overflow-auto space-y-5">
         <SheetTitle>{sources[source]} · Details</SheetTitle>
-        <SheetDescription className="break-all">{id}</SheetDescription>
+        <SheetDescription className="break-all">{source === 'subscriptions' ? 'Plan access and payment details' : id}</SheetDescription>
+        {user && <BillingUser user={user} />}
         <Button
           size="sm"
           variant="outline"
@@ -363,7 +366,7 @@ export function Details({
             }
           }}
         >
-          Copy ID
+          {source === 'subscriptions' ? 'Copy UID' : 'Copy ID'}
         </Button>
         <dl className="divide-y border-y">
           {Object.entries(fields[source]).map(([key, v]) => (
@@ -376,7 +379,7 @@ export function Details({
         {source === 'budgets' && <Spending item={item} currency={currency} />}
         {uid && (
           <Link className="block text-primary break-all" href={`/admin/users?uid=${encodeURIComponent(uid)}`}>
-            Find profile · {uid} →
+            Find profile{!user && ` · ${uid}`} →
           </Link>
         )}
         {source === 'users' && (

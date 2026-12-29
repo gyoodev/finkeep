@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { doc, getDoc } from 'firebase/firestore';
@@ -13,6 +13,7 @@ import { PlanSheet } from './plans/plan-sheet';
 import { SeedPlans } from './plans/seed-plans';
 import { AssetPriceRefresh } from './assets/refresh-prices';
 import { AssetEditor, Details } from './record-actions';
+import { BillingUser, useBillingProfiles } from './billing-user';
 import { normalizePlanTier, resolvePlanPricing } from '@/lib/plans';
 import {
   failure,
@@ -46,8 +47,8 @@ const headings: Record<Source, string[]> = {
   transactions: ['Description', 'Type', 'Amount'],
   investments: ['Holding', 'Asset class', 'Cost'],
   budgets: ['Category', 'State', 'Allocated'],
-  subscriptions: ['Customer', 'Status', 'Started'],
-  payments: ['Invoice', 'Currency', 'Paid'],
+  subscriptions: ['Username', 'Status', 'Access date'],
+  payments: ['Username', 'Currency', 'Paid'],
   assets: ['Symbol', 'Asset class', 'Reference price'],
   plans: ['Plan', 'Period', 'Price'],
   sessions: ['User ID', 'Activity', 'Last seen'],
@@ -94,16 +95,16 @@ function describe(item: Entry, source: Source, currency: string) {
       );
     case 'subscriptions':
       return data(
-        d.customer,
-        `${d.plan || (d.pro ? 'pro' : 'free')} · ${d.periodMonths === 12 ? '12 months' : d.periodMonths === 1 ? '1 month' : d.interval || 'access'} · ${d.uid}`,
+        'Unknown user',
+        `${d.plan || d.tier || (d.pro ? 'pro' : 'free')} · ${d.periodMonths === 12 ? '12 months' : d.periodMonths === 1 ? '1 month' : d.interval || 'access'}`,
         d.status,
         d.expiresAt ? `Expires ${when(d.expiresAt)}` : when(d.created),
         timestamp(d.expiresAt || d.created),
       );
     case 'payments':
       return data(
-        id,
-        `${d.customer} · ${when(d.created)}`,
+        'Unknown user',
+        `${when(d.created)} · ${id}`,
         String(d.currency).toUpperCase(),
         money(d.amount, d.currency, true),
         d.amount,
@@ -186,6 +187,7 @@ function Browser({
   const [count, load] = useState(100);
   const [lookup, match] = useState(exact);
   const { items, error, loading, more, retry } = useRecords(source, count, owner, lookup);
+  const profileFor = useBillingProfiles(source, items);
   const [text, search] = useState(initial);
   const [tag, filter] = useState('');
   const [sort, order] = useState<'title' | 'sort' | ''>('');
@@ -218,14 +220,15 @@ function Browser({
       live = false;
     };
   }, [db, source, items, currencies]);
-  const rows = useMemo(
-    () => items.map((item) => ({ item, ...describe(item, source, currencies[item.owner]) })),
-    [items, source, currencies],
-  );
+  const rows = items.map(item => {
+    const user = profileFor(item);
+    const row = describe(item, source, currencies[item.owner]);
+    return { item, user, ...row, title: user?.name ?? row.title };
+  });
   const list = rows.filter(
     (r) =>
       (!tag || tag === r.tag) &&
-      [r.title, r.detail, r.tag, r.value, r.item.id, r.item.owner, r.item.fields.message]
+      [r.title, r.detail, r.tag, r.value, r.item.id, r.item.owner, r.item.fields.message, r.user?.uid, r.user?.email, r.item.fields.customer]
         .join(' ')
         .toLowerCase()
         .includes(text.trim().toLowerCase()),
@@ -277,6 +280,7 @@ function Browser({
     const csv = Papa.unparse(
       list.map((r) => ({
         ID: r.item.id,
+        ...(r.user ? { UID: r.user.uid } : {}),
         [label]: r.title,
         Details: r.detail,
         [group]: r.tag,
@@ -479,8 +483,10 @@ function Browser({
                 )}
               </div>
             )}
-            {visible.map(({ item, title, detail, tag, value }) => (
-              <div key={item.ref.path} className="flex items-center gap-3 px-4 border-b hover:bg-muted/40">
+            {visible.map(({ item, title, detail, tag, value, user }) => {
+              const Row = user ? 'div' : 'button';
+              return (
+              <div key={item.ref.path} className="relative flex items-center gap-3 px-4 border-b hover:bg-muted/40">
                 {inbox && (
                   <input
                     type="checkbox"
@@ -495,12 +501,14 @@ function Browser({
                     }
                   />
                 )}
-                <button
+                {user && <button
                   onClick={() => open(item.ref.path)}
-                  className="flex flex-1 items-center gap-3 min-w-0 text-left py-4 text-sm"
-                >
+                  className="absolute inset-0 w-full focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                  aria-label={`View ${title} details: ${detail}`}
+                />}
+                <Row onClick={user ? undefined : () => open(item.ref.path)} className="flex flex-1 items-center gap-3 min-w-0 text-left py-4 text-sm">
                   <div className="flex-1 min-w-0">
-                    <b className="block truncate">{title}</b>
+                    {user ? <BillingUser user={user} /> : <b className="block truncate">{title}</b>}
                     <span className="block truncate text-xs text-muted-foreground mt-1">{detail}</span>
                     <span className="sm:hidden text-primary text-xs">{tag}</span>
                   </div>
@@ -513,9 +521,10 @@ function Browser({
                   </span>
                   <span className="text-right max-w-[42%] sm:w-48 text-xs sm:text-sm">{value}</span>
                   <ChevronRight size={15} className="text-muted-foreground" />
-                </button>
+                </Row>
               </div>
-            ))}
+              );
+            })}
             <div className="flex gap-2 p-4 flex-wrap items-center">
               <span className="hint mr-auto">
                 Page {current + 1} of {pages}
@@ -541,7 +550,7 @@ function Browser({
         )}
       </section>
       {detail && (
-        <Details item={detail} source={source} currency={currencies[detail.owner]} close={() => open('')} />
+        <Details item={detail} user={profileFor(detail)} source={source} currency={currencies[detail.owner]} close={() => open('')} />
       )}
     </div>
   );

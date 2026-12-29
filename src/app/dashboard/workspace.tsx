@@ -30,6 +30,9 @@ function useStore() {
     ultra?: boolean;
     status?: string;
     expiresAt?: string;
+    startedAt?: string;
+    periodMonths?: number;
+    interval?: string;
   }>(useMemoFirebase(() => doc(firestore, 'subscriptions', uid), [firestore, uid]));
   const plan: PlanTier =
     data.userProfile?.role === 'admin' ? 'ultra' : resolveSubscriptionPlan(subscription.data);
