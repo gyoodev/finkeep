@@ -1,5 +1,15 @@
 import type { ServiceAccount } from 'firebase-admin/app';
 
+/** Firebase's PEM parser accepts flattened keys that Node's OAuth signer rejects. */
+export function normalizePrivateKey(raw: string) {
+  const text = raw.replace(/\\+r\\+n|\\+[rn]/g, '\n').trim();
+  const pem = /^-----BEGIN (RSA PRIVATE KEY|PRIVATE KEY)-----([\s\S]+?)-----END \1-----$/.exec(text);
+  if (!pem) throw new Error('Invalid Firebase private key envelope.');
+  const body = pem[2].replace(/\s/g, '');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(body)) throw new Error('Invalid Firebase private key encoding.');
+  return `-----BEGIN ${pem[1]}-----\n${body.match(/.{1,64}/g)!.join('\n')}\n-----END ${pem[1]}-----\n`;
+}
+
 /** Hosting dashboards may quote the JSON or expand PEM newlines when saving it. */
 export function parseServiceAccount(raw: string, fallbackProject?: string): ServiceAccount {
   let text = raw.trim();
@@ -26,6 +36,6 @@ export function parseServiceAccount(raw: string, fallbackProject?: string): Serv
   return {
     projectId: projectId.trim(),
     clientEmail: clientEmail.trim(),
-    privateKey: privateKey.replace(/\\+r\\+n|\\+n/g, '\n').trim() + '\n',
+    privateKey: normalizePrivateKey(privateKey),
   };
 }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createPrivateKey, generateKeyPairSync } from 'node:crypto';
 import { parseServiceAccount } from '../src/lib/firebase-service-account';
 
 const account = {
@@ -31,4 +32,15 @@ test('Firebase credentials survive common hosting environment encodings', () => 
 test('invalid or incomplete Firebase credentials are rejected', () => {
   assert.throws(() => parseServiceAccount('broken json'));
   assert.throws(() => parseServiceAccount(JSON.stringify({ ...account, private_key: '' })));
+});
+
+test('host-flattened Firebase keys remain usable by the Node OAuth signer', () => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const original = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  for (const separator of ['', ' ', '\r', '\n    ', '\\r\\n']) {
+    const raw = JSON.stringify({ ...account, private_key: original.replaceAll('\n', separator) });
+    const normalized = parseServiceAccount(raw).privateKey!;
+    assert.equal(normalized, original);
+    assert.ok(createPrivateKey(normalized).equals(privateKey));
+  }
 });

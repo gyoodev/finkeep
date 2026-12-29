@@ -1,7 +1,7 @@
 import admin from "firebase-admin";
 import { getApps, getApp } from "firebase-admin/app";
 import { getFirestore } from 'firebase-admin/firestore';
-import { parseServiceAccount } from '@/lib/firebase-service-account';
+import { normalizePrivateKey, parseServiceAccount } from '@/lib/firebase-service-account';
 import { checkoutStore } from '@/lib/checkout-store';
 
 function env(name: string) {
@@ -12,7 +12,7 @@ function env(name: string) {
 
 function privateKey(value: string | undefined) {
   const key = env('FIREBASE_ADMIN_PRIVATE_KEY') || env('FIREBASE_PRIVATE_KEY') || value?.trim();
-  return key ? key.replace(/\\n/g, '\n') : undefined;
+  return key ? normalizePrivateKey(key) : undefined;
 }
 
 function configProjectId() {
