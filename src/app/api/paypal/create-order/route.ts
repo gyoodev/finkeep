@@ -2,6 +2,7 @@ import { checkoutDatabase, initializeFirebase } from '@/app/firebase-admin';
 import { preflight, withApiCors } from '@/lib/cors';
 import { verifyBearerRequest } from '@/lib/server-auth';
 import { loadPlanPricing } from '@/lib/plan-config-server';
+import { checkoutDiagnostic } from '@/lib/checkout-store';
 import { planTermMonths } from '@/lib/plans';
 import {
   createPayPalOrder,
@@ -82,11 +83,12 @@ async function billing(request: Request) {
     const reason =
       stage === 'paypal' ? 'The checkout server could not reach PayPal.' :
       ['7', '403'].includes(code) || /permission.denied|insufficient permissions/i.test(message) ? 'Firestore denied server access.' :
-      code === '16' || /credential|invalid_grant|project id|private key|unauthenticated/i.test(message) ? 'Firebase Admin authentication failed.' :
+      ['16', '401'].includes(code) || /credential|invalid_grant|project id|private key|unauthenticated/i.test(message) ? 'Firebase Admin authentication failed.' :
       ['5', '404'].includes(code) ? 'The configured Firestore database was not found.' :
       'Firestore did not complete the request.';
-    console.error('Billing request failed:', { stage, code, reason });
+    const diagnostic = checkoutDiagnostic(error);
+    console.error('Billing request failed:', { stage, diagnostic, reason });
     const operation = { quota: 'verify checkout limits', pricing: 'load plan pricing', paypal: 'open PayPal', order: 'save the checkout order' };
-    return Response.json({ stage, error: `Could not ${operation[stage]}. ${reason}` }, { status: stage === 'paypal' ? 502 : 503 });
+    return Response.json({ stage, diagnostic, error: `Could not ${operation[stage]}. ${reason} (${diagnostic})` }, { status: stage === 'paypal' ? 502 : 503 });
   }
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
-import { checkoutStore } from '../src/lib/checkout-store';
+import { checkoutDiagnostic, checkoutStore } from '../src/lib/checkout-store';
 import { applyPayPalOrderCapture, reserveCheckoutAttempt } from '../src/lib/paypal';
 
 test('checkout uses authenticated HTTPS, retries quota conflicts and commits payment records together', async t => {
@@ -70,6 +70,19 @@ test('denied Firestore reads block checkout without writing', async t => {
   t.after(() => deleteApp(app));
   const request = t.mock.method(globalThis, 'fetch', async () =>
     Response.json({ error: { status: 'PERMISSION_DENIED' } }, { status: 403 }));
-  await assert.rejects(reserveCheckoutAttempt(checkoutStore(app), 'buyer', 'pro'), /PERMISSION_DENIED/);
+  await assert.rejects(reserveCheckoutAttempt(checkoutStore(app), 'buyer', 'pro'), error =>
+    checkoutDiagnostic(error).endsWith(':subscription:403:PERMISSION_DENIED'));
   assert.equal(request.mock.callCount(), 1);
+});
+
+test('checkout reports synchronous token failures without exposing credential details', async t => {
+  const app = initializeApp({
+    projectId: 'demo-test',
+    credential: { getAccessToken() { throw new Error('private key: secret-example'); } },
+  }, 'checkout-signing');
+  t.after(() => deleteApp(app));
+  await assert.rejects(reserveCheckoutAttempt(checkoutStore(app), 'buyer', 'ultra'), error => {
+    assert.match(checkoutDiagnostic(error), /^(?:https-v2|[a-f0-9]{7}):oauth:401:INVALID_KEY$/);
+    return true;
+  });
 });
