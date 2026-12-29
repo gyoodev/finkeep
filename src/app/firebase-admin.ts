@@ -10,7 +10,7 @@ function env(name: string) {
 }
 
 function privateKey(value: string | undefined) {
-  const key = env('FIREBASE_ADMIN_PRIVATE_KEY') || value?.trim();
+  const key = env('FIREBASE_ADMIN_PRIVATE_KEY') || env('FIREBASE_PRIVATE_KEY') || value?.trim();
   return key ? key.replace(/\\n/g, '\n') : undefined;
 }
 
@@ -28,12 +28,13 @@ function configProjectId() {
 }
 
 function getServiceAccount(projectId?: string): admin.ServiceAccount | null {
-  const json = process.env.FIREBASE_SERVICE_ACCOUNT?.trim();
+  const json = process.env.FIREBASE_SERVICE_ACCOUNT?.trim() ||
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim() || process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT?.trim();
   if (json) return parseServiceAccount(json, projectId);
 
   // Service-account keys need project_id, client_email and private_key; the
   // remaining fields in downloaded JSON files are metadata and optional here.
-  const clientEmail = env('FIREBASE_ADMIN_CLIENT_EMAIL');
+  const clientEmail = env('FIREBASE_ADMIN_CLIENT_EMAIL') || env('FIREBASE_CLIENT_EMAIL');
   const key = privateKey(process.env.FIREBASE_ADMIN_PRIVATE_KEY);
   const id = env('FIREBASE_ADMIN_PROJECT_ID') || projectId;
   if (!clientEmail || !key || !id) return null;

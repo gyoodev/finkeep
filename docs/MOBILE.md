@@ -26,7 +26,7 @@ NEXT_PUBLIC_API_ORIGIN=https://your-deployed-finkeep.example
   The app refuses to call relative `/api` paths from the native WebView.
 - On that server set `MOBILE_ORIGINS=https://localhost,capacitor://localhost`
   (comma-separated; `https://localhost` is Android, `capacitor://localhost` is iOS).
-  CORS is applied by `src/lib/cors.ts` to `/api/genkit`, `/api/reminders` and `/api/billing`.
+  CORS is applied by `src/lib/cors.ts` to `/api/genkit`, `/api/reminders`, `/api/billing` and PayPal checkout endpoints. Native users open the hosted pricing page in a browser and may need to sign in there.
 - Deploy `firestore.rules` to the same Firebase project. Enable **Email/Password** in
   Firebase Authentication. The native builds intentionally hide Google popup sign-in
   (popups are unsupported in the WebView); Google sign-in remains available on the web.

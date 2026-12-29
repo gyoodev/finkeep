@@ -9,9 +9,11 @@ import {
   PayPalError,
   verifyPayPalWebhook,
 } from '../src/lib/paypal';
-import { checkoutOrigin, requestOrigin, siteOrigin } from '../src/lib/site-url';
+import { GET as configResponse } from '../src/app/api/paypal/config/route';
 
 const paypalKeys = [
+  'PAYPAL_ENVIRONMENT',
+  'NEXT_PUBLIC_PAYPAL_CLIENT_ID',
   'PAYPAL_CLIENT_ID',
   'PAYPAL_CLIENT_SECRET',
   'PAYPAL_ENV',
@@ -178,6 +180,7 @@ test('PayPal config needs credentials but no subscription plan IDs', async () =>
 
 test('PayPal webhook verification requires configured id and signature headers', async () => {
   const config = {
+    environment: 'sandbox' as const,
     baseUrl: 'https://api-m.sandbox.paypal.com',
     clientId: 'client',
     clientSecret: 'secret',
@@ -206,7 +209,6 @@ test('Orders v2 checkout uses the saved interval, discounted amount, and USD', a
         {
           id: 'ORDER-ABC123',
           status: 'CREATED',
-          links: [{ rel: 'payer-action', href: 'https://www.sandbox.paypal.com/checkoutnow?token=ORDER-ABC123' }],
         },
         { status: 201 },
       );
@@ -221,16 +223,12 @@ test('Orders v2 checkout uses the saved interval, discounted amount, and USD', a
       async () => {
         const result = await createPayPalOrder({
           plan: 'pro',
-          interval: 'year',
           months: 12,
-          amount: 84.15,
+          cents: 8415,
           uid: 'uid-1',
-          returnUrl: 'https://finkeep.app/api/paypal/return',
-          cancelUrl: 'https://finkeep.app/dashboard/pricing?checkout=cancelled',
         });
         assert.deepEqual(result, {
           id: 'ORDER-ABC123',
-          url: 'https://www.sandbox.paypal.com/checkoutnow?token=ORDER-ABC123',
         });
         const create = calls.find((call) => call.url.endsWith('/v2/checkout/orders'));
         assert.equal(create?.init?.method, 'POST');
@@ -241,18 +239,11 @@ test('Orders v2 checkout uses the saved interval, discounted amount, and USD', a
             description: string;
             amount: { currency_code: string; value: string };
           }>;
-          payment_source: { paypal: { experience_context: { return_url: string; cancel_url: string } } };
         };
         assert.equal(body.intent, 'CAPTURE');
         assert.equal(body.purchase_units[0].custom_id, 'uid-1');
         assert.match(body.purchase_units[0].description, /12 months access/);
         assert.deepEqual(body.purchase_units[0].amount, { currency_code: 'USD', value: '84.15' });
-        const context = body.payment_source.paypal.experience_context;
-        assert.equal(context.return_url, 'https://finkeep.app/api/paypal/return');
-        assert.equal(
-          context.cancel_url,
-          'https://finkeep.app/dashboard/pricing?checkout=cancelled',
-        );
         const headers = create?.init?.headers as Record<string, string>;
         assert.match(headers['PayPal-Request-Id'], /^[0-9a-f-]{36}$/);
         assert.equal(headers.Prefer, 'return=representation');
@@ -263,36 +254,15 @@ test('Orders v2 checkout uses the saved interval, discounted amount, and USD', a
   }
 });
 
-test('site origin accepts HTTPS and localhost development origins', async () => {
-  await withEnv({}, () => assert.equal(siteOrigin(), null));
-  await withEnv({ SITE_URL: 'https://finkeep.app/' }, () =>
-    assert.equal(siteOrigin(), 'https://finkeep.app'),
-  );
-  await withEnv({ SITE_URL: 'http://localhost:9002' }, () =>
-    assert.equal(siteOrigin(), 'http://localhost:9002'),
-  );
-  await withEnv({ SITE_URL: 'http://example.com' }, () => assert.equal(siteOrigin(), null));
-  await withEnv({ SITE_URL: 'not a url' }, () => assert.equal(siteOrigin(), null));
-});
-
-test('checkout origin falls back to the request origin when SITE_URL is unset', async () => {
-  const local = new Request('http://localhost:9002/api/billing', { method: 'POST' });
-  await withEnv({}, () => {
-    assert.equal(requestOrigin(local), 'http://localhost:9002');
-    assert.equal(checkoutOrigin(local), 'http://localhost:9002');
-  });
-  const proxied = new Request('http://internal:3000/api/billing', {
-    headers: {
-      'x-forwarded-host': 'finkeep.app',
-      'x-forwarded-proto': 'https',
-    },
-  });
-  await withEnv({}, () => {
-    assert.equal(requestOrigin(proxied), 'https://finkeep.app');
-  });
-  const insecure = new Request('http://example.com/api/billing');
-  await withEnv({}, () => assert.equal(requestOrigin(insecure), null));
-  await withEnv({ SITE_URL: 'https://finkeep.app' }, () => {
-    assert.equal(checkoutOrigin(local), 'https://finkeep.app');
+test('public SDK configuration omits webhook and secret credentials', async () => {
+  const request = new Request('https://example.org/api/paypal/config');
+  await withEnv({}, () => assert.equal(configResponse(request).status, 503));
+  await withEnv({
+    PAYPAL_CLIENT_ID: 'public', PAYPAL_CLIENT_SECRET: 'private',
+    PAYPAL_WEBHOOK_ID: 'private-webhook', PAYPAL_ENVIRONMENT: 'live',
+  }, async () => {
+    assert.deepEqual(await configResponse(request).json(), {
+      clientId: 'public', environment: 'live', currency: 'USD',
+    });
   });
 });

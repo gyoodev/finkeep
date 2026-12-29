@@ -31,9 +31,11 @@ Deploy the updated `firestore.rules` before using `/admin`. Provision the first 
 
 ## PayPal checkout
 
-Choosing Pro or Ultra on `/dashboard/pricing` starts checkout directly. Set `SITE_URL` to the HTTPS origin for return and cancellation redirects. Configure Firebase Admin to read `plans` and write orders, payments and entitlements. Missing plan documents use catalog prices; a failed pricing read stops checkout. Verify purchases and expiry in sandbox before launch.
+Choosing Pro or Ultra on `/dashboard/pricing` opens a checkout dialog with a PayPal button. The server reads public `plans` directly from Firestore. Configure Firebase Admin for the same project with read/write access to `quotas`, `paypalOrders`, `payments` and `subscriptions`. Missing plan documents use catalog prices; a failed pricing read stops checkout. Verify purchases and expiry in sandbox before launch.
 
-Configure `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV` (`sandbox` or `live`), and `PAYPAL_WEBHOOK_ID` on the server. Optional `PAYPAL_API_BASE` overrides the REST base URL for testing. Configure `/api/paypal/webhook` for `PAYMENT.CAPTURE.COMPLETED` only.
+Configure `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENVIRONMENT` (`sandbox` or `live`, defaults to sandbox; `PAYPAL_ENV` remains supported), and `PAYPAL_WEBHOOK_ID` on the server. Use matching credentials and webhook IDs for each environment. Keep secrets out of public Firestore settings. FinKeep charges USD. Optional `PAYPAL_API_BASE` overrides the REST base URL for testing. Configure `/api/paypal/webhook` for `PAYMENT.CAPTURE.COMPLETED` only.
+
+Use **Admin → Settings → PayPal → Test connection** to check OAuth without creating an order. This does not test Firestore permissions or webhook delivery. In sandbox, use a personal buyer account to approve a purchase and verify the payment ledger and expiry.
 
 Plans and limits (prices shown in the app come from saved plan documents and directly set the PayPal order amount):
 
@@ -59,10 +61,10 @@ FinKeep supports one-time payments for the Pro and Ultra plans:
 - Default periods: Pro is monthly (1 month) and Ultra is yearly (12 months); both are editable per plan in `/admin/plans`.
 
 **How it works:**
-1. User chooses Pro or Ultra on the pricing page.
-2. `POST /api/billing` loads saved plan pricing, creates a PayPal Orders v2 order (`intent: CAPTURE`, `custom_id = uid`), saves `paypalOrders/{orderId}` and returns the approval URL.
-3. PayPal redirects to `GET /api/paypal/return?token=<orderId>`. The server fetches or captures the order, verifies `COMPLETED` status plus exact amount and currency, then transactionally applies the entitlement.
-4. `POST /api/paypal/webhook` handles `PAYMENT.CAPTURE.COMPLETED` through the same idempotent application function, covering return failures and retries.
+1. Selecting a plan loads `/api/paypal/config` (public client ID, environment and currency) and renders the PayPal JS SDK button.
+2. The button calls authenticated `POST /api/paypal/create-order` with `{plan, price, interval}`. The server limits attempts to five per minute per user, rejects stale pricing, creates a PayPal order (`intent: CAPTURE`, `custom_id = uid`), saves `paypalOrders/{orderId}` and returns `{id}`.
+3. After approval, authenticated `POST /api/paypal/capture-order` checks ownership, PayPal order ID, custom ID, exact amount and currency before capture. A completed capture activates access transactionally. `GET /api/billing` remains available for payment history.
+4. `POST /api/paypal/webhook` verifies the signature and reconciles completed orders through the same settlement function. Only an authenticated buyer can initiate capture.
 5. Access is active from the later of now or an existing unexpired `expiresAt`, plus 1 or 12 months. An expired account starts fresh from now.
 6. A daily cron job (`POST /api/reminders` with `REMINDER_SECRET`) sweeps expired `subscriptions/{uid}` records and marks them `status: "expired"` with Free plan flags; users get a FinKeep notification. Expired access resolves to Free immediately even before the sweep.
 

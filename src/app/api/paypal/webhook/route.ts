@@ -1,6 +1,6 @@
 import { initializeFirebase } from '@/app/firebase-admin';
 import {
-  applyPayPalOrderCapture,
+  settlePayPalOrder,
   paypalCaptureFromResource,
   paypalConfig,
   PayPalError,
@@ -31,16 +31,12 @@ export async function POST(request: Request) {
     if (!resource || typeof resource !== 'object')
       return Response.json({ ok: true, ignored: true });
 
-    const { db } = initializeFirebase();
     if (event.event_type === 'PAYMENT.CAPTURE.COMPLETED') {
       const parsed = paypalCaptureFromResource(resource);
-      if (!parsed) return Response.json({ ok: true, ignored: true });
-      const order = await db.collection('paypalOrders').doc(parsed.orderId).get();
-      if (!order.exists) return Response.json({ ok: true, ignored: true });
-      // Idempotent with the browser return route: each order grants access once.
-      await applyPayPalOrderCapture(db, parsed.orderId, parsed.capture);
+      if (!parsed) return new Response(null, { status: 409 });
+      await settlePayPalOrder(initializeFirebase().db, parsed.orderId, { webhookCaptureId: parsed.captureId });
     }
-    return Response.json({ ok: true });
+    return new Response(null, { status: 204 });
   } catch (error) {
     if (error instanceof PayPalError) {
       console.error('PayPal webhook failed:', error.status, error.message);

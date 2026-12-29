@@ -1,6 +1,6 @@
 # FinKeep search setup
 
-Set `SITE_URL` to the production origin (for example `https://finkeep.app`, the default) **before building**. Use the same HTTPS host for billing redirects. Redirect alternate domains and HTTP to this origin at the host. Keep preview deployments behind access controls or add `X-Robots-Tag: noindex` there.
+Set `SITE_URL` to the production origin (for example `https://finkeep.app`, the default) **before building**. Redirect alternate domains and HTTP to this origin at the host. Keep preview deployments behind access controls or add `X-Robots-Tag: noindex` there.
 
 The public index includes `/`, `/pricing` and `/faq`. Each has a canonical URL, title, description and social metadata. The homepage contains JSON-LD describing the application and its free option. The FAQ includes static answers plus any additional questions published through Firestore. Client-only policy pages and authenticated areas inherit `noindex`. Crawlers can fetch page shells to see that directive. Authorization and Firestore rules protect data independently.
 

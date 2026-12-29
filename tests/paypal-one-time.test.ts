@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Firestore } from 'firebase-admin/firestore';
-import { applyPayPalOrderCapture, type PayPalCapture, type PayPalOrderRecord } from '../src/lib/paypal';
+import { applyPayPalOrderCapture, reserveCheckoutAttempt, settlePayPalOrder, type PayPalCapture, type PayPalOrderRecord } from '../src/lib/paypal';
 import { resolveSubscriptionPlan } from '../src/lib/plans';
 
 type Stored = Record<string, unknown>;
@@ -113,6 +113,52 @@ test('duplicate return or webhook application does not extend access twice', asy
   assert.equal(first.applied, true);
   assert.equal(retry.applied, false);
   assert.equal(docs.get('subscriptions/uid-1')?.expiresAt, expiresAt);
+});
+
+test('checkout quota permits five attempts per buyer in a minute', async () => {
+  const { db } = fakeFirestore();
+  for (let i = 0; i < 5; i++) await reserveCheckoutAttempt(db, 'uid-1', 'pro');
+  await assert.rejects(reserveCheckoutAttempt(db, 'uid-1', 'pro'), /Too many/);
+  await reserveCheckoutAttempt(db, 'uid-2', 'ultra');
+});
+
+test('settlement checks buyer, PayPal identity and price before capture; webhooks never initiate payment', async t => {
+  const { db, docs } = fakeFirestore();
+  const id = 'ORDER-TEST';
+  docs.set(`paypalOrders/${id}`, order());
+  const original = process.env;
+  process.env = { ...original, PAYPAL_CLIENT_ID: 'test', PAYPAL_CLIENT_SECRET: 'test', PAYPAL_ENVIRONMENT: 'sandbox', PAYPAL_API_BASE: '' };
+  t.after(() => { process.env = original; });
+  let captures = 0;
+  const unit = { custom_id: 'wrong', amount: { currency_code: 'USD', value: '12.50' } };
+  const request = t.mock.method(globalThis, 'fetch', async (url: string) => {
+    if (url.endsWith('/token')) return Response.json({ access_token: 'mock' });
+    if (url.endsWith('/capture')) captures++;
+    return Response.json({
+      id, intent: 'CAPTURE', status: captures ? 'COMPLETED' : 'APPROVED',
+      purchase_units: [{ ...unit, payments: { captures: captures ? [capture()] : [] } }],
+    });
+  });
+  const buyer = { uid: 'uid-1' };
+  const webhook = { webhookCaptureId: 'CAP-12345' };
+  await assert.rejects(settlePayPalOrder(db, id, { uid: 'other' }), /another account/);
+  assert.equal(request.mock.callCount(), 0);
+  await assert.rejects(settlePayPalOrder(db, id, buyer), /details/);
+  unit.custom_id = buyer.uid;
+  unit.amount.value = '12.501';
+  await assert.rejects(settlePayPalOrder(db, id, buyer), /details/);
+  unit.amount.value = '12.50';
+  await assert.rejects(settlePayPalOrder(db, id, webhook), /unconfirmed/);
+  docs.set('subscriptions/uid-1', { plan: 'ultra', status: 'active' });
+  await assert.rejects(reserveCheckoutAttempt(db, buyer.uid, 'pro'), /Ultra is active/);
+  await assert.rejects(settlePayPalOrder(db, id, buyer), /Ultra is active/);
+  docs.delete('subscriptions/uid-1');
+  assert.equal(captures, 0);
+  assert.equal((await settlePayPalOrder(db, id, buyer)).applied, true);
+  assert.equal((await settlePayPalOrder(db, id, webhook)).applied, false);
+  assert.equal(captures, 1);
+  docs.set('paypalOrders/SECOND', order());
+  await assert.rejects(applyPayPalOrderCapture(db, 'SECOND', capture()), /already recorded/);
 });
 
 test('capture amount, currency, and status must match the pending order', async () => {

@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { authenticatedFetch } from '@/lib/api';
 import { useAppSettings } from '@/components/app-settings-provider';
 import {
   normalizeAppSettings,
@@ -43,6 +44,21 @@ export default function AdminSettingsPage() {
   const { toast } = useToast();
   const [draft, setDraft] = useState<AppSettings | null>(null);
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+
+  async function testConnection() {
+    setTesting(true);
+    try {
+      const response = await authenticatedFetch('/api/admin/test-paypal', { method: 'POST' });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'PayPal connection failed.');
+      toast({ title: `Connected to PayPal (${data.environment})` });
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Connection failed', description: error instanceof Error ? error.message : 'Please try again.' });
+    } finally {
+      setTesting(false);
+    }
+  }
 
   useEffect(() => {
     if (!isLoading && !draft) setDraft(normalizeAppSettings(settings));
@@ -149,6 +165,17 @@ export default function AdminSettingsPage() {
         </div>
       </div>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>PayPal</CardTitle>
+          <CardDescription>Verify the server credentials without creating an order or charging a buyer.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button type="button" variant="outline" disabled={testing || saving || dirty} onClick={testConnection}>
+            {testing ? 'Testing…' : 'Test connection'}
+          </Button>
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Site tools</CardTitle>

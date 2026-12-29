@@ -3,7 +3,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { initializeFirebase } from '@/app/firebase-admin';
 
 export type BearerAuthResult =
-  | { ok: true; uid: string; email?: string }
+  | { ok: true; uid: string; email?: string; anonymous?: boolean }
   | { ok: false; status: number; error: string };
 
 function errorDetails(error: unknown) {
@@ -23,7 +23,7 @@ export async function verifyBearerRequest(request: Request): Promise<BearerAuthR
   try {
     const { app } = initializeFirebase();
     const decoded = await getAuth(app).verifyIdToken(token);
-    return { ok: true, uid: decoded.uid, email: decoded.email };
+    return { ok: true, uid: decoded.uid, email: decoded.email, anonymous: decoded.firebase?.sign_in_provider === 'anonymous' };
   } catch (error) {
     const { code, message } = errorDetails(error);
     console.error('FinKeep API authentication failed:', code || 'unknown', message);

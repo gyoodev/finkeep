@@ -1,6 +1,6 @@
 'use client';
 
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { collection, orderBy, query } from 'firebase/firestore';
 import { FirebaseContext, useMemoFirebase, useLiveCollection } from '@/firebase';
-import { authenticatedFetch } from '@/lib/api';
+import { PayPalCheckout, type CheckoutSelection } from '@/components/paypal-checkout';
 import { Button } from '@/components/ui/button';
 import type { Plan } from '@/lib/types';
 import {
@@ -39,7 +39,6 @@ const icons: Record<PlanTier, LucideIcon> = {
 
 type AccountState = 'loading' | 'error' | PlanTier;
 type Props = { account?: AccountState; status?: string; expiresAt?: string; offline?: boolean };
-type Busy = PlanTier | null;
 
 function dateLabel(value?: string) {
   if (!value) return null;
@@ -65,35 +64,9 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
     [db],
   );
   const { data: plans } = useLiveCollection<Plan>(plansQuery);
-  const [busy, setBusy] = useState<Busy>(null);
-  const [feedback, setFeedback] = useState<{ tier: PlanTier; error?: string; url?: string } | null>(null);
-  useEffect(() => {
-    if (feedback?.error) document.getElementById('checkout-error')?.scrollIntoView({ block: 'nearest' });
-  }, [feedback]);
+  const [selection, select] = useState<CheckoutSelection | null>(null);
   const [notice, setNotice] = useState('');
   const [differences, filter] = useState(false);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const result = params.get('checkout');
-    if (!result) return;
-    setNotice(
-      result === 'success'
-        ? 'Payment confirmed. Your plan is active for the period shown.'
-        : result === 'pending'
-          ? 'PayPal is still confirming your payment. Your plan updates once the payment completes.'
-          : result === 'cancelled'
-            ? 'Checkout was cancelled. No charge was made.'
-            : 'We could not confirm the checkout. Check your plan status here or contact support.',
-    );
-    params.delete('checkout');
-    const query = params.toString();
-    window.history.replaceState(
-      {},
-      '',
-      `${window.location.pathname}${query ? `?${query}` : ''}`,
-    );
-  }, []);
 
   const activePlan: PlanTier | null =
     account === 'free' || account === 'pro' || account === 'ultra' ? account : null;
@@ -130,45 +103,6 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
           ? 'Your previous plan has expired. Choose Pro or Ultra below to restore access. Purchases are one-time and do not renew automatically.'
           : 'Start with everyday budgeting, step up to Pro for planning tools, or choose Ultra for the complete wealth toolkit.';
 
-  async function checkout(tier: PlanTier) {
-    if (busy || tier === 'free') return;
-    setBusy(tier);
-    setFeedback(null);
-    setNotice('');
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => {
-      controller.abort();
-      setFeedback({ tier, error: 'Checkout timed out before PayPal opened. Please try again.' });
-      setBusy(null);
-    }, 30000);
-    try {
-      const res = await authenticatedFetch('/api/billing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan: tier }),
-        signal: controller.signal,
-      });
-      const data = await res.json().catch(() => null);
-      if (controller.signal.aborted) return;
-      if (!res.ok) throw new Error(data?.error || `Checkout failed (${res.status}). Please try again.`);
-      const url = data?.url;
-      if (typeof url !== 'string' || !/^https:\/\//i.test(url))
-        throw new Error('The billing link could not be opened.');
-      setFeedback({ tier, url });
-      window.location.assign(url);
-    } catch (cause) {
-      if (!controller.signal.aborted) {
-        setFeedback(previous => previous?.url ? previous : {
-          tier,
-          error: cause instanceof Error ? cause.message : 'Could not open PayPal. Please try again.',
-        });
-      }
-    } finally {
-      window.clearTimeout(timeout);
-      if (!controller.signal.aborted) setBusy(null);
-    }
-  }
-
   const visibleRows = PLAN_COMPARISON.filter(
     (row) => !differences || row.free !== row.pro || row.pro !== row.ultra,
   );
@@ -177,6 +111,13 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
+      {selection && (
+        <PayPalCheckout selection={selection} close={() => select(null)} complete={() => {
+          select(null);
+          setNotice('Payment confirmed. Your plan is active.');
+          window.scrollTo({ top: 0 });
+        }} />
+      )}
       <div className="line flex-wrap">
         <h1 className="!text-3xl">{account ? 'My plan & billing' : 'Plans & pricing'}</h1>
         <Link href="/#contact" className="text-sm text-primary font-medium inline-flex items-center gap-1">
@@ -222,10 +163,14 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
               : null;
           const full = tier === 'pro';
           const highlighted = !full && (doc?.isPopular ?? catalog.isPopular);
-          const busyHere = busy === tier;
+          const checkout = () => {
+            if (!context?.user) return;
+            setNotice('');
+            select({ plan: tier, price, interval: pricing.interval, uid: context.user.uid });
+          };
           const lowerTierWhilePaid =
             activePaid && PLAN_ORDER.indexOf(tier) < PLAN_ORDER.indexOf(activePlan!);
-          const disabled = busy !== null || offline || unavailable;
+          const disabled = !context?.user || offline || unavailable;
 
           return (
             <section
@@ -306,15 +251,9 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
                     <ArrowRight />
                   </Link>
                 </Button>
-              ) : !activePlan ? null : feedback?.tier === tier && feedback.url ? (
-                <Button asChild>
-                  <a href={feedback.url}>Continue to PayPal <ArrowUpRight /></a>
-                </Button>
-              ) : busyHere ? (
-                <Button disabled aria-busy="true"><Loader2 className="animate-spin" /> Opening PayPal…</Button>
-              ) : activePlan === tier ? (
+              ) : !activePlan ? null : activePlan === tier ? (
                 activePaid ? (
-                  <Button type="button" variant="outline" onClick={() => void checkout(tier)} disabled={disabled}>
+                  <Button type="button" variant="outline" onClick={checkout} disabled={disabled}>
                     <ArrowUpRight />
                     Extend {planName(tier)}
                   </Button>
@@ -331,15 +270,12 @@ export function Plans({ account, status, expiresAt, offline }: Props) {
                 <Button
                   type="button"
                   variant={tier === 'pro' ? 'default' : 'outline'}
-                  onClick={() => void checkout(tier)}
+                  onClick={checkout}
                   disabled={disabled}
                 >
                   <ArrowUpRight />
                   {activePaid ? `Upgrade to ${planName(tier)}` : `Choose ${planName(tier)}`}
                 </Button>
-              )}
-              {feedback?.tier === tier && feedback.error && (
-                <p id="checkout-error" role="alert" className="scroll-mb-24 text-sm text-destructive">{feedback.error}</p>
               )}
             </section>
           );

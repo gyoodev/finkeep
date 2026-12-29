@@ -7,13 +7,12 @@ import {
   normalizeBillingInterval,
   normalizePlan,
   normalizePromoPercent,
+  resolveSubscriptionPlan,
   type BillingInterval,
   type PlanTier,
 } from '@/lib/plans';
 
 type PaidTier = Exclude<PlanTier, 'free'>;
-
-type PayPalLink = { href?: string; rel?: string; method?: string };
 
 export type PayPalAmount = { currency_code?: string; value?: string };
 
@@ -32,7 +31,6 @@ export type PayPalOrder = {
   intent?: string;
   create_time?: string;
   payer?: { email_address?: string; payer_id?: string };
-  links?: PayPalLink[];
   purchase_units?: Array<{
     custom_id?: string;
     amount?: PayPalAmount;
@@ -47,6 +45,7 @@ export type PayPalEvent = {
 };
 
 export type PayPalConfig = {
+  environment: 'sandbox' | 'live';
   baseUrl: string;
   clientId: string;
   clientSecret: string;
@@ -79,18 +78,22 @@ export class PayPalError extends Error {
 }
 
 export function paypalConfig(): PayPalConfig | null {
-  const clientId = process.env.PAYPAL_CLIENT_ID?.trim();
+  const clientId = process.env.PAYPAL_CLIENT_ID?.trim() || process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID?.trim();
   const clientSecret = process.env.PAYPAL_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) return null;
+  const environment = (process.env.PAYPAL_ENVIRONMENT || process.env.PAYPAL_ENV || 'sandbox').trim().toLowerCase();
+  if (environment !== 'live' && environment !== 'sandbox')
+    throw new PayPalError('Invalid PayPal environment.', 503);
   const baseUrl = (
     process.env.PAYPAL_API_BASE?.trim() ||
-    (process.env.PAYPAL_ENV?.trim().toLowerCase() === 'live'
+    (environment === 'live'
       ? 'https://api-m.paypal.com'
       : 'https://api-m.sandbox.paypal.com')
   ).replace(/\/+$/, '');
   if (!/^https:\/\//i.test(baseUrl))
     throw new PayPalError('PAYPAL_API_BASE must be an HTTPS URL.', 503);
   return {
+    environment,
     baseUrl,
     clientId,
     clientSecret,
@@ -100,9 +103,9 @@ export function paypalConfig(): PayPalConfig | null {
 
 let tokenCache: { key: string; token: string; expiresAt: number } | null = null;
 
-async function accessToken(config: PayPalConfig) {
+async function accessToken(config: PayPalConfig, refresh = false) {
   const key = `${config.baseUrl}|${config.clientId}`;
-  if (tokenCache?.key === key && tokenCache.expiresAt > Date.now() + 60_000)
+  if (!refresh && tokenCache?.key === key && tokenCache.expiresAt > Date.now() + 60_000)
     return tokenCache.token;
   const response = await fetch(`${config.baseUrl}/v1/oauth2/token`, {
     signal: AbortSignal.timeout(8000),
@@ -169,9 +172,11 @@ async function paypalRequest<T>(
   return (await response.json()) as T;
 }
 
-function approvalLink(links?: PayPalLink[]) {
-  const href = links?.find((link) => link.rel === 'approve' || link.rel === 'payer-action')?.href;
-  return typeof href === 'string' && /^https:\/\//i.test(href) ? href : null;
+export async function testPayPalConnection() {
+  const config = paypalConfig();
+  if (!config) throw new PayPalError('PayPal credentials are missing.', 503);
+  await accessToken(config, true);
+  return config.environment;
 }
 
 function assertOrderId(orderId: string) {
@@ -217,12 +222,9 @@ function periodMonths(interval: BillingInterval, months?: unknown) {
 /** Create a standard PayPal Checkout order for a one-time plan purchase. */
 export async function createPayPalOrder(input: {
   plan: PaidTier;
-  interval: BillingInterval;
   months: number;
-  amount: number;
+  cents: number;
   uid: string;
-  returnUrl: string;
-  cancelUrl: string;
 }) {
   const config = paypalConfig();
   if (!config) {
@@ -231,9 +233,9 @@ export async function createPayPalOrder(input: {
     );
     throw new PayPalError('PayPal checkout is not configured on the server.', 503);
   }
-  if (!Number.isFinite(input.amount) || input.amount <= 0)
+  if (!Number.isSafeInteger(input.cents) || input.cents <= 0)
     throw new PayPalError('This plan does not have a valid checkout price.', 400);
-  const value = (Math.round(input.amount * 100) / 100).toFixed(2);
+  const value = (input.cents / 100).toFixed(2);
   const months = input.months === 12 ? 12 : 1;
   const period = months === 12 ? '12 months' : '1 month';
   const payload = {
@@ -246,18 +248,7 @@ export async function createPayPalOrder(input: {
         amount: { currency_code: 'USD', value },
       },
     ],
-    payment_source: {
-      paypal: {
-        experience_context: {
-          brand_name: 'FinKeep',
-          locale: 'en-US',
-          shipping_preference: 'NO_SHIPPING',
-          user_action: 'PAY_NOW',
-          return_url: input.returnUrl,
-          cancel_url: input.cancelUrl,
-        },
-      },
-    },
+    application_context: { brand_name: 'FinKeep', shipping_preference: 'NO_SHIPPING' },
   };
   const order = await paypalRequest<PayPalOrder>(
     config,
@@ -265,12 +256,9 @@ export async function createPayPalOrder(input: {
     { method: 'POST', body: JSON.stringify(payload), headers: { Prefer: 'return=representation' } },
     randomUUID(),
   );
-  const url = approvalLink(order.links);
-  if (!order.id || typeof url !== 'string') {
-    console.error('PayPal create order returned no approval link:', order.id);
-    throw new PayPalError('PayPal did not return a checkout link. Please try again.', 502);
-  }
-  return { id: order.id, url };
+  if (!order.id) throw new PayPalError('PayPal did not return an order ID.', 502);
+  assertOrderId(order.id);
+  return { id: order.id };
 }
 
 export async function getPayPalOrder(orderId: string) {
@@ -317,35 +305,83 @@ export function paypalCaptureFromResource(resource: Record<string, unknown>) {
   const related = objectRecord(supplementary?.related_ids);
   const orderId = typeof related?.order_id === 'string' ? related.order_id : '';
   if (!orderId) return null;
-  const amount = objectRecord(resource.amount);
-  const capture: PayPalCapture = {
-    id: resource.id,
-    status: typeof resource.status === 'string' ? resource.status : undefined,
-    create_time: typeof resource.create_time === 'string' ? resource.create_time : undefined,
-    amount: amount
-      ? {
-          currency_code:
-            typeof amount.currency_code === 'string' ? amount.currency_code : undefined,
-          value: typeof amount.value === 'string' ? amount.value : undefined,
-        }
-      : undefined,
-  };
-  return { orderId, capture };
+  return { orderId, captureId: resource.id };
 }
 
-function captureAmount(capture: PayPalCapture) {
-  const total = Number(capture.amount?.value);
-  const currency = String(capture.amount?.currency_code || 'USD').toLowerCase();
-  if (!Number.isFinite(total) || total < 0) return null;
-  return {
-    minor: Math.round(total * 10 ** currencyDecimals(currency)),
-    currency,
+function readAmount(amount?: PayPalAmount) {
+  if (!amount?.currency_code || !amount.value || !/^\d+(\.\d{1,2})?$/.test(amount.value)) return null;
+  const [whole, fraction = ''] = amount.value.split('.');
+  const minor = Number(whole + fraction.padEnd(2, '0'));
+  return Number.isSafeInteger(minor) ? { minor, currency: amount.currency_code.toLowerCase() } : null;
+}
+
+async function checkPurchaseTier(db: Firestore, uid: string, plan: PaidTier) {
+  if (plan !== 'pro') return;
+  const current = await db.collection('subscriptions').doc(uid).get();
+  if (resolveSubscriptionPlan(current.data()) === 'ultra')
+    throw new PayPalError('Pro is unavailable while Ultra is active.', 409);
+}
+
+export async function reserveCheckoutAttempt(db: Firestore, uid: string, plan: PaidTier) {
+  await checkPurchaseTier(db, uid, plan);
+  const ref = db.collection('quotas').doc(`checkout_${uid}`);
+  const now = Date.now();
+  await db.runTransaction(async tx => {
+    const attempts: number[] = (await tx.get(ref)).data()?.attempts ?? [];
+    const recent = attempts.filter(time => time > now - 60_000);
+    if (recent.length >= 5) throw new PayPalError('Too many checkout attempts. Try again in a minute.', 429);
+    tx.set(ref, { attempts: [...recent, now] });
+  });
+}
+
+type Settlement = { uid: string } | { webhookCaptureId: string };
+
+/** Only the authenticated buyer can initiate a charge. Webhooks reconcile completed orders. */
+export async function settlePayPalOrder(db: Firestore, orderId: string, source: Settlement) {
+  assertOrderId(orderId);
+  const saved = (await db.collection('paypalOrders').doc(orderId).get()).data() as PayPalOrderRecord | undefined;
+  if (!saved?.uid) throw new PayPalError('Checkout not found.', 404);
+  if ('uid' in source && source.uid !== saved.uid) throw new PayPalError('Checkout belongs to another account.', 403);
+  if (saved.status === 'applied') {
+    if ('webhookCaptureId' in source && source.webhookCaptureId !== saved.captureId)
+      throw new PayPalError('Capture does not match the recorded payment.', 409);
+    return { applied: false };
+  }
+  if (saved.status !== 'created') throw new PayPalError('Invalid checkout state.', 409);
+  const verify = (order: PayPalOrder) => {
+    const unit = order.purchase_units?.[0];
+    const amount = readAmount(unit?.amount);
+    if (order.id !== orderId || order.intent !== 'CAPTURE' || order.purchase_units?.length !== 1 ||
+        unit?.custom_id !== saved.uid || !amount || amount.minor !== saved.amount ||
+        amount.currency !== 'usd' || amount.currency !== saved.currency)
+      throw new PayPalError('PayPal order details do not match checkout.', 409);
   };
+  let order = await getPayPalOrder(orderId);
+  verify(order);
+  if (order.status === 'APPROVED' && 'uid' in source) {
+    await checkPurchaseTier(db, saved.uid, saved.plan);
+    try {
+      order = await capturePayPalOrder(orderId);
+    } catch (error) {
+      // Another callback may already have captured the order. Never retry a charge here.
+      order = await getPayPalOrder(orderId);
+      if (order.status !== 'COMPLETED') throw error;
+    }
+    if (!order.intent || !order.purchase_units?.[0]?.amount || !order.purchase_units[0].custom_id || !extractPayPalCapture(order))
+      order = await getPayPalOrder(orderId);
+    verify(order);
+  }
+  const capture = extractPayPalCapture(order);
+  if (order.status !== 'COMPLETED' || capture?.status !== 'COMPLETED' || !capture.id)
+    throw new PayPalError('Payment is unconfirmed. Check your PayPal activity before retrying.', 409);
+  if ('webhookCaptureId' in source && source.webhookCaptureId !== capture.id)
+    throw new PayPalError('Webhook capture does not match the order.', 409);
+  return applyPayPalOrderCapture(db, orderId, capture, order.payer);
 }
 
 /**
  * Apply a completed PayPal standard-checkout capture to the account's
- * subscription record. Idempotent: a repeated return/webhook for the same
+ * subscription record. Idempotent: a repeated callback/webhook for the same
  * order returns the stored result without extending access again.
  */
 export async function applyPayPalOrderCapture(
@@ -359,7 +395,7 @@ export async function applyPayPalOrderCapture(
   assertPaymentId(capture.id);
   if (String(capture.status || '').toUpperCase() !== 'COMPLETED')
     throw new PayPalError('PayPal capture is not completed.', 400);
-  const captured = captureAmount(capture);
+  const captured = readAmount(capture.amount);
   if (!captured) throw new PayPalError('PayPal capture is missing its amount.', 400);
 
   const orderRef = db.collection('paypalOrders').doc(orderId);
@@ -380,7 +416,7 @@ export async function applyPayPalOrderCapture(
     const interval = normalizeBillingInterval(order.interval, 'month');
     const months = periodMonths(interval, order.periodMonths);
     const expectedMinor = Number(order.amount);
-    const expectedCurrency = String(order.currency || 'usd').toLowerCase();
+    const expectedCurrency = String(order.currency || '').toLowerCase();
     if (!Number.isFinite(expectedMinor) || expectedMinor <= 0)
       throw new PayPalError('PayPal order has no valid amount.', 400);
     if (captured.minor !== expectedMinor || captured.currency !== expectedCurrency)
@@ -416,6 +452,7 @@ export async function applyPayPalOrderCapture(
 
     const paymentRef = db.collection('payments').doc(capture.id);
     const previousPayment = (await tx.get(paymentRef)).data();
+    if (previousPayment) throw new PayPalError('Capture already recorded.', 409);
     const created = epochSeconds(capture.create_time);
     const customer = payer?.payer_id || payer?.email_address || uid;
 
@@ -443,8 +480,7 @@ export async function applyPayPalOrderCapture(
     tx.set(paymentRef, {
       provider: 'paypal',
       source: 'capture',
-      status: previousPayment?.status === 'refunded' ? 'refunded' : 'completed',
-      ...(previousPayment?.refundedAt ? { refundedAt: previousPayment.refundedAt } : {}),
+      status: 'completed',
       customer: uid,
       orderId,
       plan,
