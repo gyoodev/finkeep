@@ -1,4 +1,4 @@
-import { initializeFirebase } from '@/app/firebase-admin';
+import { checkoutDatabase } from '@/app/firebase-admin';
 import {
   settlePayPalOrder,
   paypalCaptureFromResource,
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     if (event.event_type === 'PAYMENT.CAPTURE.COMPLETED') {
       const parsed = paypalCaptureFromResource(resource);
       if (!parsed) return new Response(null, { status: 409 });
-      await settlePayPalOrder(initializeFirebase().db, parsed.orderId, { webhookCaptureId: parsed.captureId });
+      await settlePayPalOrder(checkoutDatabase(), parsed.orderId, { webhookCaptureId: parsed.captureId });
     }
     return new Response(null, { status: 204 });
   } catch (error) {

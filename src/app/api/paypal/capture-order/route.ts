@@ -1,4 +1,4 @@
-import { initializeFirebase } from '@/app/firebase-admin';
+import { checkoutDatabase } from '@/app/firebase-admin';
 import { preflight, withApiCors } from '@/lib/cors';
 import { verifyBearerRequest } from '@/lib/server-auth';
 import { PayPalError, settlePayPalOrder } from '@/lib/paypal';
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (typeof body?.orderId !== 'string') return fail('Order ID required.', 400);
   try {
-    await settlePayPalOrder(initializeFirebase().db, body.orderId, { uid: identity.uid });
+    await settlePayPalOrder(checkoutDatabase(), body.orderId, { uid: identity.uid });
     return withApiCors(request, Response.json({ success: true }));
   } catch (error) {
     if (error instanceof PayPalError) return fail(error.message, error.status);

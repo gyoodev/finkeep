@@ -37,6 +37,8 @@ Configure `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENVIRONMENT` (`san
 
 Use **Admin → Settings → PayPal → Test connection** to check OAuth without creating an order. This does not test Firestore permissions or webhook delivery. In sandbox, use a personal buyer account to approve a purchase and verify the payment ledger and expiry.
 
+Checkout uses Firestore HTTPS with a server-side Firebase Admin access token. Set `FIREBASE_SERVICE_ACCOUNT` to the service account JSON in the production environment and grant that account Firestore read/write access (e.g. `roles/datastore.user`) in the app's project. Keep client write rules locked down. Quota and settlement commits use document versions to retry concurrent changes safely. Local emulator runs use the Admin SDK directly.
+
 Plans and limits (prices shown in the app come from saved plan documents and directly set the PayPal order amount):
 
 - **Free**: 3 accounts, 5 monthly budgets, 2 savings goals, 15 AI requests and 3 receipt scans per month, transaction tracking, calendar, bills and CSV/Excel exports.

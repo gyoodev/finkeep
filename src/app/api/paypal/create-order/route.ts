@@ -1,4 +1,4 @@
-import { initializeFirebase } from '@/app/firebase-admin';
+import { checkoutDatabase, initializeFirebase } from '@/app/firebase-admin';
 import { preflight, withApiCors } from '@/lib/cors';
 import { verifyBearerRequest } from '@/lib/server-auth';
 import { loadPlanPricing } from '@/lib/plan-config-server';
@@ -38,7 +38,8 @@ async function billing(request: Request) {
     const { app, db, credentialError } = initializeFirebase();
     if (credentialError)
       return Response.json({ error: 'Checkout server configuration error: invalid Firebase Admin service account or private key.' }, { status: 503 });
-    await reserveCheckoutAttempt(db, identity.uid, requested);
+    const store = checkoutDatabase();
+    await reserveCheckoutAttempt(store, identity.uid, requested);
     stage = 'pricing';
     const pricing = await loadPlanPricing(db, requested, app.options.projectId);
     const periodMonths = planTermMonths(requested, pricing.interval);
@@ -71,7 +72,7 @@ async function billing(request: Request) {
       createdAt: new Date().toISOString(),
     };
     stage = 'order';
-    await db.collection('paypalOrders').doc(result.id).create(order);
+    await store.collection('paypalOrders').doc(result.id).create(order);
     return Response.json({ id: result.id });
   } catch (error) {
     if (error instanceof PayPalError)

@@ -2,6 +2,7 @@ import admin from "firebase-admin";
 import { getApps, getApp } from "firebase-admin/app";
 import { getFirestore } from 'firebase-admin/firestore';
 import { parseServiceAccount } from '@/lib/firebase-service-account';
+import { checkoutStore } from '@/lib/checkout-store';
 
 function env(name: string) {
   const value = process.env[name]?.trim();
@@ -75,6 +76,10 @@ try {
 }
 
 const db = getFirestore(app);
+
+export function checkoutDatabase() {
+  return process.env.FIRESTORE_EMULATOR_HOST ? db : checkoutStore(app);
+}
 
 export function initializeFirebase() {
     return { app, db, credentialError };

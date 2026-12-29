@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
+import type { CheckoutStore } from './checkout-store';
 import {
   ACTIVE_SUBSCRIPTION_STATUSES,
   PLAN_CATALOG,
@@ -315,19 +316,20 @@ function readAmount(amount?: PayPalAmount) {
   return Number.isSafeInteger(minor) ? { minor, currency: amount.currency_code.toLowerCase() } : null;
 }
 
-async function checkPurchaseTier(db: Firestore, uid: string, plan: PaidTier) {
+async function checkPurchaseTier(db: CheckoutStore, uid: string, plan: PaidTier) {
   if (plan !== 'pro') return;
   const current = await db.collection('subscriptions').doc(uid).get();
   if (resolveSubscriptionPlan(current.data()) === 'ultra')
     throw new PayPalError('Pro is unavailable while Ultra is active.', 409);
 }
 
-export async function reserveCheckoutAttempt(db: Firestore, uid: string, plan: PaidTier) {
+export async function reserveCheckoutAttempt(db: CheckoutStore, uid: string, plan: PaidTier) {
   await checkPurchaseTier(db, uid, plan);
   const ref = db.collection('quotas').doc(`checkout_${uid}`);
   const now = Date.now();
   await db.runTransaction(async tx => {
-    const attempts: number[] = (await tx.get(ref)).data()?.attempts ?? [];
+    const attempts = (await tx.get(ref)).data()?.attempts ?? [];
+    if (!Array.isArray(attempts)) throw new Error('Invalid checkout quota.');
     const recent = attempts.filter(time => time > now - 60_000);
     if (recent.length >= 5) throw new PayPalError('Too many checkout attempts. Try again in a minute.', 429);
     tx.set(ref, { attempts: [...recent, now] });
@@ -337,7 +339,7 @@ export async function reserveCheckoutAttempt(db: Firestore, uid: string, plan: P
 type Settlement = { uid: string } | { webhookCaptureId: string };
 
 /** Only the authenticated buyer can initiate a charge. Webhooks reconcile completed orders. */
-export async function settlePayPalOrder(db: Firestore, orderId: string, source: Settlement) {
+export async function settlePayPalOrder(db: CheckoutStore, orderId: string, source: Settlement) {
   assertOrderId(orderId);
   const saved = (await db.collection('paypalOrders').doc(orderId).get()).data() as PayPalOrderRecord | undefined;
   if (!saved?.uid) throw new PayPalError('Checkout not found.', 404);
@@ -385,7 +387,7 @@ export async function settlePayPalOrder(db: Firestore, orderId: string, source: 
  * order returns the stored result without extending access again.
  */
 export async function applyPayPalOrderCapture(
-  db: Firestore,
+  db: CheckoutStore,
   orderId: string,
   capture: PayPalCapture,
   payer?: PayPalOrder['payer'],
